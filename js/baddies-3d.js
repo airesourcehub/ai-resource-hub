@@ -2252,13 +2252,20 @@ function init() {
     }
     // ---- cargo pockets on the outer thighs
     if (Bt.pockets) {
-      const cm = std({ color: 0xffffff, roughness: 0.95 }); const ct = camoTex(camo).clone(); ct.wrapS = ct.wrapT = THREE.RepeatWrapping; ct.repeat.set(0.6, 0.6); ct.needsUpdate = true; cm.map = ct; cm.userData.cloth = true;
+      const cm = std({ color: 0xffffff, roughness: 0.95 }); const ct = camoTex(camo).clone(); ct.wrapS = ct.wrapT = THREE.RepeatWrapping; ct.repeat.set(2.3, 2.3); ct.needsUpdate = true; cm.map = ct; cm.userData.cloth = true;   // extrude UVs are in metres: 2.3 matches the 3D camo scale
+      const seamM = std({ color: new THREE.Color(SC[1]).multiplyScalar(0.7), roughness: 0.9 }), snapM = std({ color: new THREE.Color(SC[1]).multiplyScalar(0.55), roughness: 0.45, metalness: 0.4 });
       for (const sd of [1, -1]) {
+        if (sd < 0 && (has("gear", "holster") || (curPistol && curHold === "sling"))) continue;   // the drop-leg holster takes the right thigh
         const y0 = Bt.pockets, bx = sd > 0 ? [0.05, 0.32, y0 - 0.012, y0 + 0.012] : [-0.32, -0.05, y0 - 0.012, y0 + 0.012];
         const xo = extent(CS, bx, sd > 0 ? "left" : "right", true), zc = centreZ(CS, [bx[0], bx[1], y0 - 0.03, y0 + 0.03]), g = new THREE.Group();
         const px = xo + sd * (Bt.thick + (Bt.flare || Bt.loose || 0) * 0.6 + 0.013);
-        const p = rbox(0.13, 0.135, 0.026, 0.01, cm); p.rotation.y = Math.PI / 2; p.position.set(px, y0 - 0.01, zc + 0.008); g.add(p);
-        const f = rbox(0.135, 0.04, 0.03, 0.008, cm); f.rotation.y = Math.PI / 2; f.position.set(px + sd * 0.003, y0 + 0.052, zc + 0.008); g.add(f);
+        // r14: bellows cargo pocket: body, side gussets, stitched flap with two snaps
+        const PG = new THREE.Group(); PG.rotation.y = Math.PI / 2; PG.position.set(px, y0, zc + 0.008); g.add(PG);
+        const p = rbox(0.124, 0.13, 0.022, 0.012, cm); p.position.set(0, -0.012, 0); PG.add(p);
+        for (const gx of [-1, 1]) { const gu = rbox(0.008, 0.118, 0.026, 0.003, seamM); gu.position.set(gx * 0.064, -0.014, -sd * 0.002); PG.add(gu); }
+        const f = rbox(0.136, 0.048, 0.028, 0.01, cm); f.position.set(0, 0.05, sd * 0.004); f.rotation.x = -sd * 0.06; PG.add(f);
+        const st = new THREE.Mesh(new THREE.BoxGeometry(0.124, 0.0025, 0.002), seamM); st.position.set(0, 0.031, sd * 0.0185); PG.add(st);
+        for (const sx of [0]) { const sn = new THREE.Mesh(new THREE.CylinderGeometry(0.0052, 0.0058, 0.0035, 18), snapM); sn.rotation.x = Math.PI / 2; sn.position.set(sx, 0.036, sd * 0.0195); PG.add(sn); }
         ride(g, sd > 0 ? "thigh_l" : "thigh_r");
       }
     }
@@ -2328,6 +2335,17 @@ function init() {
       const pl = rbox(0.085, 0.2, 0.012, 0.012, mBlack); pl.rotation.y = Math.PI / 2; pl.position.set(-0.011, 0, 0); HG.add(pl);
       const hb = rbox(0.064, 0.17, 0.036, 0.014, mBlack); hb.rotation.y = Math.PI / 2; hb.position.set(-0.034, -0.012, 0.006); HG.add(hb);
       const hood = rbox(0.07, 0.022, 0.04, 0.008, mBlack); hood.rotation.y = Math.PI / 2; hood.position.set(-0.034, 0.08, 0.0); HG.add(hood);   // retention hood over the slide
+      {   // r14: quick-release leg-strap buckles at the front edge, MOLLE rows on the platform, a retention lever and stitched holster edges
+        const bk = std({ color: 0x2a2b2f, roughness: 0.4, metalness: 0.1 }), dk = std({ color: 0x050506, roughness: 0.95 });
+        for (const by of [0.614 - y0, 0.749 - y0]) {
+          const b1 = rbox(0.022, 0.03, 0.012, 0.004, bk); b1.rotation.y = Math.PI / 2; b1.position.set(-0.008, by, 0.05); HG.add(b1);
+          const b2 = rbox(0.018, 0.022, 0.01, 0.003, bk); b2.rotation.y = Math.PI / 2; b2.position.set(-0.009, by, 0.068); HG.add(b2);
+          const sl2 = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.014, 0.008), dk); sl2.position.set(-0.0145, by, 0.05); HG.add(sl2);
+        }
+        for (let r = 0; r < 4; r++) { const ml = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.004, 0.07), dk); ml.position.set(-0.0175, -0.075 + r * 0.025, -0.002); HG.add(ml); }
+        const lev = rbox(0.012, 0.03, 0.01, 0.004, bk); lev.rotation.set(0, Math.PI / 2, 0.25); lev.position.set(-0.053, 0.055, 0.024); HG.add(lev);
+        for (const ez of [-0.031, 0.031]) { const ed = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.15, 0.003), dk); ed.position.set(-0.052, -0.02, ez); HG.add(ed); }
+      }
       if (curPistol && curHold === "sling") {   // the real pistol goes in: muzzle down, slide facing forward
         HG.updateMatrix(); g.updateMatrix();
         holsterM = restToHolder("thigh_r").clone().multiply(HG.matrix).multiply(new THREE.Matrix4().makeTranslation(-0.036, 0.085, -0.004));
