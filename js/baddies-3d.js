@@ -1123,6 +1123,13 @@ function init() {
     lastTargets = { hr: bonePos("hand_r").toArray(), hl: bonePos("hand_l").toArray(), fl: bonePos("foot_l").toArray(), fr: bonePos("foot_r").toArray(), pdy: pdy };
     // relax the fingers a little
     for (const n in B) if (/^(index|middle|ring|pinky)_0[123]/.test(n)) B[n].rotateZ(armed ? 0.5 : 0.2);
+    if (armed && curHold !== "sling") {   // r16: hands actually hold the gun: firing hand wraps the grip (index finger along the trigger), support hand closes round the handguard
+      const Z = (nm, a) => { if (B[nm]) B[nm].rotateZ(a); };
+      for (const f of ["middle", "ring", "pinky"]) { Z(f + "_01_r", GRIP_K[0]); Z(f + "_02_r", GRIP_K[1]); Z(f + "_03_r", GRIP_K[2]); }
+      Z("index_01_r", GRIP_K[3]); Z("index_02_r", GRIP_K[4]); Z("index_03_r", GRIP_K[5]);
+      if (curHold !== "side") for (const f of ["index", "middle", "ring", "pinky"]) { Z(f + "_01_l", GRIP_K[6]); Z(f + "_02_l", GRIP_K[7]); Z(f + "_03_l", GRIP_K[8]); }
+      Z("thumb_02_r", GRIP_K[9]); Z("thumb_03_r", GRIP_K[10]); Z("thumb_02_l", GRIP_K[9]); Z("thumb_03_l", GRIP_K[10]);
+    }
     if (preset === "peace" && !armed && B.hand_r) { B.hand_r.rotateX(-0.9); B.hand_r.rotateZ(0.8); }   // fingers up, palm to the camera
     if (preset === "peace" && !armed) {   // the V: index and middle straight and spread, ring and pinky curled, thumb folded over them
       for (const n of ["ring_01_r", "ring_02_r", "ring_03_r", "pinky_01_r", "pinky_02_r", "pinky_03_r"]) if (B[n]) B[n].rotateZ(1.5);
@@ -1256,6 +1263,7 @@ function init() {
 
   // ------------------------------------------------------------ two-hand gun rig (IK)
   let curRig = null, curGunK = 1, curHold = "low", curPistol = false, holsterM = null;
+  const GRIP_K = [0.75, 0.85, 0.5, 0.15, 0.35, 0.2, 0.5, 0.6, 0.35, 0.4, 0.3];
   function gunDims(w, pistol) {
     const src = weaponCache[w];
     if (src) {
