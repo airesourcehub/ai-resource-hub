@@ -2460,10 +2460,18 @@ function init() {
       if (arc && arc.length > 4) HG.add(sweep(arc, 0, hm, { flat: [0.026, 0.008], side: v3(0, 0, 1), seg: 48 }));
       for (const E of faceFit.ear) {
         const sd = Math.sign(E.x) || 1, c = E.clone().add(v3(sd * 0.026, 0.004, -0.004));
-        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.04, 0.032, 40), olive); cup.rotation.z = Math.PI / 2; cup.position.copy(c); HG.add(cup);
-        const cush = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.008, 10, 36), pad); cush.rotation.y = Math.PI / 2; cush.position.copy(c).add(v3(-sd * 0.018, 0, 0)); HG.add(cush);
-        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.008, 28), hm); cap.rotation.z = Math.PI / 2; cap.position.copy(c).add(v3(sd * 0.018, 0, 0)); HG.add(cap);
-        if (arc && arc.length) { const end = sd > 0 ? arc[arc.length - 1] : arc[0]; HG.add(sweep([end, end.clone().lerp(c, 0.5).add(v3(sd * 0.012, 0, 0)), c.clone().add(v3(sd * 0.012, 0.03, 0))], 0.006, hm, { radial: 8 })); }
+        // r12: oval tactical ear cup (rounded shell), thick leather cushion, ribbed outer cap, volume knob, hinge and wire yoke
+        const hh = 0.034, prof = [[0.0001, hh / 2], [0.024, hh / 2], [0.031, hh / 2 - 0.002], [0.036, hh / 2 - 0.007], [0.0385, hh / 2 - 0.015], [0.039, -hh / 2 + 0.005], [0.0375, -hh / 2]].map(([r, y]) => new THREE.Vector2(r, y));
+        const cup = new THREE.Mesh(new THREE.LatheGeometry(prof, 48), olive); cup.rotation.z = -sd * Math.PI / 2; cup.scale.set(1.16, 1, 1); cup.position.copy(c); cup.castShadow = true; HG.add(cup);
+        const leather = std({ color: 0x161719, roughness: 0.46, metalness: 0.0 });
+        const cush = new THREE.Mesh(new THREE.TorusGeometry(0.029, 0.0115, 14, 48), leather); cush.rotation.y = Math.PI / 2; cush.scale.set(1, 1.16, 0.72); cush.position.copy(c).add(v3(-sd * 0.02, 0, 0)); HG.add(cush);
+        const mesh = new THREE.Mesh(new THREE.CircleGeometry(0.027, 32), pad); mesh.rotation.y = -sd * Math.PI / 2; mesh.scale.set(1, 1.16, 1); mesh.position.copy(c).add(v3(-sd * 0.019, 0, 0)); HG.add(mesh);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.025, 0.006, 36), hm); cap.rotation.z = Math.PI / 2; cap.scale.set(1.16, 1, 1); cap.position.copy(c).add(v3(sd * 0.019, 0, 0)); HG.add(cap);
+        for (let ri = 0; ri < 2; ri++) { const rg = new THREE.Mesh(new THREE.TorusGeometry(0.016 - ri * 0.007, 0.0016, 6, 36), olive); rg.rotation.y = Math.PI / 2; rg.scale.set(1, 1.16, 1); rg.position.copy(c).add(v3(sd * 0.0225, 0, 0)); HG.add(rg); }
+        const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0065, 0.008, 18), hm); knob.rotation.z = Math.PI / 2; knob.position.copy(c).add(v3(sd * 0.016, -0.03, -0.022)); HG.add(knob);
+        const hinge = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.01, 0.02), hm), hp = c.clone().add(v3(sd * 0.002, 0.047, 0)); hinge.position.copy(hp); HG.add(hinge);
+        for (const zs of [-1, 1]) HG.add(sweep([hp.clone().add(v3(0, -0.004, zs * 0.008)), c.clone().add(v3(sd * 0.002, 0.036, zs * 0.038)), c.clone().add(v3(sd * 0.002, 0.004, zs * 0.0455))], 0.0022, hm, { radial: 6 }));
+        if (arc && arc.length) { const end = sd > 0 ? arc[arc.length - 1] : arc[0]; HG.add(sweep([end, end.clone().lerp(c, 0.5).add(v3(sd * 0.012, 0, 0)), hp.clone().add(v3(0, 0.006, 0))], 0.006, hm, { radial: 8 })); }
         if (sd < 0) {
           const mo = U.uMouth.value, m0 = c.clone().add(v3(sd * 0.004, -0.012, 0.03));
           HG.add(sweep([m0, m0.clone().add(v3(-sd * 0.012, -0.03, 0.05)), v3(mo.x + sd * 0.03, mo.y - 0.006, mo.z + 0.012)], 0.0028, hm, { radial: 8 }));
@@ -2715,6 +2723,11 @@ function init() {
       }) });
       const cap = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 28, 0, Math.PI * 2, 0, Math.PI * 0.6), capM);
       const tuck = capped && (style === "afro" || style === "buns");   // slicked hair shows below the brim: full size but dropped so its crown stays inside the hat
+      if (tuck) cap.material = std({ color: 0xffffff, roughness: 0.6, map: canvasTex("slick-" + capCol, 512, 256, (g, w, h) => {   // r12: slicked-back hair under a hat, no braid parts
+        const c = new THREE.Color(capCol), r = rnd(5), sh = (k) => `rgb(${Math.min(255, Math.round((c.r * 255 + 14) * k))},${Math.min(255, Math.round((c.g * 255 + 12) * k))},${Math.min(255, Math.round((c.b * 255 + 10) * k))})`;
+        g.fillStyle = sh(0.95); g.fillRect(0, 0, w, h);
+        for (let k = 0; k < 3400; k++) { g.fillStyle = sh(0.55 + r() * 1.2); g.fillRect(r() * w, r() * h, 1, 8 + r() * 14); }
+      }) });
       cap.scale.copy(scalp.r).multiplyScalar(capped && !tuck ? 0.94 : 1.005); cap.position.copy(scalp.c); if (tuck) cap.position.y -= 0.02; cap.rotation.x = -0.62; H.add(cap);   // tucked under a hat
     }
     const hatRim = has("gear", "beanie") ? { front: eyeY + 0.045, back: eyeY - 0.012 } : has("gear", "cap") ? { front: eyeY + 0.052, back: eyeY + 0.008 } : one("eyewear") === "nvg" ? { front: eyeY + 0.03, back: eyeY - 0.004 } : null;
@@ -2733,8 +2746,8 @@ function init() {
       }   // the afro puffs out in short curls under the brim
     if (realHair && capped && style === "buns") {   // under a hat the buns come down into one low bun at the nape
       const bz = zc - 0.088;
-      const bn = sphere(0.038, hairM, 0, eyeY - 0.07, bz, 1.05, 0.85, 0.85); H.add(bn);
-      const tw = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.008, 8, 28), hairM); tw.position.set(0, eyeY - 0.07, bz - 0.012); H.add(tw);
+      const bm = canvasTex("slick-" + "#" + new THREE.Color(HAIR[one("haircolor")] || HAIR.black).getHexString(), 512, 256, () => {}), bmat = std({ color: 0xffffff, roughness: 0.55, map: bm }); const bn = sphere(0.038, bmat, 0, eyeY - 0.07, bz, 1.05, 0.85, 0.85); H.add(bn);
+      const tw = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.008, 8, 28), bmat); tw.position.set(0, eyeY - 0.07, bz - 0.012); H.add(tw);
     }
     // (body wave: the long sheet carries the waves itself; the old loose strands ended mid-back like claws)
     else if (style === "afro" && scalp && !capped) {
