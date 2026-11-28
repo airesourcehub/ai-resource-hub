@@ -499,28 +499,38 @@ function init() {
   }
   const CAMO = {
     snow: ["#e9ebee", "#c9cdd3", "#9aa0a8", "#ffffff"], desert: ["#d2b48c", "#b8956a", "#8f7350", "#e3cfa6"],
-    woodland: ["#5b6b3a", "#3f4a26", "#7d6b46", "#2b2f1c"], urban: ["#1b1c1f", "#2b2d31", "#3a3c41", "#111214"],
+    woodland: ["#6f7f48", "#3e4a27", "#6e5638", "#1d2015"], urban: ["#6a6d73", "#34363b", "#9a9da3", "#141518"],
     navy: ["#1f2d4d", "#30436b", "#4b5f8a", "#15203a"], pink: ["#f2a7c3", "#e27ca4", "#c95b86", "#f8cfdf"],
     red: ["#141416", "#26272b", "#b3202a", "#1d1e22"]
   };
   function camoTex(id) {
     const p = CAMO[id] || CAMO.snow;
-    // tileable woodland-style camo: smooth organic blobs (clusters of overlapping lobes), wrapped at the edges
-    return canvasTex("camo2-" + id, 512, 512, (g, w, h) => {
-      const r = rnd(id.length * 977 + 13);
-      g.fillStyle = p[0]; g.fillRect(0, 0, w, h);
-      const blob = (x, y, rr) => {
-        const lobes = 3 + Math.floor(r() * 4);
-        for (let l = 0; l < lobes; l++) {
-          const ox = x + (r() - 0.5) * rr * 1.6, oy = y + (r() - 0.5) * rr * 1.1, rx = rr * (0.45 + r() * 0.5), ry = rx * (0.55 + r() * 0.35), rot = r() * Math.PI;
-          for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { g.beginPath(); g.ellipse(ox + dx, oy + dy, rx, ry, rot, 0, Math.PI * 2); g.fill(); }
-        }
-      };
-      const counts = [0, 95, 80, 70];
-      for (let layer = 1; layer < p.length; layer++) {
-        g.fillStyle = p[layer];
-        for (let i = 0; i < (counts[layer] || 60); i++) blob(r() * w, r() * h, 9 + r() * (layer === 3 ? 9 : 15));
+    // camo v3: real woodland-style pattern. Large interlocking patches from tileable, domain-warped fractal noise,
+    // stretched sideways, each colour layer thresholded to a set coverage, with ragged edges (no more round spots)
+    return canvasTex("camo3-" + id, 512, 512, (g, w, h) => {
+      const S = 512, seed0 = id.length * 977 + 13;
+      const grid = (cx, cy, sd) => { const R = rnd(sd), G = new Float32Array(cx * cy); for (let i = 0; i < G.length; i++) G[i] = R(); return G; };
+      const vn = (G, cx, cy, x, y) => { const fx = x * cx, fy = y * cy, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+        const X0 = ((x0 % cx) + cx) % cx, X1 = (X0 + 1) % cx, Y0 = ((y0 % cy) + cy) % cy, Y1 = (Y0 + 1) % cy;
+        const a = G[Y0 * cx + X0], b = G[Y0 * cx + X1], c = G[Y1 * cx + X0], d = G[Y1 * cx + X1]; return (a + (b - a) * sx) + ((c + (d - c) * sx) - (a + (b - a) * sx)) * sy; };
+      const fbm = (bx, by, oct, sd) => { const L = []; for (let o = 0; o < oct; o++) { const cx = bx << o, cy = by << o; L.push([grid(cx, cy, sd + o * 101), cx, cy, Math.pow(0.5, o)]); }
+        return (x, y) => { let v = 0, t = 0; for (const [G, cx, cy, am] of L) { v += vn(G, cx, cy, x, y) * am; t += am; } return v / t; }; };
+      const wx = fbm(3, 3, 3, seed0 + 7), wy = fbm(3, 3, 3, seed0 + 19), edge = fbm(32, 32, 2, seed0 + 31);
+      // layer: [base cells x, y, octaves, coverage]: wide horizontal patches, mid patches, then thin dark "branch" streaks
+      const LAY = [[3, 4, 4, 0.36], [4, 5, 4, 0.27], [6, 9, 3, 0.13]].map(([bx, by, oc, cov], i) => ({ f: fbm(bx, by, oc, seed0 + 300 + i * 57), cov, v: new Float32Array(S * S) }));
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const u = x / S, v = y / S, du = (wx(u, v) - 0.5) * 0.16, dv = (wy(u, v) - 0.5) * 0.1, e = (edge(u, v) - 0.5) * 0.045, k = y * S + x;
+        for (let i = 0; i < LAY.length; i++) LAY[i].v[k] = LAY[i].f(u + du + i * 0.137, v + dv + i * 0.291) + e;
       }
+      for (const L of LAY) { const srt = Float32Array.from(L.v).sort(); L.t = srt[Math.floor(srt.length * (1 - L.cov))]; }
+      const col = p.map((hx) => { const c = new THREE.Color(hx); return [c.r * 255, c.g * 255, c.b * 255]; });
+      const img = g.createImageData(S, S), D = img.data, gr = rnd(seed0 + 5);
+      for (let k = 0; k < S * S; k++) {
+        let c = col[0]; for (let i = 0; i < LAY.length; i++) if (LAY[i].v[k] > LAY[i].t) c = col[Math.min(i + 1, col.length - 1)];
+        const n = 1 + (gr() - 0.5) * 0.06;   // a little fabric grain
+        D[k * 4] = c[0] * n; D[k * 4 + 1] = c[1] * n; D[k * 4 + 2] = c[2] * n; D[k * 4 + 3] = 255;
+      }
+      g.putImageData(img, 0, 0);
     });
   }
   // Tattoo art: AI flash sheets on white (img/baddies/ink/<style>.webp), multiplied onto the skin in the shader.
@@ -2185,7 +2195,7 @@ function init() {
     }
     // ---- cargo pockets on the outer thighs
     if (Bt.pockets) {
-      const cm = std({ color: 0xffffff, roughness: 0.95 }); const ct = camoTex(camo).clone(); ct.wrapS = ct.wrapT = THREE.RepeatWrapping; ct.repeat.set(5, 5); ct.needsUpdate = true; cm.map = ct; cm.userData.cloth = true;
+      const cm = std({ color: 0xffffff, roughness: 0.95 }); const ct = camoTex(camo).clone(); ct.wrapS = ct.wrapT = THREE.RepeatWrapping; ct.repeat.set(0.6, 0.6); ct.needsUpdate = true; cm.map = ct; cm.userData.cloth = true;
       for (const sd of [1, -1]) {
         const y0 = Bt.pockets, bx = sd > 0 ? [0.05, 0.32, y0 - 0.012, y0 + 0.012] : [-0.32, -0.05, y0 - 0.012, y0 + 0.012];
         const xo = extent(CS, bx, sd > 0 ? "left" : "right", true), zc = centreZ(CS, [bx[0], bx[1], y0 - 0.03, y0 + 0.03]), g = new THREE.Group();
