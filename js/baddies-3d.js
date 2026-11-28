@@ -2140,7 +2140,7 @@ function init() {
     const tc = colOf(T.col), bc = colOf(Bt.col);
     if (Bt.kind) mk({ name: "bottom", which: 1, mask: botJ, thick: botT, col: bc, rough: Bt.rough, sheen: Bt.sheen ?? 0.4 });
     mk({ name: "top", which: 0, mask: topJ, thick: topT, col: tc, rough: T.rough, sheen: T.sheen, clearcoat: T.clearcoat, knit: T.knit, quilt: T.quilt, min: top === "puffer" ? 0.004 : -0.0012 });
-    if (U.uGearA.value.x) mk({ name: "gloves", which: 2, mask: gloveJ, thick: () => 0.0016, col: new THREE.Vector4(0.06, 0.06, 0.065, 0), rough: 0.55, sheen: 0.3, min: 0.001 });
+    if (U.uGearA.value.x) mk({ name: "gloves", which: 2, mask: gloveJ, thick: () => 0.0016, col: new THREE.Vector4(0.028, 0.028, 0.031, 0), rough: 0.72, sheen: 0.08, min: 0.001 });   // deep black synthetic leather (the old sheen washed it to grey)
     if (U.uGearA.value.x) {   // tactical glove hardware: a hard knuckle guard over the back of the hand and a hook-and-loop wrist strap
       const restP = (nm) => { const i = skel.bones.findIndex((bb) => bb.name === nm); if (i < 0) return null; return new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().copy(body.bindMatrix).invert().multiply(new THREE.Matrix4().copy(skel.boneInverses[i]).invert())); };
       const kg = std({ color: 0x18191b, roughness: 0.45, metalness: 0.1 }), web = std({ color: 0x0f0f10, roughness: 0.9 });
@@ -2168,6 +2168,10 @@ function init() {
       thick: (i) => { const B2 = G.knee, d = Math.hypot((axOf(i) - B2.x) / 0.05, (yOf(i) - B2.y) / 0.066); return (bottom === "pants" || bottom === "leggings" ? botT(i) : 0) + 0.004 + 0.014 * Math.max(0, 1 - d * d); } });
     const band = (name, bd, thick, col, o = {}) => mk(Object.assign({ name, which: 4, band: bd, mask: (i) => bandJ(i, bd), thick, col, rough: 0.6, sheen: 0.2 }, o));
     const leather = new THREE.Vector4(0.07, 0.065, 0.06, 0);
+    if (U.uGearA.value.y) {   // knee pads: elastic straps around the leg just above and below the hard cap
+      const ky = G.knee.y, legOver = (i) => (bottom === "pants" || bottom === "leggings" ? botT(i) : 0) + 0.0035;
+      for (const [a0, a1] of [[ky + 0.068, ky + 0.088], [ky - 0.088, ky - 0.068]]) band("padStrap" + a0.toFixed(3), new THREE.Vector4(a0, a1, 0, 1), legOver, new THREE.Vector4(0.045, 0.045, 0.05, 0), { rough: 0.85, min: 0.002 });
+    }
     const mBlack = std({ color: 0x141416, roughness: 0.45, metalness: 0.4 }), metal = new THREE.MeshPhysicalMaterial({ color: 0x9a9da2, metalness: 1, roughness: 0.28, envMap: getEnv(), envMapIntensity: 1.2 });
     const tMax = top === "puffer" ? 0.026 : T.thick + 0.002;
 
@@ -2230,10 +2234,13 @@ function init() {
       const cb = [-0.13, 0.13, 0.93, 1.0], LC = surfLine(CS, cb, "front", 5, false, 0.2), cAdd = (T.hem < 0.96 ? (top === "puffer" ? tMax : T.thick) : (Bt.thick || 0.004)) + 0.002;
       const zf = (LC ? LC.at(0.985) : extent(CS, cb, "front", false)) + cAdd, zb = extent(CS, [-0.1, 0.1, 1.0, 1.2], "back", false) - (T.hem < 1.0 ? T.thick : tMax);
       const RG = new THREE.Group(); RG.position.set(0, 0.985, zf); RG.rotation.x = Math.atan(LC ? LC.slope : 0); g.add(RG);
-      const pn = rbox(0.27, 0.11, 0.014, 0.012, vm); pn.position.set(0, 0.02, 0.008); RG.add(pn);
+      // the panel wraps the belly: each pouch column sits on the surface right behind it and turns with the curve (a flat panel stood off at the sides)
+      const zAt = (x) => { const v = extent(CS, [x - 0.018, x + 0.018, 0.95, 1.02], "front", false); return (v > -1 ? v + cAdd : zf) - zf; };
       for (const x of [-0.096, -0.032, 0.032, 0.096]) {
-        const p = rbox(0.056, 0.115, 0.036, 0.009, pm); p.position.set(x, 0, 0.032); RG.add(p);
-        const f = rbox(0.058, 0.03, 0.04, 0.008, pm); f.position.set(x, 0.055, 0.033); RG.add(f);
+        const dz = zAt(x), yaw = -Math.atan2(zAt(x + 0.02) - zAt(x - 0.02), 0.04), C = new THREE.Group(); C.position.set(x, 0, Math.min(0, dz)); C.rotation.y = yaw; RG.add(C);
+        const pn = rbox(0.07, 0.11, 0.014, 0.006, vm); pn.position.set(0, 0.02, 0.008); C.add(pn);
+        const p = rbox(0.056, 0.115, 0.036, 0.009, pm); p.position.set(0, 0, 0.032); C.add(p);
+        const f = rbox(0.058, 0.03, 0.04, 0.008, pm); f.position.set(0, 0.055, 0.033); C.add(f);
       }
       for (const sd of [-1, 1]) {
         const fz = extent(CS, [sd * 0.13 - 0.014, sd * 0.13 + 0.014, 1.17, 1.21], "front", false) + tMax;
