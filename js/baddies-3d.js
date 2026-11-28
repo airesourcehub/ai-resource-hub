@@ -499,8 +499,8 @@ function init() {
   }
   const CAMO = {
     snow: ["#e9ebee", "#c9cdd3", "#9aa0a8", "#ffffff"], desert: ["#d2b48c", "#b8956a", "#8f7350", "#e3cfa6"],
-    woodland: ["#6f7f48", "#3e4a27", "#6e5638", "#1d2015"], urban: ["#6a6d73", "#34363b", "#9a9da3", "#141518"],
-    navy: ["#1f2d4d", "#30436b", "#4b5f8a", "#15203a"], pink: ["#f2a7c3", "#e27ca4", "#c95b86", "#f8cfdf"],
+    woodland: ["#8a9a5b", "#4b5a2e", "#7a5f3e", "#25281b"], urban: ["#6a6d73", "#34363b", "#9a9da3", "#141518"],
+    navy: ["#3d5285", "#22345c", "#6d82b0", "#121b33"], pink: ["#f2a7c3", "#e27ca4", "#c95b86", "#f8cfdf"],
     red: ["#141416", "#26272b", "#b3202a", "#1d1e22"]
   };
   function camoTex(id) {
@@ -640,10 +640,10 @@ function init() {
   bodyMat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute float aCls;\nattribute float aInk;\nattribute vec4 aR1;\nattribute vec4 aR2;\nvarying vec4 vR1;\nvarying vec4 vR2;\nvarying float vCls;\nvarying float vInk;\nvarying vec2 vUv2;\nvarying vec3 vRest;")
-      .replace("#include <uv_vertex>", "#include <uv_vertex>\nvCls = aCls; vInk = aInk; vUv2 = uv; vRest = position; vR1 = aR1; vR2 = aR2;");
+      .replace("#include <common>", "#include <common>\nvarying vec3 vRN;\nattribute float aCls;\nattribute float aInk;\nattribute vec4 aR1;\nattribute vec4 aR2;\nvarying vec4 vR1;\nvarying vec4 vR2;\nvarying float vCls;\nvarying float vInk;\nvarying vec2 vUv2;\nvarying vec3 vRest;")
+      .replace("#include <uv_vertex>", "#include <uv_vertex>\nvRN = normal; vCls = aCls; vInk = aInk; vUv2 = uv; vRest = position; vR1 = aR1; vR2 = aR2;");
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform vec3 uSkin, uBoot, uDark, uBlack;\nuniform sampler2D uCamo, uInk, uSkinTex;\nuniform float uHasSkin;\nvarying float vCls;\nvarying float vInk;\nvarying vec2 vUv2;\nvarying vec3 vRest;\nuniform vec3 uEyeL, uEyeR, uMouth, uLip, uShadowC;\nuniform float uLipAmt, uLiner, uShadowAmt, uGarOn;\nfloat garK = 0.0;\n" + GAR_GLSL)
+      .replace("#include <common>", "#include <common>\nuniform vec3 uSkin, uBoot, uDark, uBlack;\nuniform sampler2D uCamo, uInk, uSkinTex;\nuniform float uHasSkin;\nvarying float vCls;\nvarying float vInk;\nvarying vec2 vUv2;\nvarying vec3 vRest;\nvarying vec3 vRN;\nvec3 camoTri(vec3 p) { vec3 n = abs(normalize(vRN)); n = n * n * n * n; n = n * n; n /= (n.x + n.y + n.z + 1e-5); vec3 q = p * 2.3; return texture2D(uCamo, q.zy).rgb * n.x + texture2D(uCamo, q.xz + 0.37).rgb * n.y + texture2D(uCamo, q.xy + 0.61).rgb * n.z; }\nuniform vec3 uEyeL, uEyeR, uMouth, uLip, uShadowC;\nuniform float uLipAmt, uLiner, uShadowAmt, uGarOn;\nfloat garK = 0.0;\n" + GAR_GLSL)
       .replace("#include <color_fragment>", `#include <color_fragment>
         float gB = garBot(vRest), gT = garTop(vRest), gG = garGlove(), gK = garBoot(vRest), gP = garPad(vRest);
         if (uGarOn > 0.5 && max(max(gB, gT), gG) > 0.5) {   // the fitted garment shell is drawn here instead (6 mm in from its edges)
@@ -655,7 +655,7 @@ function init() {
           }
           if (deep > 0.5) discard;
         }
-        vec3 camoC = texture2D(uCamo, vUv2 * 4.5).rgb;
+        vec3 camoC = camoTri(vRest);   // camo v4: projected in rest space, so no stretching down the legs and no UV seams
         vec3 col = uSkin;
         if (gB > 0.5) { col = uBotCol.w > 0.5 ? camoC : uBotCol.rgb; garK = 1.0; }
         if (gT > 0.5) { col = uTopCol.w > 0.5 ? camoC : uTopCol.rgb; garK = 1.0; }
@@ -1781,7 +1781,7 @@ function init() {
     if (bd.w > 0.5) return gLegJ(i) > 0.5;
     return gLegJ(i) < 0.5;
   }
-  const SHELL_GLSL_V = "attribute vec3 aRest;\nattribute vec4 aR1;\nattribute vec4 aR2;\nvarying vec3 vRest;\nvarying vec4 vR1;\nvarying vec4 vR2;\nvarying vec2 vGUv;";
+  const SHELL_GLSL_V = "attribute vec3 aRest;\nattribute vec4 aR1;\nattribute vec4 aR2;\nvarying vec3 vRest;\nvarying vec4 vR1;\nvarying vec4 vR2;\nvarying vec2 vGUv;\nvarying vec3 vRN;";
   const shellMats = {};   // reused across rebuilds so slider drags don't recompile shaders
   function shellMat(o) {
     const key = o.name + "|" + o.which;
@@ -1799,8 +1799,8 @@ function init() {
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U, SU);
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + SHELL_GLSL_V)
-        .replace("#include <uv_vertex>", "#include <uv_vertex>\nvRest = aRest; vR1 = aR1; vR2 = aR2; vGUv = uv;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vRest;\nvarying vec2 vGUv;\nuniform sampler2D uCamo;\nuniform float uWhich, uKnit, uQuilt;\nuniform vec4 uBand, uShellCol;\n" + GAR_GLSL + `
+        .replace("#include <uv_vertex>", "#include <uv_vertex>\nvRest = aRest; vR1 = aR1; vR2 = aR2; vGUv = uv; vRN = normal;");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vRest;\nvarying vec2 vGUv;\nuniform sampler2D uCamo;\nuniform float uWhich, uKnit, uQuilt;\nvarying vec3 vRN;\nvec3 camoTri(vec3 p) { vec3 n = abs(normalize(vRN)); n = n * n * n * n; n = n * n; n /= (n.x + n.y + n.z + 1e-5); vec3 q = p * 2.3; return texture2D(uCamo, q.zy).rgb * n.x + texture2D(uCamo, q.xz + 0.37).rgb * n.y + texture2D(uCamo, q.xy + 0.61).rgb * n.z; }\nuniform vec4 uBand, uShellCol;\n" + GAR_GLSL + `
           float garBand(vec3 p) {
             if (p.y < uBand.x || p.y > uBand.y || gArm() > 0.5 || vR1.x > 0.5) return 0.0;
             if (uBand.z != 0.0 && p.x * uBand.z < 0.0) return 0.0;
@@ -1812,7 +1812,7 @@ function init() {
           float gm = uWhich < 0.5 ? garTop(vRest) : uWhich < 1.5 ? garBot(vRest) : uWhich < 2.5 ? garGlove() : uWhich < 3.5 ? garPad(vRest) : garBand(vRest);
           if (gm < 0.5) discard;`)
         .replace("#include <color_fragment>", `#include <color_fragment>
-          vec3 gc = uShellCol.w > 0.5 ? texture2D(uCamo, vGUv * 4.5).rgb : uShellCol.rgb;
+          vec3 gc = uShellCol.w > 0.5 ? camoTri(vRest) : uShellCol.rgb;
           if (uKnit > 0.0) gc *= 1.0 - uKnit * (0.5 + 0.5 * sin(atan(vRest.x, vRest.z + 0.02) * 260.0 + vRest.y * 6.0));
           if (uQuilt > 0.0) gc *= 1.0 - uQuilt * step(gArm(), 0.5) * smoothstep(0.86, 1.0, abs(cos(((vRest.y - 1.0) / 0.058) * 3.14159)));
           if (uWhich < 1.5) {   // hems, cuffs, necklines and waistbands: a darker binding along every edge of the garment
