@@ -290,8 +290,20 @@
   function lookOf() { var l = (state.pose && state.pose.look) || {}; return { turn: +l.turn || 0, twist: +l.twist || 0, lean: +l.lean || 0, head: +l.head || 0, nod: +l.nod || 0, tilt: +l.tilt || 0, eyeX: +l.eyeX || 0, eyeY: +l.eyeY || 0 }; }
   function norm180(a) { a = ((a + 180) % 360 + 360) % 360 - 180; return a; }
   // Words for the body turn, head and eyes (where she faces relative to the camera).
+  // In scenes built in 3D (the 3D view is the background of the picture) the people are drawn the way the viewer camera sees them:
+  // her facing comes from the camera (seen from behind stays seen from behind), not from the body-turn slider alone.
+  function camAz() {
+    if (!(window.BADDIES_3D_UP && window.BADDIES_3D_UP[state.bg]) || !window.BADDIES_CAMERA) return null;
+    try { var c = window.BADDIES_CAMERA(); return c && isFinite(c.az) ? c.az : null; } catch (e) { return null; }
+  }
+  function duoWords() {
+    var d = fromList(DUO, state.duo || "side")[2], az = camAz(); if (az === null) return d;
+    var a = Math.abs(az), f = a < 22 ? "facing the camera" : a < 67 ? "both turned three-quarters to the camera" : a < 112 ? "both seen in side profile" :
+      a < 157 ? "both seen in a three-quarter rear view from behind, mostly their backs to the camera" : "both seen from directly behind, their backs to the camera, looking out at the view";
+    return d.replace(/,? (both )?(facing|looking at) the camera/, ", " + f);
+  }
   function lookWords() {
-    var L = lookOf(), out = [], t = norm180(L.turn), face = norm180(t + L.twist + L.head);
+    var L = lookOf(), out = [], az = camAz(), t = az !== null ? norm180(-az) : norm180(L.turn), face = norm180(t + L.twist + L.head);
     var side = function (v) { return v > 0 ? "left" : "right"; };
     var away = Math.abs(t) > 110, sideways = !away && Math.abs(t) > 60, threeq = !away && !sideways && Math.abs(t) >= 20;
     if (state.view === "cam") { away = sideways = threeq = false; }
@@ -1026,7 +1038,7 @@
       parts.push(V.lead + " @" + o.lora + " as a soldier character called a Baddie, unmistakably the same person with the same face");
     } else if (o.duo) {
       parts.push("Wide full-body shot of two people together, head to toe: a stunning adult woman in her late twenties, a female soldier character called a Baddie, and @" + o.duo + withWho(state["with"]) +
-        " (exactly as they really look, in their own clothes)." + withNote(state["with"]) + " They are " + fromList(DUO, state.duo || "side")[2] + ". Everything below describes the woman");
+        " (exactly as they really look, in their own clothes)." + withNote(state["with"]) + " They are " + duoWords() + ". Everything below describes the woman");
     } else if (C) {
       parts.push("Restyle the exact person in this photo as a soldier character called a Baddie. IDENTITY FIRST: it must stay unmistakably this same person: same face, same age, same facial features and bone structure, same skin color (do not lighten or darken it), same head shape and neck, same eyes, nose, lips and eyebrows, and any glasses or distinctive features they have, recognizable in every view");
       parts.push(V.lead + " this same person as a female soldier character called a Baddie");
@@ -1062,7 +1074,7 @@
     }
     if (poseWords()) parts.push("POSE: " + poseWords());
     var extra = $("bdExtra").value.trim(); if (extra) parts.push(extra);
-    parts.push(o.duo ? "both of them fully in frame and clearly recognizable, exactly two people" : V.tail);
+    var azT = camAz(); parts.push(o.duo ? "both of them fully in frame and clearly recognizable, exactly two people" : azT !== null && Math.abs(azT) >= 22 ? V.tail.replace(/,? ?(standing )?facing the camera,?/, "") : V.tail);
     if (C) parts.push("Most important: the face in every view is clearly the same person as in the photo, same age and same skin color");
     parts.push(fromList(BGS, state.bg)[2]);
     parts.push(fromList(STYLES, state.style)[2]);
@@ -1504,7 +1516,7 @@
     return (j ? " The other person (not the woman) wears " + j + " as real jewelry over the shirt." : "") + " " + CHAIN_NOTE;
   }
   function duoPrompt() {
-    var d = fromList(DUO, state.duo || "side")[2];
+    var d = duoWords();
     return "This picture shows two people side by side. Make one new photo of both of them together in the same scene: on the LEFT the woman soldier (keep her exact face, age, skin color, hair, body proportions, outfit, tattoos, jewelry, boots and weapon); on the RIGHT the other person" + withWho(state["with"]) + " (keep their exact face, age, skin color, hair, body and clothes)." + withNote(state["with"]) + " They are " + d +
       ", both full body head to toe and both clearly recognizable, exactly two people. " + fromList(BGS, state.bg)[2] + ". " + fromList(STYLES, state.style)[2] + ".";
   }

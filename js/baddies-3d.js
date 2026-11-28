@@ -390,7 +390,7 @@ function init() {
   // origin, metres, the crown narrowed to ~4 m, a stray box removed). The procedural arches below stay as the fallback.
   function makeArchModel(g, std) {
     g.userData.ready = new Promise((done) => {
-      new GLTFLoader().load(new URL("models/sigbridge.glb?v=2", document.baseURI).href, (gltf) => {
+      new GLTFLoader().load(new URL("models/sigbridge.glb?v=3", document.baseURI).href, (gltf) => {
         gltf.scene.traverse((o) => {
           if (!o.isMesh) return;
           const m0 = o.material, wires = /wire/i.test(m0.name || "");
@@ -399,7 +399,19 @@ function init() {
           for (const t of [o.material.map, o.material.emissiveMap]) if (t) t.anisotropy = 8;
           o.receiveShadow = !wires; o.castShadow = false; o.userData.lookShadow = !wires;
         });
-        g.add(gltf.scene); done();
+        g.add(gltf.scene);
+        // v2: cyan LED dashes along both top edges of the tallest arch (the edge line is baked into the model: archTop = [x, y, zLeft, zRight])
+        let top = null; gltf.scene.traverse((o) => { if (o.userData && o.userData.archTop) top = o.userData.archTop; });
+        if (top && top.length > 3) {
+          const led = new THREE.MeshBasicMaterial({ color: 0x5ff0ff, toneMapped: false }), dash = new THREE.BoxGeometry(0.7, 0.08, 0.12);
+          for (const side of [2, 3]) {
+            const cv = new THREE.CatmullRomCurve3(top.map((t) => new THREE.Vector3(t[0], t[1] - 0.16, t[side] + (side === 3 ? 0.05 : -0.05)))), L = cv.getLength(), N = Math.floor(L / 1.7);
+            const im = new THREE.InstancedMesh(dash, led, N + 1), M = new THREE.Matrix4(), q = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0);
+            for (let i = 0; i <= N; i++) { const u = i / N, pt = cv.getPointAt(u), tg = cv.getTangentAt(u); q.setFromUnitVectors(X, tg); M.compose(pt, q, new THREE.Vector3(1, 1, 1)); im.setMatrixAt(i, M); }
+            im.frustumCulled = false; g.add(im);
+          }
+        }
+        done();
       }, undefined, () => { makeArch(g, std); done(); });
     });
   }
