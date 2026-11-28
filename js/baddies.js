@@ -296,11 +296,12 @@
     if (!(window.BADDIES_3D_UP && window.BADDIES_3D_UP[state.bg]) || !window.BADDIES_CAMERA) return null;
     try { var c = window.BADDIES_CAMERA(); return c && isFinite(c.az) ? c.az : null; } catch (e) { return null; }
   }
-  function duoWords() {
-    var d = fromList(DUO, state.duo || "side")[2], az = camAz(); if (az === null) return d;
-    var a = Math.abs(az), f = a < 22 ? "facing the camera" : a < 67 ? "both turned three-quarters to the camera" : a < 112 ? "both seen in side profile" :
-      a < 157 ? "both seen in a three-quarter rear view from behind, mostly their backs to the camera" : "both seen from directly behind, their backs to the camera, looking out at the view";
-    return d.replace(/,? (both )?(facing|looking at) the camera/, ", " + f);
+  function duoWords() {   // only her facing follows the 3D camera; the person with her keeps facing the camera
+    var d = fromList(DUO, state.duo || "side")[2], az = camAz(); if (az === null || Math.abs(az) < 22 || (state.duo || "side") === "back") return d;
+    var w = state["with"], other = w && withIsMale(w) ? "the man" : w && withIsFemale(w) ? "the other woman" : "the other person", a = Math.abs(az);
+    var her = a < 67 ? "she stands with her body turned three-quarters" : a < 112 ? "she stands in side profile, looking out toward the horizon" :
+      a < 157 ? "she is turned mostly away from the camera, looking out toward the horizon" : "she stands with her back to the camera, looking out toward the horizon";
+    return d.replace(/,? (both )?(facing|looking at) the camera/, "; " + other + " faces the camera while " + her);
   }
   function lookWords() {
     var L = lookOf(), out = [], az = camAz(), t = az !== null ? norm180(-az) : norm180(L.turn), face = norm180(t + L.twist + L.head);
@@ -315,6 +316,7 @@
     if (L.lean >= 10) out.push("leaning forward"); else if (L.lean <= -10) out.push("leaning back");
     var headToCam = Math.abs(face) < 55;
     if (away && headToCam) out.push("looking back over her " + side(L.twist + L.head) + " shoulder at the camera");
+    else if (away && az !== null) out.push("looking out toward the horizon");
     else if (sideways && headToCam && Math.abs(L.head) >= 15) out.push("head turned to look at the camera");
     else if (Math.abs(L.head) >= 15) out.push("head turned to her " + side(L.head) + (headToCam ? "" : ", looking away from the camera"));
     if (L.nod >= 10) out.push("chin raised, looking up"); else if (L.nod <= -10) out.push("head lowered, looking down");
