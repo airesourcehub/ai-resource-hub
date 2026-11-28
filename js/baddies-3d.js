@@ -609,8 +609,8 @@ function init() {
     float garGlove() { return uGearA.x * step(0.5, vR1.w); }
     float garPad(vec3 p) {
       if (uGearA.y < 0.5 || gLeg() < 0.5) return 0.0;
-      vec2 d = (vec2(abs(p.x), p.y) - uGearB.xy) / vec2(0.05, 0.066);
-      return step(length(d), 1.0) * step(uGearB.z - 0.035, p.z);
+      vec3 d = (vec3(abs(p.x), p.y, p.z) - uGearB.xyz) / vec3(0.056, 0.068, 0.05);   // an ellipsoid around the kneecap: the pad's edge curves round the knee instead of a flat cut
+      return step(length(d), 1.0);
     }
   `;
   // ------------------------------------------------------------ body material (painted outfit)
@@ -1759,7 +1759,7 @@ function init() {
   function padJ(i) {
     const B2 = U.uGearB.value, x = G.rest[i * 3], y = G.rest[i * 3 + 1], z = G.rest[i * 3 + 2];
     if (U.uGearA.value.y < 0.5 || gLegJ(i) < 0.5) return false;
-    return Math.hypot((Math.abs(x) - B2.x) / 0.05, (y - B2.y) / 0.066) <= 1 && z >= B2.z - 0.035;
+    return Math.hypot((Math.abs(x) - B2.x) / 0.056, (y - B2.y) / 0.068, (z - B2.z) / 0.05) <= 1.18;   // a margin of whole triangles; the shader trims the exact curved edge
   }
   const gloveJ = (i) => U.uGearA.value.x > 0.5 && G.R1[i * 4 + 3] >= 0.5;
   function bandJ(i, bd) {
@@ -2701,7 +2701,7 @@ function init() {
       // the cap runs down to the nape; use its top half for the dome
       scalp = { c: new THREE.Vector3(0, c.y + hs.y - hs.x * 1.05, c.z), r: new THREE.Vector3(hs.x * 0.96, hs.x * 1.05, hs.z * 0.96) }; }
     const scalpTop = M.hair_pixie ? (M.hair_pixie.geometry.boundingBox || (M.hair_pixie.geometry.computeBoundingBox(), M.hair_pixie.geometry.boundingBox)).max.y - H.position.y : R;
-    if (realHair && scalp && (style === "knotless" || style === "butterfly" || style === "locs")) {   // tight scalp cap under the braids / curls
+    if (realHair && scalp && (style === "knotless" || style === "butterfly" || style === "locs" || (capped && (style === "afro" || style === "buns")))) {   // tight scalp cap under the braids / curls (and an afro or buns tucked under a hat: she is not bald under it)
       // matte cap with braid partings (scalp lines between sections) so it reads as hair, not a helmet
       const capCol = "#" + new THREE.Color(HAIR[one("haircolor")] || HAIR.black).getHexString();
       const capM = std({ color: 0xffffff, roughness: 0.85, map: canvasTex("parts-" + capCol, 512, 256, (g, w, h) => {
@@ -2714,10 +2714,28 @@ function init() {
         g.globalAlpha = 1;
       }) });
       const cap = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 28, 0, Math.PI * 2, 0, Math.PI * 0.6), capM);
-      cap.scale.copy(scalp.r).multiplyScalar(capped ? 0.94 : 1.005); cap.position.copy(scalp.c); cap.rotation.x = -0.62; H.add(cap);   // tucked under a hat
+      const tuck = capped && (style === "afro" || style === "buns");   // slicked hair shows below the brim: full size but dropped so its crown stays inside the hat
+      cap.scale.copy(scalp.r).multiplyScalar(capped && !tuck ? 0.94 : 1.005); cap.position.copy(scalp.c); if (tuck) cap.position.y -= 0.02; cap.rotation.x = -0.62; H.add(cap);   // tucked under a hat
     }
     const hatRim = has("gear", "beanie") ? { front: eyeY + 0.045, back: eyeY - 0.012 } : has("gear", "cap") ? { front: eyeY + 0.052, back: eyeY + 0.008 } : one("eyewear") === "nvg" ? { front: eyeY + 0.03, back: eyeY - 0.004 } : null;
     if (realHair && style === "curly") H.add(braidHair("curly", R, 0.3, hairM, scalp, hatRim));
+    if (realHair && capped && style === "afro" && scalp && hatRim) {   // afro under a hat: a thick ring of short coily puffs pushed out under the brim
+        const pm = hairM.clone(); pm.roughness = 0.82; const pr = rnd(77), dg = Math.PI / 180;
+        for (let row = 0; row < 3; row++) for (let i = 0; i <= 18; i++) {
+          const a = (-117 + i * 13 + (row % 2) * 6.5 + (pr() - 0.5) * 4) * dg; if (Math.abs(a) > 98 * dg && row > 0 || Math.abs(a) > 118 * dg) continue;
+          const ry = hatRim.back + (hatRim.front - hatRim.back) * (1 - Math.cos(a)) / 2 - 0.004 - row * 0.026;
+          const e = Math.asin(THREE.MathUtils.clamp((ry - scalp.c.y) / scalp.r.y, -0.95, 0.95)), k = 1.03 + row * 0.012 + pr() * 0.015;
+          const rr = (0.021 + pr() * 0.007) * (Math.abs(a) > 98 * dg ? 0.7 : 1), g = new THREE.SphereGeometry(rr, 22, 16), P = g.attributes.position, o1 = pr() * 9;
+          for (let j = 0; j < P.count; j++) { const x = P.getX(j) / rr, y = P.getY(j) / rr, z = P.getZ(j) / rr, f = 1 + 0.16 * Math.sin(x * 7 + o1) * Math.sin(y * 6.3 + o1) * Math.sin(z * 7.7) + 0.06 * Math.sin(x * 19 + y * 17 + z * 23); P.setXYZ(j, P.getX(j) * f, P.getY(j) * f, P.getZ(j) * f); }
+          g.computeVertexNormals(); const m = new THREE.Mesh(g, pm); m.castShadow = true;
+          m.position.set(Math.sin(a) * Math.cos(e) * scalp.r.x * k, Math.sin(e) * scalp.r.y * k, -Math.cos(a) * Math.cos(e) * scalp.r.z * k).add(scalp.c); H.add(m);
+        }
+      }   // the afro puffs out in short curls under the brim
+    if (realHair && capped && style === "buns") {   // under a hat the buns come down into one low bun at the nape
+      const bz = zc - 0.088;
+      const bn = sphere(0.038, hairM, 0, eyeY - 0.07, bz, 1.05, 0.85, 0.85); H.add(bn);
+      const tw = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.008, 8, 28), hairM); tw.position.set(0, eyeY - 0.07, bz - 0.012); H.add(tw);
+    }
     // (body wave: the long sheet carries the waves itself; the old loose strands ended mid-back like claws)
     else if (style === "afro" && scalp && !capped) {
       const grooves = [], ears = []; if (has("gear", "headset")) grooves.push([-0.12, 0.022]); if (has("jewelry", "crystalband")) grooves.push([0.42, 0.011]);
