@@ -1250,7 +1250,7 @@
     t.hidden = !bits.length; t.innerHTML = bits.join('<i class="bd-face-sep"></i>') + (bits.length ? '<span class="bd-face-note">(used in the AI render)</span>' : "");
   }
   async function charBlob(c) {
-    var r = await fetch(c.url, { mode: "cors", cache: "force-cache" });
+    var r = await fetch(absUrl(c.url), { mode: "cors", cache: "force-cache" });
     if (!r.ok) throw new Error("Couldn't load " + (c.handle ? "@" + c.handle : c.name) + "'s picture.");
     var b = await r.blob();
     return new File([b], "face." + (/png/.test(b.type) ? "png" : "jpg"), { type: b.type || "image/jpeg" });
@@ -1859,7 +1859,12 @@
   function groupById(id) { return LOOK.concat(GEAR, INK).filter(function (g) { return g.id === id; })[0]; }
   function ftIn(i) { i = Math.round(i); return Math.floor(i / 12) + "'" + (i % 12) + '"'; }
   function hint(m, err) { var h = $("bdHint"); h.textContent = m || ""; h.classList.toggle("is-err", !!err); }
-  function absUrl(u) { if (!u) return u; return /^https?:\/\//i.test(u) ? u : RENDER() + (u.charAt(0) === "/" ? "" : "/") + u; }
+  function absUrl(u) {
+    if (!u) return u;
+    // pictures saved on www.airesourcehub.vip vs airesourcehub.vip: load them from the page's own address (the other one fails cross-origin)
+    var m = /^https?:\/\/(www\.)?airesourcehub\.vip(\/.*)$/i.exec(u); if (m && /airesourcehub\.vip$/i.test(location.hostname)) return location.origin + m[2];
+    return /^https?:\/\//i.test(u) ? u : RENDER() + (u.charAt(0) === "/" ? "" : "/") + u;
+  }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function clampN(n, a, b) { n = Number(n); if (!isFinite(n)) n = a; return Math.max(a, Math.min(b, n)); }
