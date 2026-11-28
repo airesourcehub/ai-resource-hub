@@ -296,6 +296,7 @@
     if (!(window.BADDIES_3D_UP && window.BADDIES_3D_UP[state.bg]) || !window.BADDIES_CAMERA) return null;
     try { var c = window.BADDIES_CAMERA(); return c && isFinite(c.az) ? c.az : null; } catch (e) { return null; }
   }
+  function herAway() { var az = camAz(); return !!state["with"] && az !== null && Math.abs(az) >= 112 && (state.duo || "side") !== "back"; }
   function duoWords() {   // only her facing follows the 3D camera; the person with her keeps facing the camera
     var d = fromList(DUO, state.duo || "side")[2], az = camAz(); if (az === null || Math.abs(az) < 22 || (state.duo || "side") === "back") return d;
     var w = state["with"], other = w && withIsMale(w) ? "the man" : w && withIsFemale(w) ? "the other woman" : "the other person", a = Math.abs(az);
@@ -1038,6 +1039,9 @@
     var C = o.lora ? null : state.char;
     if (o.lora) {   // a trained character drawn straight from their LoRA (the @handle loads it on the GPU)
       parts.push(V.lead + " @" + o.lora + " as a soldier character called a Baddie, unmistakably the same person with the same face");
+    } else if (o.duo && herAway()) {   // text-to-image always shows faces unless the back view leads the prompt and her face details are left out
+      parts.push("Wide full-body shot of two people standing side by side, head to toe. On the left: a stunning adult woman in her late twenties, a female soldier character called a Baddie, SEEN FROM BEHIND: her back, the back of her head and her long hair face the camera, she faces away from the camera looking out toward the horizon, we do not see her face. On the right: @" + o.duo + withWho(state["with"]) +
+        ", facing the camera, exactly as they really look, in their own clothes." + withNote(state["with"]) + " Everything below describes the woman, seen from behind");
     } else if (o.duo) {
       parts.push("Wide full-body shot of two people together, head to toe: a stunning adult woman in her late twenties, a female soldier character called a Baddie, and @" + o.duo + withWho(state["with"]) +
         " (exactly as they really look, in their own clothes)." + withNote(state["with"]) + " They are " + duoWords() + ". Everything below describes the woman");
@@ -1057,7 +1061,7 @@
         : "HAIR: completely replace their original hair with " + hd.text + ", the same new hairstyle and color in the front, side and back views; none of their original hairstyle or hair color anywhere, including the back of the head");
     } else if ((state.pick.hair || [])[0] === "bald") parts.push(hair);
     else parts.push((hair ? hair.replace(/hair/, (hc ? hc + " hair" : "hair")) : hc + " hair") + (hair && !/hair/.test(hair) && hc ? " in " + hc : "") + (opts("hairx").length ? ", with " + opts("hairx").join(" and ") : ""));
-    parts.push(C || o.lora ? [opt("makeup") ? opt("makeup") + " applied to their own face" : "", opt("expr")].filter(Boolean).join(", ")
+    if (!(o.duo && herAway())) parts.push(C || o.lora ? [opt("makeup") ? opt("makeup") + " applied to their own face" : "", opt("expr")].filter(Boolean).join(", ")
       : [opt("makeup"), opt("eyes"), opt("expr")].filter(Boolean).join(", "));
     var camo = fabricWords();
     var outfit = "wearing " + [opt("top"), opt("bottom")].filter(Boolean).join(" and ") + " in " + camo + ", a stylish streetwear outfit with a military touch";
@@ -1076,7 +1080,7 @@
     }
     if (poseWords()) parts.push("POSE: " + poseWords());
     var extra = $("bdExtra").value.trim(); if (extra) parts.push(extra);
-    var azT = camAz(); parts.push(o.duo ? "both of them fully in frame and clearly recognizable, exactly two people" : azT !== null && Math.abs(azT) >= 22 ? V.tail.replace(/,? ?(standing )?facing the camera,?/, "") : V.tail);
+    var azT = camAz(); parts.push(o.duo ? (herAway() ? "both of them fully in frame, exactly two people, only the man's face is visible" : "both of them fully in frame and clearly recognizable, exactly two people") : azT !== null && Math.abs(azT) >= 22 ? V.tail.replace(/,? ?(standing )?facing the camera,?/, "") : V.tail);
     if (C) parts.push("Most important: the face in every view is clearly the same person as in the photo, same age and same skin color");
     parts.push(fromList(BGS, state.bg)[2]);
     parts.push(fromList(STYLES, state.style)[2]);
@@ -1603,7 +1607,7 @@
     // FLUX.2 Klein: naming the trained @character loads their FLUX.2 LoRA on the server (when they have one)
     fd.append("prompt", genderize((mdl === "klein9b_edit" && card.who && st.who ? card.who + " is the woman in Picture 1. " : "") + st.prompt +
       (mdl !== "qwen_edit2509" && card.wearing && !/^(adding|matching the 3D)/.test(st.label || "") ? card.wearing : "")));
-    fd.append("negative", NEGATIVE + (img && i > 0 ? ", different person, extra people, mannequin" : ""));
+    fd.append("negative", NEGATIVE + (img && i > 0 ? ", different person, extra people, mannequin" : "") + (!img && herAway() ? ", her face, the woman facing the camera, the woman looking at the camera" : ""));
     fd.append("batch", String(st.batch || 1));
     if (st.w) { fd.append("width", String(st.w)); fd.append("height", String(st.h)); if (img) fd.append("size", "custom"); }
     if (img) fd.append("image", img, img.name || "input.png");
