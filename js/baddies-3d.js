@@ -2458,6 +2458,12 @@ function init() {
       const arc = afroG && afroShell ? afroArc(-0.12, -1.25, 1.25, 30, 0.014) : headArc(hairOff + (has("gear", "beanie") ? 0.018 : has("gear", "cap") ? 0.014 : 0.006), -0.12, -1.25, 1.25, 30);
       const hm = std({ color: 0x1a1b1e, roughness: 0.55, metalness: 0.2 }), pad = std({ color: 0x2a2c30, roughness: 0.9 }), olive = std({ color: 0x232427, roughness: 0.6 });
       if (arc && arc.length > 4) HG.add(sweep(arc, 0, hm, { flat: [0.026, 0.008], side: v3(0, 0, 1), seg: 48 }));
+      if (arc && arc.length > 8) {   // r13: padded leather crown section with stitched edges on the middle of the band
+        const i0 = Math.floor(arc.length * 0.3), i1 = Math.ceil(arc.length * 0.7), mid = arc.slice(i0, i1 + 1), lm = std({ color: 0x18191b, roughness: 0.5 });
+        const cen = arc[Math.floor(arc.length / 2)], up = cen.clone().sub(arc[0].clone().lerp(arc[arc.length - 1], 0.5)).normalize();
+        HG.add(sweep(mid.map((q) => q.clone().addScaledVector(up, -0.006)), 0, lm, { flat: [0.034, 0.012], side: v3(0, 0, 1), seg: 40 }));
+        for (const zz of [-1, 1]) HG.add(sweep(mid.map((q) => q.clone().addScaledVector(up, -0.006).add(v3(0, 0, zz * 0.0172))), 0.0016, hm, { radial: 6 }));
+      }
       for (const E of faceFit.ear) {
         const sd = Math.sign(E.x) || 1, c = E.clone().add(v3(sd * 0.026, 0.004, -0.004));
         // r12: oval tactical ear cup (rounded shell), thick leather cushion, ribbed outer cap, volume knob, hinge and wire yoke
@@ -2746,7 +2752,7 @@ function init() {
       }   // the afro puffs out in short curls under the brim
     if (realHair && capped && style === "buns") {   // under a hat the buns come down into one low bun at the nape
       const bz = zc - 0.088;
-      const bm = canvasTex("slick-" + "#" + new THREE.Color(HAIR[one("haircolor")] || HAIR.black).getHexString(), 512, 256, () => {}), bmat = std({ color: 0xffffff, roughness: 0.55, map: bm }); const bn = sphere(0.038, bmat, 0, eyeY - 0.07, bz, 1.05, 0.85, 0.85); H.add(bn);
+      const bm = canvasTex("slick-" + "#" + new THREE.Color(HAIR[one("haircolor")] || HAIR.black).getHexString(), 512, 256, () => {}), bmat = std({ color: 0xffffff, roughness: 0.55, map: bm }); const bn = sphere(0.038, bmat, 0, eyeY - 0.07, bz, 1.05, 0.85, 0.85); H.add(bn); { const wm = std({ color: new THREE.Color(HAIR[one("haircolor")] || HAIR.black).multiplyScalar(0.85), roughness: 0.5 }), sp = []; for (let t = 0; t <= 1.0001; t += 1 / 120) { const a = t * 3.1 * 6.2832, rr = 0.004 + 0.031 * t, rz = 0.0323; sp.push(new THREE.Vector3(Math.cos(a) * rr * 1.1, eyeY - 0.07 + Math.sin(a) * rr * 0.88, bz - Math.sqrt(Math.max(0, rz * rz - rr * rr * 0.8)) - 0.001)); } H.add(sweep(sp, 0.0042, wm, { seg: 360, radial: 8 })); }
       const tw = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.008, 8, 28), bmat); tw.position.set(0, eyeY - 0.07, bz - 0.012); H.add(tw);
     }
     // (body wave: the long sheet carries the waves itself; the old loose strands ended mid-back like claws)
