@@ -134,7 +134,7 @@ function init() {
     sp.scale.setScalar(size); return sp;
   }
   function makeE777(g0, std) {
-    const g = new THREE.Group(); g.rotation.y = 5.3756; g0.add(g);   // 308 deg: the wide shot looks back down the swept wing to the fuselage, nose to the right
+    const g = new THREE.Group(); g.rotation.y = 4.9567; g0.add(g);   // 284 deg: the high shot from behind shows the real slender swept wing running diagonally from the fuselage out to them
     g0.userData.ready = new Promise((done) => {
       new GLTFLoader().load(new URL("models/e777.glb?v=1", document.baseURI).href, (gltf) => {
         const P = gltf.scene; P.rotation.y = Math.PI;   // model nose is +z; turn it so the nose is -z and her wing is +x
@@ -158,7 +158,13 @@ function init() {
             const uvA = wingM.geometry.attributes.uv, u0 = ix.getX(t), u1 = ix.getX(t + 1), u2 = ix.getX(t + 2);
             const flatUV = Math.max(Math.abs(uvA.getX(u0) - uvA.getX(u1)), Math.abs(uvA.getX(u0) - uvA.getX(u2)), Math.abs(uvA.getY(u0) - uvA.getY(u1)), Math.abs(uvA.getY(u0) - uvA.getY(u2))) < 0.006;
             // tiny upright slivers, and the hidden underside skirt (one texel, facing down) that shows through the top skin as a dark streak
-            if ((area < 0.06 && Math.abs(N.y) < 0.1) || (flatUV && N.y < -0.5)) { ix.setX(t + 1, ix.getX(t)); ix.setX(t + 2, ix.getX(t)); }
+            const near23 = [A, Bv, Cv].filter((v) => Math.abs(Math.abs(v.x) - 23.04) < 0.08 && v.z < -7.2 && v.z > -8.3).length;
+            // and needle triangles (20 m+ long, a few cm wide) whose texture coordinates run diagonally across a big piece of the texture:
+            // they lie on the skin and smear a dark strip of it into the dark spike (the real long leading-edge strips map along a thin band and stay)
+            const e1 = A.distanceTo(Bv), e2 = Bv.distanceTo(Cv), e3 = Cv.distanceTo(A), longE = Math.max(e1, e2, e3);
+            const us = [u0, u1, u2].map((i) => uvA.getX(i)), vs = [u0, u1, u2].map((i) => uvA.getY(i));
+            const needle = longE > 6 && 2 * area / longE < 0.6 && Math.max(...us) - Math.min(...us) > 0.15 && Math.max(...vs) - Math.min(...vs) > 0.15;
+            if ((area < 0.06 && Math.abs(N.y) < 0.1 && near23 > 0) || (flatUV && N.y < -0.5 && near23 > 0) || needle) { ix.setX(t + 1, ix.getX(t)); ix.setX(t + 2, ix.getX(t)); }
           }
           ix.needsUpdate = true;
           // a few skin corners carry normals that point the wrong way (one at ~9.7 m in from each tip): the shading streaks dark there.
@@ -172,33 +178,12 @@ function init() {
           for (let i = 0; i < P2.count; i++) { const ax = Math.abs(P2.getX(i)), z = P2.getZ(i); if (Math.abs(ax - 23.04) < 0.06 && z < -7.3 && z > -8.2) P2.setY(i, 1.75); }   // the little notch in the skin there (it shades as a dark tick): level it
           P2.needsUpdate = true; N2.needsUpdate = true; wingM.geometry = g2; wingM.castShadow = false;   // the wing shading itself left a thin dark shadow streak on the skin
         }
-        if (wingM) {   // wings + tailplanes: top-down planar UVs (1 unit = 1 m) for a seam / rivet bump map
-          const pa = wingM.geometry.attributes.position, uv1 = new Float32Array(pa.count * 2);
-          for (let i = 0; i < pa.count; i++) { const ax = Math.abs(pa.getX(i)); uv1[i * 2] = ax / 6; uv1[i * 2 + 1] = (pa.getZ(i) + ax * 0.6) / 6; }   // sheared by the ~31 deg sweep: spanwise seams run along the spar
-          wingM.geometry.setAttribute("uv1", new THREE.BufferAttribute(uv1, 2));
-          const bt = bumpTexture(1024, 1024, (x, W, H) => {
-            x.strokeStyle = "#5a5a5a"; x.lineWidth = 2;
-            for (let k = 0; k <= 4; k++) { const u = k * W / 4; x.beginPath(); x.moveTo(u, 0); x.lineTo(u, H); x.stroke(); }          // chordwise skin joints every 1.5 m
-            for (let k = 0; k <= 3; k++) { const v = k * H / 3; x.beginPath(); x.moveTo(0, v); x.lineTo(W, v); x.stroke(); }          // spanwise joints every 2 m
-            x.fillStyle = "#9a9a9a"; for (let k = 0; k <= 4; k++) for (let v = 6; v < H; v += 14) x.fillRect(k * W / 4 + 5, v, 2, 2);   // rivet rows
-            for (let k = 0; k <= 3; k++) for (let u = 6; u < W; u += 14) x.fillRect(u, k * H / 3 + 5, 2, 2);
-          });
-          bt.wrapS = bt.wrapT = THREE.RepeatWrapping; bt.channel = 1;
-          const ao = bumpTexture(1024, 1024, (x, W, H) => {   // the same seams, faintly darker, so they show in soft light too
-            x.fillStyle = "#ffffff"; x.fillRect(0, 0, W, H); x.strokeStyle = "rgba(70,70,70,0.9)"; x.lineWidth = 3;
-            for (let k = 0; k <= 4; k++) { const u = k * W / 4; x.beginPath(); x.moveTo(u, 0); x.lineTo(u, H); x.stroke(); }
-            for (let k = 0; k <= 3; k++) { const v = k * H / 3; x.beginPath(); x.moveTo(0, v); x.lineTo(W, v); x.stroke(); }
-          });
-          ao.wrapS = ao.wrapT = THREE.RepeatWrapping; ao.channel = 1;
-          wingM.material.aoMap = ao; wingM.material.aoMapIntensity = 1;
-          wingM.material.bumpMap = bt; wingM.material.bumpScale = 1.2;
-          wingM.material.map = null; wingM.material.color.set(0xd3d6da); wingM.material.metalness = 0.3; wingM.material.roughness = 0.38;   // own clean light-grey skin: the baked texture is smeared on the wings and streaks dark at one corner wingM.material.roughness = 0.5; wingM.material.needsUpdate = true;
-        }
-        // her spot: 3 m in from the right (+x) tip (as far out as two people fit), 72% back from the leading edge, on the top skin
+        // the wing keeps the model's own texture: it carries the real 777 panel pattern (no extra seam grid on top)
+        // her spot: 3 m in from the right (+x) tip (as far out as two people fit), 60% back from the leading edge, on the top skin
         const bb = new THREE.Box3().setFromObject(P), sx = bb.max.x - 3.0, rc = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);
         let le = 1e9, te = -1e9;
         for (let z = bb.min.z; z <= bb.max.z; z += 0.05) { rc.set(new THREE.Vector3(sx, bb.max.y + 5, z), down); if (rc.intersectObjects(keep, false).length) { le = Math.min(le, z); te = Math.max(te, z); } }
-        const sz = le < te ? le + 0.72 * (te - le) : 0;   // toward the trailing edge: the pair stands across the chord, both on the wing
+        const sz = le < te ? le + 0.6 * (te - le) : 0;   // a little toward the trailing edge: the pair stands across the chord, both on the wing
         rc.set(new THREE.Vector3(sx, bb.max.y + 5, sz), down); const hit = rc.intersectObjects(keep, false)[0];
         const sy = hit ? hit.point.y : 0;
         P.position.set(-sx, -sy, -sz); g.add(P);
@@ -3144,10 +3129,10 @@ function init() {
   }
   // fixed "scene" framing: fits a 7'6" person, so shorter heights read as shorter against the background
   function wingLift() { return bgOn && PANO_UP[panoId] === "wing" ? 1 : 0; }   // the 777 wing scene uses its own wide-angle framing
-  function wingFov() { const f = wingLift() ? 58 : 28; if (camera.fov !== f) { camera.fov = f; camera.updateProjectionMatrix(); } }
+  function wingFov() { const f = wingLift() ? 52 : 28; if (camera.fov !== f) { camera.fov = f; camera.updateProjectionMatrix(); } }
   function frameForBackdrop() {
     const off = camera.position.clone().sub(controls.target); off.y = 0; if (off.lengthSq() < 1e-6) off.set(0, 0, 1);
-    wingFov(); if (wingLift()) { controls.target.set(0, 0.9, -2); camera.position.set(0, 2.6, 3.6); controls.update(); return; }   // wide shot on the wing: out past them, above, looking back down the wing to the plane
+    wingFov(); if (wingLift()) { controls.target.set(0, 0.3, -4); camera.position.set(0, 5, 6); controls.update(); return; }   // high wide shot on the wing: above and behind them, the whole swept wing running from the fuselage out to them
     off.setLength(5.6); controls.target.set(0, 1.05, 0); camera.position.set(off.x, 1.1, off.z); controls.update();
   }
   function unframeBackdrop() {   // back to the normal follow-her-height framing
@@ -3502,7 +3487,7 @@ function init() {
   function setView(az) {
     const d = camera.position.distanceTo(controls.target);
     controls.autoRotate = false; syncSpin();
-    if (wingLift()) { controls.target.set(0, 0.9, -2); camera.position.set(Math.sin(az) * 5.6, 2.6, -2 + Math.cos(az) * 5.6); controls.update(); return; }
+    if (wingLift()) { controls.target.set(0, 0.3, -4); camera.position.set(Math.sin(az) * 10, 5, -4 + Math.cos(az) * 10); controls.update(); return; }
     camera.position.set(controls.target.x + Math.sin(az) * d, controls.target.y + 0.15, controls.target.z + Math.cos(az) * d); controls.update();
   }
   // one-tap camera angles: from above, from the ground, and a close-up (keeps the current side)
