@@ -136,7 +136,7 @@ function init() {
   function makeE777(g0, std) {
     const g = new THREE.Group(); g.rotation.y = 5.3756; g0.add(g);   // 308 deg: the high shot looks forward from near the tip along the swept wing to the fuselage, the engine and the nose
     g0.userData.ready = new Promise((done) => {
-      new GLTFLoader().load(new URL("models/e777.glb?v=1", document.baseURI).href, (gltf) => {
+      new GLTFLoader().load(new URL("models/e777.glb?v=2", document.baseURI).href, (gltf) => {
         const P = gltf.scene; P.rotation.y = Math.PI;   // model nose is +z; turn it so the nose is -z and her wing is +x
         const keep = [];
         P.traverse((o) => {
