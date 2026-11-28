@@ -134,7 +134,7 @@ function init() {
     sp.scale.setScalar(size); return sp;
   }
   function makeE777(g0, std) {
-    const g = new THREE.Group(); g.rotation.y = 4.9567; g0.add(g);   // 284 deg: the high shot from behind shows the real slender swept wing running diagonally from the fuselage out to them
+    const g = new THREE.Group(); g.rotation.y = 5.3756; g0.add(g);   // 308 deg: the high shot looks forward from near the tip along the swept wing to the fuselage, the engine and the nose
     g0.userData.ready = new Promise((done) => {
       new GLTFLoader().load(new URL("models/e777.glb?v=1", document.baseURI).href, (gltf) => {
         const P = gltf.scene; P.rotation.y = Math.PI;   // model nose is +z; turn it so the nose is -z and her wing is +x
@@ -179,11 +179,11 @@ function init() {
           P2.needsUpdate = true; N2.needsUpdate = true; wingM.geometry = g2; wingM.castShadow = false;   // the wing shading itself left a thin dark shadow streak on the skin
         }
         // the wing keeps the model's own texture: it carries the real 777 panel pattern (no extra seam grid on top)
-        // her spot: 3 m in from the right (+x) tip (as far out as two people fit), 60% back from the leading edge, on the top skin
+        // her spot: 3 m in from the right (+x) tip (as far out as two people fit), 72% back from the leading edge, on the top skin
         const bb = new THREE.Box3().setFromObject(P), sx = bb.max.x - 3.0, rc = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);
         let le = 1e9, te = -1e9;
         for (let z = bb.min.z; z <= bb.max.z; z += 0.05) { rc.set(new THREE.Vector3(sx, bb.max.y + 5, z), down); if (rc.intersectObjects(keep, false).length) { le = Math.min(le, z); te = Math.max(te, z); } }
-        const sz = le < te ? le + 0.6 * (te - le) : 0;   // a little toward the trailing edge: the pair stands across the chord, both on the wing
+        const sz = le < te ? le + 0.72 * (te - le) : 0;   // toward the trailing edge: the pair stands across the chord, both on the wing
         rc.set(new THREE.Vector3(sx, bb.max.y + 5, sz), down); const hit = rc.intersectObjects(keep, false)[0];
         const sy = hit ? hit.point.y : 0;
         P.position.set(-sx, -sy, -sz); g.add(P);
@@ -3132,7 +3132,7 @@ function init() {
   function wingFov() { const f = wingLift() ? 52 : 28; if (camera.fov !== f) { camera.fov = f; camera.updateProjectionMatrix(); } }
   function frameForBackdrop() {
     const off = camera.position.clone().sub(controls.target); off.y = 0; if (off.lengthSq() < 1e-6) off.set(0, 0, 1);
-    wingFov(); if (wingLift()) { controls.target.set(0, 0.3, -4); camera.position.set(0, 5, 6); controls.update(); return; }   // high wide shot on the wing: above and behind them, the whole swept wing running from the fuselage out to them
+    wingFov(); if (wingLift()) { controls.target.set(0, 0.5, -4); camera.position.set(0, 4, 5.5); controls.update(); return; }   // high wide shot on the wing: above them near the tip, looking forward along the swept wing to the engine, fuselage and nose
     off.setLength(5.6); controls.target.set(0, 1.05, 0); camera.position.set(off.x, 1.1, off.z); controls.update();
   }
   function unframeBackdrop() {   // back to the normal follow-her-height framing
@@ -3487,7 +3487,7 @@ function init() {
   function setView(az) {
     const d = camera.position.distanceTo(controls.target);
     controls.autoRotate = false; syncSpin();
-    if (wingLift()) { controls.target.set(0, 0.3, -4); camera.position.set(Math.sin(az) * 10, 5, -4 + Math.cos(az) * 10); controls.update(); return; }
+    if (wingLift()) { controls.target.set(0, 0.5, -4); camera.position.set(Math.sin(az) * 9.5, 4, -4 + Math.cos(az) * 9.5); controls.update(); return; }
     camera.position.set(controls.target.x + Math.sin(az) * d, controls.target.y + 0.15, controls.target.z + Math.cos(az) * d); controls.update();
   }
   // one-tap camera angles: from above, from the ground, and a close-up (keeps the current side)
