@@ -386,6 +386,23 @@ function init() {
     const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, mat); if (rot) m.rotation.y = rot; if (off) m.position.set(off[0], off[1], off[2]); return m;
   }
+  // Signature Bridge from the 3D model (models/sigbridge.glb, prepared offline: tallest arch along +x, its crown top at the
+  // origin, metres, the crown narrowed to ~4 m, a stray box removed). The procedural arches below stay as the fallback.
+  function makeArchModel(g, std) {
+    g.userData.ready = new Promise((done) => {
+      new GLTFLoader().load(new URL("models/sigbridge.glb?v=2", document.baseURI).href, (gltf) => {
+        gltf.scene.traverse((o) => {
+          if (!o.isMesh) return;
+          const m0 = o.material, wires = /wire/i.test(m0.name || "");
+          o.material = std({ map: m0.map || null, normalMap: m0.normalMap || null, emissiveMap: m0.emissiveMap || null, emissive: 0xffffff, emissiveIntensity: wires ? 1.0 : 2.0,
+            color: new THREE.Color(wires ? 1.2 : 1.0, wires ? 1.2 : 1.0, wires ? 1.25 : 1.02), roughness: 0.5, metalness: 0.05, side: THREE.DoubleSide });
+          for (const t of [o.material.map, o.material.emissiveMap]) if (t) t.anisotropy = 8;
+          o.receiveShadow = !wires; o.castShadow = false; o.userData.lookShadow = !wires;
+        });
+        g.add(gltf.scene); done();
+      }, undefined, () => { makeArch(g, std); done(); });
+    });
+  }
   function makeArch(g, std) {
     const white = std({ color: 0xe6e9ec, roughness: 0.55, metalness: 0.05, side: THREE.DoubleSide });
     const led = new THREE.MeshBasicMaterial({ color: 0x48e6ff, toneMapped: false });
@@ -452,7 +469,7 @@ function init() {
     } else if (kind === "wing") {
       makeE777(g, std);
     } else if (kind === "arch") {
-      makeArch(g, std); g.rotation.y = Math.PI / 2;   // the arches run along the highway in the panorama
+      makeArchModel(g, std); g.rotation.y = 1.445;   // the arches run along I-395 in the panorama (downtown to the MacArthur Causeway)
     }
     g.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.userData.lookShadow = true; } });
     g.visible = false; scene.add(g); return g;
