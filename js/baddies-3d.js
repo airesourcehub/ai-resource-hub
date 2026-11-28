@@ -91,7 +91,7 @@ function init() {
   // 360° scenes: an equirectangular panorama projected onto the ground (img/baddies/pano/<id>.webp, shot from 1.6 m),
   // so the scenery and the floor are there from every angle, above and below. Scenes without one keep the flat photo.
   const PANO_H = 1.6, PANO_R = 38, PANO_BASE = Math.PI / 2;
-  const PANOS = { desert: "1127c", miami: "1127c", snow: "1127c", jungle: "1127c", christmas: "1127c", halloween: "1127c", newyear: "1127c", valentine: "1127c", july4: "1127c", brickellam: "1127c", brickell: "1127c", brickellpm: "1127c", ultra: "1127c", timessquare: "1127c", pyramids: "1127c", santamonica: "1127c", vegas: "1127c", niagara: "1127c", burj: "1127c", eiffel: "1127c", liberty: "1127c", vizcaya: "1127c", frenchmans: "1127c", bamboo: "1127c", chinasnow: "1127c", southbeach: "1127c", hawaii: "1127c", malibu: "1127c", everest: "1127c", overlook: "1127c", nyroof: "1127c", antdubai: "1127c", anttokyo: "1127c", antshanghai: "1127c", wing777: "1127b", mars: "1127c", moon: "1127c", sigbridge: "1128s" };   // scene id -> version, for the scenes that have a 360 panorama in img/baddies/pano/
+  const PANOS = { desert: "1127c", miami: "1127c", snow: "1127c", jungle: "1127c", christmas: "1127c", halloween: "1127c", newyear: "1127c", valentine: "1127c", july4: "1127c", brickellam: "1127c", brickell: "1127c", brickellpm: "1127c", ultra: "1127c", timessquare: "1127c", pyramids: "1127c", santamonica: "1127c", vegas: "1127c", niagara: "1127c", burj: "1127c", eiffel: "1127c", liberty: "1127c", vizcaya: "1127c", frenchmans: "1127c", bamboo: "1127c", chinasnow: "1127c", southbeach: "1127c", hawaii: "1127c", malibu: "1127c", everest: "1127c", overlook: "1127c", nyroof: "1127c", antdubai: "1127c", anttokyo: "1127c", antshanghai: "1127c", wing777: "1127b", mars: "1127c", moon: "1127c", sigbridge: "1128m" };   // scene id -> version, for the scenes that have a 360 panorama in img/baddies/pano/
   let sky = null, panoOn = false; const panoTex = {}, panoMiss = {};
   // 4K loads first; on desktops whose GPU takes 8192-px textures the 8K version follows and swaps in when ready
   const PANO_8K = !/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && renderer.capabilities.maxTextureSize >= 8192;
@@ -112,7 +112,7 @@ function init() {
     }, undefined, () => { panoMiss[id] = true; cb(null); });
   }
   // where each panorama's main subject sits (0..1 across the image): turned to stand behind her in the front view
-  const PANO_HERO = { timessquare: 0.5, pyramids: 0.74, santamonica: 0.12, vegas: 0.55, niagara: 0.42, burj: 0.53, eiffel: 0.92, liberty: 0.57, vizcaya: 0.89, frenchmans: 0.45, bamboo: 0.5, chinasnow: 0.7, desert: 0.45, snow: 0.5, christmas: 0.46, halloween: 0.975, newyear: 0.55, valentine: 0.5, july4: 0.72, brickellpm: 0.3, miami: 0.53, ultra: 0.93, jungle: 0.5, southbeach: 0.5, hawaii: 0.78, malibu: 0.62, everest: 0.58, overlook: 0.38, nyroof: 0.215, antdubai: 0.35, anttokyo: 0.445, antshanghai: 0.95, wing777: 0.5, mars: 0.3, moon: 0.58, sigbridge: 0.52 };
+  const PANO_HERO = { timessquare: 0.5, pyramids: 0.74, santamonica: 0.12, vegas: 0.55, niagara: 0.42, burj: 0.53, eiffel: 0.92, liberty: 0.57, vizcaya: 0.89, frenchmans: 0.45, bamboo: 0.5, chinasnow: 0.7, desert: 0.45, snow: 0.5, christmas: 0.46, halloween: 0.975, newyear: 0.55, valentine: 0.5, july4: 0.72, brickellpm: 0.3, miami: 0.53, ultra: 0.93, jungle: 0.5, southbeach: 0.5, hawaii: 0.78, malibu: 0.62, everest: 0.58, overlook: 0.38, nyroof: 0.215, antdubai: 0.35, anttokyo: 0.445, antshanghai: 0.95, wing777: 0.5, mars: 0.3, moon: 0.58, sigbridge: 0.48 };
   let panoId = "";
   // high-up scenes (summits, rooftops, antenna tips, a plane wing): the panorama stays a plain sphere so the drop below
   // reads as a drop (no ground flattened under her), and a small 3D platform carries her instead
@@ -482,7 +482,7 @@ function init() {
     } else if (kind === "wing") {
       makeE777(g, std);
     } else if (kind === "arch") {
-      makeArchModel(g, std); g.rotation.y = 1.445 + Math.PI;   // the arches run along I-395 in the panorama (downtown to the MacArthur Causeway)
+      makeArchModel(g, std); g.rotation.y = 1.445 + Math.PI; g.scale.z = -1;   // the arches run north-south; mirrored with the panorama so I-395 and the bay sit to the east, downtown to the south (as on the map)
     }
     g.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.userData.lookShadow = true; } });
     g.visible = false; scene.add(g); return g;
@@ -3329,7 +3329,7 @@ function init() {
         hideSky(); panoOn = false;
         const useT = (t) => { backdrop.material.map = t; backdrop.material.needsUpdate = true; const ft = floorFrom(want, t.image); floor.material.map = ft; floor.material.needsUpdate = true; floor.visible = true; skyFill.material.color.copy(ft.userData.sky); skyFill.visible = true; };
         if (bgTex[want]) useT(bgTex[want]);
-        else new THREE.TextureLoader().load(new URL("img/baddies/bg3d/" + want + ".webp?v=4", document.baseURI).href, (t) => {
+        else new THREE.TextureLoader().load(new URL("img/baddies/bg3d/" + want + ".webp?v=" + (want === "sigbridge" ? "5m" : "4"), document.baseURI).href, (t) => {
           t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; bgTex[want] = t;
           if (bgWant === want && !panoOn) useT(t);
         });
