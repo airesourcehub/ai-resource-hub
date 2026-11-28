@@ -2288,6 +2288,14 @@ function init() {
         const f = rbox(0.066, 0.032, 0.04, 0.008, pm); f.position.set(x, -0.043, 0.065); FG.add(f);
       }
       const ad = rbox(0.15, 0.07, 0.022, 0.01, pm); ad.position.set(0, 0.05, 0.058); FG.add(ad);
+      {   // r15: "BADDIES" name tape on the admin pouch, a drag handle on top of the back plate, and pull tabs on the pouch flaps
+        const tape = canvasTex("nametape", 256, 64, (g2, w, h) => { g2.fillStyle = "#3a3d33"; g2.fillRect(0, 0, w, h); g2.strokeStyle = "#23251f"; g2.lineWidth = 4; g2.setLineDash([6, 4]); g2.strokeRect(5, 5, w - 10, h - 10);
+          g2.fillStyle = "#c8c3a6"; g2.font = "bold 40px Arial Black, Arial, sans-serif"; g2.textAlign = "center"; g2.textBaseline = "middle"; g2.fillText("BADDIES", w / 2, h / 2 + 2); });
+        const nt = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.028), std({ color: 0xffffff, map: tape, roughness: 0.95 })); nt.position.set(0, 0.052, 0.0705); FG.add(nt);
+        const hm = std({ color: new THREE.Color(base).multiplyScalar(0.85), roughness: 0.85 });
+        const hdl = sweep([v3(-0.045, 0.148, -0.03), v3(-0.035, 0.175, -0.034), v3(0.035, 0.175, -0.034), v3(0.045, 0.148, -0.03)], 0, hm, { flat: [0.025, 0.006], side: v3(0, 0, 1), seg: 24 }); BG.add(hdl);
+        for (const x of [-0.072, 0, 0.072]) { const tb = rbox(0.016, 0.014, 0.006, 0.003, hm); tb.position.set(x, -0.062, 0.086); FG.add(tb); }
+      }
       for (const sd of [-1, 1]) for (const yy of [-0.08, 0.04]) { const lp = rbox(0.012, 0.03, 0.02, 0.004, pm); lp.position.set(sd * 0.13, yy, 0.022); FG.add(lp); }   // side loops
       for (const sd of [-1, 1]) {
         let ys = 0, zs = 0, c = 0;
