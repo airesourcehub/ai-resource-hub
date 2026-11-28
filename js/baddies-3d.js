@@ -503,34 +503,87 @@ function init() {
     navy: ["#3d5285", "#22345c", "#6d82b0", "#121b33"], pink: ["#f2a7c3", "#e27ca4", "#c95b86", "#f8cfdf"],
     red: ["#141416", "#26272b", "#b3202a", "#1d1e22"]
   };
+  // ---- fabric prints (v4): the colourway's 4 colours drawn as a seamless 512 px tile, applied in 3D on every garment.
+  // The tile spans about 43 cm of body, so sizes below are in that scale.
+  const PRINTS = ["camo", "digital", "tiger", "leopard", "zebra", "snake", "plaid", "denim", "solid"];
+  let PRINT = "camo";
   function camoTex(id) {
-    const p = CAMO[id] || CAMO.snow;
-    // camo v3: real woodland-style pattern. Large interlocking patches from tileable, domain-warped fractal noise,
-    // stretched sideways, each colour layer thresholded to a set coverage, with ragged edges (no more round spots)
-    return canvasTex("camo3-" + id, 512, 512, (g, w, h) => {
-      const S = 512, seed0 = id.length * 977 + 13;
+    const p = CAMO[id] || CAMO.snow, pr = PRINTS.indexOf(PRINT) >= 0 ? PRINT : "camo";
+    return canvasTex("print4-" + pr + "-" + id, 512, 512, (g, w, h) => {
+      const S = 512, seed0 = id.length * 977 + 13 + pr.length * 31;
       const grid = (cx, cy, sd) => { const R = rnd(sd), G = new Float32Array(cx * cy); for (let i = 0; i < G.length; i++) G[i] = R(); return G; };
       const vn = (G, cx, cy, x, y) => { const fx = x * cx, fy = y * cy, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
         const X0 = ((x0 % cx) + cx) % cx, X1 = (X0 + 1) % cx, Y0 = ((y0 % cy) + cy) % cy, Y1 = (Y0 + 1) % cy;
         const a = G[Y0 * cx + X0], b = G[Y0 * cx + X1], c = G[Y1 * cx + X0], d = G[Y1 * cx + X1]; return (a + (b - a) * sx) + ((c + (d - c) * sx) - (a + (b - a) * sx)) * sy; };
       const fbm = (bx, by, oct, sd) => { const L = []; for (let o = 0; o < oct; o++) { const cx = bx << o, cy = by << o; L.push([grid(cx, cy, sd + o * 101), cx, cy, Math.pow(0.5, o)]); }
         return (x, y) => { let v = 0, t = 0; for (const [G, cx, cy, am] of L) { v += vn(G, cx, cy, x, y) * am; t += am; } return v / t; }; };
-      const wx = fbm(3, 3, 3, seed0 + 7), wy = fbm(3, 3, 3, seed0 + 19), edge = fbm(32, 32, 2, seed0 + 31);
-      // layer: [base cells x, y, octaves, coverage]: wide horizontal patches, mid patches, then thin dark "branch" streaks
-      const LAY = [[3, 4, 4, 0.36], [4, 5, 4, 0.27], [6, 9, 3, 0.13]].map(([bx, by, oc, cov], i) => ({ f: fbm(bx, by, oc, seed0 + 300 + i * 57), cov, v: new Float32Array(S * S) }));
-      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-        const u = x / S, v = y / S, du = (wx(u, v) - 0.5) * 0.16, dv = (wy(u, v) - 0.5) * 0.1, e = (edge(u, v) - 0.5) * 0.045, k = y * S + x;
-        for (let i = 0; i < LAY.length; i++) LAY[i].v[k] = LAY[i].f(u + du + i * 0.137, v + dv + i * 0.291) + e;
-      }
-      for (const L of LAY) { const srt = Float32Array.from(L.v).sort(); L.t = srt[Math.floor(srt.length * (1 - L.cov))]; }
       const col = p.map((hx) => { const c = new THREE.Color(hx); return [c.r * 255, c.g * 255, c.b * 255]; });
+      const lum = (c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11, byL = col.slice().sort((a, b) => lum(b) - lum(a));   // lightest .. darkest
+      const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
       const img = g.createImageData(S, S), D = img.data, gr = rnd(seed0 + 5);
-      for (let k = 0; k < S * S; k++) {
-        let c = col[0]; for (let i = 0; i < LAY.length; i++) if (LAY[i].v[k] > LAY[i].t) c = col[Math.min(i + 1, col.length - 1)];
-        const n = 1 + (gr() - 0.5) * 0.06;   // a little fabric grain
-        D[k * 4] = c[0] * n; D[k * 4 + 1] = c[1] * n; D[k * 4 + 2] = c[2] * n; D[k * 4 + 3] = 255;
+      const put = (k, c, n) => { D[k * 4] = c[0] * n; D[k * 4 + 1] = c[1] * n; D[k * 4 + 2] = c[2] * n; D[k * 4 + 3] = 255; };
+      const layered = (LAYS, warpX, warpY, edgeAmt, q) => {   // thresholded noise layers (camo, digital, tiger)
+        const wx = fbm(3, 3, 3, seed0 + 7), wy = fbm(3, 3, 3, seed0 + 19), edge = fbm(32, 32, 2, seed0 + 31);
+        const LAY = LAYS.map(([bx, by, oc, cov, ci], i) => ({ f: fbm(bx, by, oc, seed0 + 300 + i * 57), cov, ci, v: new Float32Array(S * S) }));
+        for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+          const xq = Math.floor(x / q) * q + (q - 1) / 2, yq = Math.floor(y / q) * q + (q - 1) / 2, u = xq / S, v = yq / S;
+          const du = (wx(u, v) - 0.5) * warpX, dv = (wy(u, v) - 0.5) * warpY, e = (edge(u, v) - 0.5) * edgeAmt, k = y * S + x;
+          for (let i = 0; i < LAY.length; i++) LAY[i].v[k] = LAY[i].f(u + du + i * 0.137, v + dv + i * 0.291) + e;
+        }
+        for (const L of LAY) { const srt = Float32Array.from(L.v).sort(); L.t = srt[Math.floor(srt.length * (1 - L.cov))]; }
+        for (let k = 0; k < S * S; k++) { let c = col[0]; for (const L of LAY) if (L.v[k] > L.t) c = col[L.ci]; put(k, c, 1 + (gr() - 0.5) * 0.06); }
+      };
+      if (pr === "camo") layered([[3, 4, 4, 0.36, 1], [4, 5, 4, 0.27, 2], [6, 9, 3, 0.13, 3]], 0.16, 0.1, 0.045, 1);
+      else if (pr === "digital") layered([[3, 4, 3, 0.38, 1], [4, 6, 3, 0.28, 2], [6, 8, 3, 0.16, 3]], 0.12, 0.08, 0.06, 8);   // pixel camo: 8 px blocks
+      else if (pr === "tiger") layered([[2, 10, 4, 0.42, 1], [3, 14, 3, 0.26, 2], [2, 18, 4, 0.2, 3]], 0.3, 0.03, 0.03, 1);   // long horizontal brush stripes
+      else if (pr === "zebra") {
+        const wx = fbm(2, 3, 3, seed0 + 7), wz = fbm(4, 4, 3, seed0 + 11), A = byL[0], B = byL[3];
+        for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const u = x / S, v = y / S;
+          const s = Math.sin((v + (wx(u, v) - 0.5) * 0.35 + (wz(u, v) - 0.5) * 0.06) * Math.PI * 2 * 11), thick = 0.1 + (wz(u + 0.5, v) - 0.5) * 0.5;
+          put(y * S + x, s > thick ? B : A, 1 + (gr() - 0.5) * 0.05); }
+      } else if (pr === "snake") {
+        const bl = fbm(3, 5, 3, seed0 + 41), sw = 16, shh = 8;
+        for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+          const r = Math.floor(y / shh), xo = (r % 2) * sw / 2, cI = Math.floor(((x - xo) % S + S) % S / sw);
+          const lx = (((x - xo) % S + S) % S - cI * sw) / sw - 0.5, ly = (y - r * shh) / shh - 0.5, d = Math.abs(lx) * 1.15 + Math.abs(ly) * 0.85;
+          const cu = ((cI + 0.5) * sw + xo) / S, cv = (r + 0.5) * shh / S, b = bl(cu % 1, cv);
+          let c = b > 0.6 ? byL[3] : b > 0.52 ? byL[2] : b > 0.42 ? byL[1] : byL[0];
+          const sh = (1.08 - 0.45 * d * d) * (d > 0.46 ? 0.78 : 1) * (ly < -0.2 ? 0.94 : 1);
+          put(y * S + x, c, sh * (1 + (gr() - 0.5) * 0.04));
+        }
+      } else if (pr === "plaid") {   // tartan: woven bands in both directions, repeating twice per tile, with a twill texture
+        const ST = [[0, 0.16, 3, 0.75], [0.16, 0.2, 0, 0.5], [0.24, 0.27, 2, 0.8], [0.34, 0.48, 1, 0.6], [0.52, 0.54, 0, 0.7], [0.62, 0.78, 3, 0.75], [0.84, 0.86, 2, 0.8]];
+        const band = (t) => { t = ((t % 1) + 1) % 1; for (const s of ST) if (t >= s[0] && t < s[1]) return s; return null; };
+        const base = byL[0], cs = [byL[0], byL[1], byL[2], byL[3]];
+        for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+          const hb = band(y / S * 2), vb = band(x / S * 2), tw = ((x + y) % 4 < 2);
+          let c = base; if (hb) c = mix(c, cs[hb[2]], hb[3] * (tw ? 1 : 0.55)); if (vb) c = mix(c, cs[vb[2]], vb[3] * (tw ? 0.55 : 1));
+          put(y * S + x, c, (tw ? 1.03 : 0.97) * (1 + (gr() - 0.5) * 0.05));
+        }
+      } else if (pr === "denim") {   // indigo-style twill in the colourway: diagonal weave, slubs, softly faded patches
+        const fade = fbm(3, 2, 4, seed0 + 51), dk = mix([44, 63, 107], byL[1], 0.3), lt = mix([110, 134, 178], byL[0], 0.3), slub = grid(S, 1, seed0 + 61);   // indigo, tinted toward the colourway
+        for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const u = x / S, v = y / S, tw = ((x + y * 3) % 6) < 3 ? 1.0 : 0.82;
+          const f = Math.max(0, fade(u, v) - 0.45) * 1.3; put(y * S + x, gr() < 0.012 ? mix(lt, [235, 235, 240], 0.22) : mix(dk, lt, 0.08 + f * 0.6 + (tw < 1 ? 0 : 0.12)), tw * (0.93 + slub[x] * 0.12) * (1 + (gr() - 0.5) * 0.08)); }
+      } else if (pr === "solid") {
+        const m = fbm(4, 4, 3, seed0 + 71), c = col[0];
+        for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) put(y * S + x, c, (0.97 + (m(x / S, y / S) - 0.5) * 0.06) * (1 + (gr() - 0.5) * 0.03));
       }
-      g.putImageData(img, 0, 0);
+      if (pr !== "leopard") { g.putImageData(img, 0, 0); return; }
+      // leopard: rosettes (broken dark rings round a darker centre) and small solid spots on the light base, drawn wrapped at the edges
+      const r = rnd(seed0 + 81), hx = (c) => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`, base = byL[0], mid = byL[1], dark = byL[3];
+      g.fillStyle = hx(base); g.fillRect(0, 0, S, S);
+      const wrap = (fn) => { for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) fn(dx, dy); };
+      for (let i = 0; i < 30; i++) {
+        const cx = r() * S, cy = r() * S, rr = 24 + r() * 12, sq = 0.75 + r() * 0.3, bits = 4 + Math.floor(r() * 3), a0 = r() * 6.28, rot = r() * 6.28;
+        const parts = []; for (let b = 0; b < bits; b++) { const a = a0 + b / bits * 6.28 + (r() - 0.5) * 0.5; parts.push([Math.cos(a) * rr, Math.sin(a) * rr * sq, rr * (0.32 + r() * 0.18), rr * (0.18 + r() * 0.1), a + 1.57]); }
+        wrap((dx, dy) => {
+          g.fillStyle = hx(mid); g.beginPath(); g.ellipse(cx + dx, cy + dy, rr * 0.78, rr * 0.78 * sq, rot, 0, 6.28); g.fill();
+          g.fillStyle = hx(dark); for (const [ox, oy, ax, ay, ang] of parts) { g.beginPath(); g.ellipse(cx + dx + ox, cy + dy + oy, ax, ay, ang, 0, 6.28); g.fill(); }
+        });
+      }
+      for (let i = 0; i < 45; i++) { const cx = r() * S, cy = r() * S, rr = 4 + r() * 5; wrap((dx, dy) => { g.fillStyle = hx(dark); g.beginPath(); g.ellipse(cx + dx, cy + dy, rr, rr * (0.6 + r() * 0.4), r() * 6.28, 0, 6.28); g.fill(); }); }
+      const im2 = g.getImageData(0, 0, S, S), D2 = im2.data; for (let k = 0; k < S * S; k++) { const n = 1 + (gr() - 0.5) * 0.06; D2[k * 4] *= n; D2[k * 4 + 1] *= n; D2[k * 4 + 2] *= n; }
+      g.putImageData(im2, 0, 0);
     });
   }
   // Tattoo art: AI flash sheets on white (img/baddies/ink/<style>.webp), multiplied onto the skin in the shader.
@@ -974,7 +1027,7 @@ function init() {
 
     // ---- paint the outfit
     U.uSkin.value.set(SKIN[s.skin] || SKIN.caramel);
-    U.uCamo.value = camoTex(one("camo") || "snow");
+    PRINT = one("print") || "camo"; U.uCamo.value = camoTex(one("camo") || "snow");
     U.uBoot.value.set(BOOTS[one("boots")] || BOOTS.white);
     U.uInk.value = inkTex(one("inkstyle") || "color");
     const MK = { natural: ["#a8625c", 0.3, 0, "#5a3a30", 0], glam: ["#b8475a", 0.72, 0.55, "#6b4636", 0.38], bold: ["#3a0b16", 0.92, 1.0, "#2a1414", 0.5] }[one("makeup") || "glam"] || [0, 0, 0, 0, 0];
@@ -2117,11 +2170,11 @@ function init() {
     const infKey = Array.from(body.morphTargetInfluences || [], (v) => v.toFixed(3)).join(",");
     if (infKey !== garCSKey || !garCS) { garCS = garCurrent(); garCSKey = infKey; }
     const CS = garCS;
-    const shellKey = infKey + "|" + ["camo", "top", "bottom", "gear", "boots"].map((k) => (s.pick && s.pick[k] || []).join("+")).join("|");
+    const shellKey = infKey + "|" + ["camo", "print", "top", "bottom", "gear", "boots"].map((k) => (s.pick && s.pick[k] || []).join("+")).join("|");
     const reuse = shellKey === garShellKey && shells.length > 0;
     if (!reuse) { clearShells(); garShellKey = shellKey; }
     const mk = (o) => reuse ? null : makeShell(o, CS);
-    const camo = one("camo") || "snow", SC = SOLID[camo] || SOLID.snow, CP = CAMO[camo] || CAMO.snow;
+    PRINT = one("print") || "camo"; const camo = one("camo") || "snow", SC = SOLID[camo] || SOLID.snow, CP = CAMO[camo] || CAMO.snow;
     const top = one("top") || "puffer", bottom = one("bottom") || "bodysuit";
     const T = TOPS[top] || TOPS.puffer, Bt = BOTS[bottom] || BOTS.bodysuit;
     const colOf = (k) => k === "camo" ? new THREE.Vector4(1, 1, 1, 1) : (() => { const c = new THREE.Color(k === "main" ? SC[0] : SC[1]); return new THREE.Vector4(c.r, c.g, c.b, 0); })();

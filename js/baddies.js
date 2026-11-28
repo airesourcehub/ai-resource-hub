@@ -147,7 +147,17 @@
   ];
 
   var GEAR = [
-    { id: "camo", label: "Camo / colorway", opts: [
+    { id: "print", label: "Fabric pattern", opts: [
+      ["camo", "Camo", "camo"],
+      ["digital", "Digital camo", "pixelated digital camo"],
+      ["tiger", "Tiger stripe", "tiger-stripe camo"],
+      ["leopard", "Leopard", "leopard print"],
+      ["zebra", "Zebra", "zebra-stripe print"],
+      ["snake", "Snakeskin", "snakeskin print"],
+      ["plaid", "Plaid", "plaid tartan"],
+      ["denim", "Denim", "denim"],
+      ["solid", "Solid", "solid color"]] },
+    { id: "camo", label: "Colorway", opts: [
       ["snow", "Winter white camo", "white-and-grey winter snow camo"],
       ["desert", "Desert tan", "desert tan camo"],
       ["woodland", "Woodland green", "woodland green camo"],
@@ -451,7 +461,7 @@
     skin: "caramel", height: CFG.heightDefault, exag: CFG.exagDefault,
     shape: { waist: 9, hips: 9, glutes: 10, thighs: 9, bust: 5, tone: 3 },
     pick: { hair: ["straight"], haircolor: ["black"], makeup: ["glam"], eyes: ["brown"], expr: ["confident"],
-      camo: ["snow"], top: ["puffer"], bottom: ["bodysuit"], gear: ["vest", "gloves"], eyewear: ["none"], boots: ["white"],
+      camo: ["snow"], print: ["camo"], top: ["puffer"], bottom: ["bodysuit"], gear: ["vest", "gloves"], eyewear: ["none"], boots: ["white"],
       tattoos: ["legs"], inkstyle: ["color"], jewelry: ["studs"] },
     weapon: "ak47", hold: "low", camlock: "on", aspect: "auto", gender: "female", view: CFG.view in VIEWS ? CFG.view : "sheet", style: "game", bg: "white",
     pose: { preset: "hold", custom: null, match: false, look: { turn: 0, twist: 0, head: 0, nod: 0, tilt: 0, eyeX: 0, eyeY: 0 } }, duo: "side"
@@ -839,6 +849,15 @@
   // ------------------------------------------------------------ prompt
   function tier(v) { return v <= 2 ? 0 : v <= 4 ? 1 : v <= 6 ? 2 : v <= 8 ? 3 : 4; }
   function shapeWords(id) { var s = SHAPE.filter(function (x) { return x.id === id; })[0]; return (isMale() ? SHAPE_M[id] : s.words)[tier(state.shape[id])]; }
+  var PRINT_COLORS = { snow: "white and grey", desert: "tan and brown", woodland: "olive green and brown", urban: "black and grey", navy: "navy blue", pink: "pink", red: "black and red" };
+  function fabricWords() {
+    var pr = (state.pick.print || [])[0] || "camo", cw = (state.pick.camo || [])[0] || "snow";
+    if (pr === "camo") return opt("camo");
+    var c = PRINT_COLORS[cw] || "";
+    if (pr === "solid") return "solid " + (c ? c.replace(" and ", "-and-") : "") + " color";
+    if (pr === "digital") return (c ? c + " " : "") + "pixelated digital camo";
+    return (c ? c + " " : "") + opt("print");
+  }
   function opt(gid) { var g = groupById(gid), v = (state.pick[gid] || [])[0]; var o = g && g.opts.filter(function (x) { return x[0] === v; })[0]; return o ? o[2] : ""; }
   function opts(gid) { var g = groupById(gid); return (state.pick[gid] || []).map(function (v) { var o = g.opts.filter(function (x) { return x[0] === v; })[0]; return o ? o[2] : ""; }).filter(Boolean); }
   function fromList(list, id) { var o = list.filter(function (x) { return x[0] === id; })[0]; return o || list[0]; }
@@ -875,7 +894,7 @@
     ch.push(hd.own ? "keep her own hair exactly as it is" : "replace her current hair completely with " + hd.text);
     ch.push("change her body to " + exagWords(state.exag) + ", " + [shapeWords("waist"), shapeWords("hips"), shapeWords("glutes"), shapeWords("thighs"), shapeWords("bust"), shapeWords("tone")].join(", "));
     var hw = heightWords(state.height); ch.push("she is " + hw.replace(/^about /, "about "));
-    var camo = opt("camo");
+    var camo = fabricWords();
     var outfit = "remove all of her original clothes and dress her in " + [opt("top"), opt("bottom")].filter(Boolean).join(" and ") + " in " + camo;
     var gear = opts("gear"); if (gear.length) outfit += ", with " + gear.join(", ");
     if (opt("eyewear")) outfit += ", wearing " + opt("eyewear");
@@ -938,7 +957,7 @@
     else parts.push((hair ? hair.replace(/hair/, (hc ? hc + " hair" : "hair")) : hc + " hair") + (hair && !/hair/.test(hair) && hc ? " in " + hc : "") + (opts("hairx").length ? ", with " + opts("hairx").join(" and ") : ""));
     parts.push(C || o.lora ? [opt("makeup") ? opt("makeup") + " applied to their own face" : "", opt("expr")].filter(Boolean).join(", ")
       : [opt("makeup"), opt("eyes"), opt("expr")].filter(Boolean).join(", "));
-    var camo = opt("camo");
+    var camo = fabricWords();
     var outfit = "wearing " + [opt("top"), opt("bottom")].filter(Boolean).join(" and ") + " in " + camo + ", a stylish streetwear outfit with a military touch";
     var gear = opts("gear"); if (gear.length) outfit += ", with " + gear.join(", ");
     if (opt("eyewear")) outfit += ", wearing " + opt("eyewear");
@@ -1185,7 +1204,7 @@
   }
   // FLUX edit models drift on clothes unless every step restates them (and Klein ignores negative prompts)
   function wearingLine() {
-    var camo = opt("camo"), bits = [[opt("top"), opt("bottom")].filter(Boolean).join(" and ") + (camo ? " in " + camo : "")];
+    var camo = fabricWords(), bits = [[opt("top"), opt("bottom")].filter(Boolean).join(" and ") + (camo ? " in " + camo : "")];
     var gear = opts("gear"); if (gear.length) bits.push(gear.join(", "));
     if (opt("eyewear")) bits.push(opt("eyewear"));
     if (opt("boots")) bits.push(opt("boots"));
