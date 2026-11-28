@@ -164,7 +164,8 @@
       ["urban", "Urban black", "all-black urban tactical"],
       ["navy", "Navy digital", "navy blue digital camo"],
       ["pink", "Pink camo", "pink camo"],
-      ["red", "Red ops", "black with red accents"]] },
+      ["red", "Red ops", "black with red accents"],
+      ["custom", "Custom colors", "custom colors"]] },
     { id: "top", label: "Top", opts: [
       ["puffer", "Cropped puffer + fur hood", "a cropped puffer jacket with a fur-trimmed hood"],
       ["crop", "Tactical crop top", "a fitted tactical crop top"],
@@ -508,7 +509,7 @@
         '<div class="bd-scale"><span>' + s.lo + "</span><span>" + s.hi + "</span></div></div>";
     }).join("");
     $("bdLook").innerHTML = LOOK.map(groupHtml).join("");
-    $("bdGear").innerHTML = GEAR.map(groupHtml).join("");
+    $("bdGear").innerHTML = GEAR.map(groupHtml).join(""); ccMount();
     $("bdInk").innerHTML = INK.map(groupHtml).join("");
     $("bdWeapon").innerHTML = chipRow("weapon", "Model", WEAPONS) + chipRow("hold", "How she holds it", HOLDS);
     $("bdPose").innerHTML = '<div class="bd-group"><div class="bd-chips">' + POSES.map(function (o) { return '<button type="button" data-pose="' + o[0] + '">' + esc(o[1]) + "</button>"; }).join("") + "</div></div>" +
@@ -541,7 +542,7 @@
   }
 
   function sync() {
-    setTimeout(secSummaries, 0);
+    setTimeout(secSummaries, 0); ccSync();
     var skin = SKIN.filter(function (s) { return s[0] === state.skin; })[0] || SKIN[5];
     $("bdSkinName").textContent = skin[1];
     each($("bdSkin").children, function (b) { var on = b.getAttribute("data-skin") === state.skin; b.classList.toggle("is-on", on); b.setAttribute("aria-checked", on); });
@@ -667,6 +668,7 @@
     each(document.querySelectorAll("#bd .bd-chips button, #bdBodyPresets button"), function (b) {
       if (b.classList.contains("has-th") || b.classList.contains("has-sw")) return;
       var g = b.getAttribute("data-gid"), o = b.getAttribute("data-opt"), key = thumbKey(b), lbl = b.textContent;
+      if (g === "camo" && o === "custom") { b.classList.add("has-th"); b.innerHTML = '<i class="bd-th bd-th-cc" style="display:block;background:' + ccGrad(ccList()) + '"></i><span>' + esc(lbl) + "</span>"; return; }
       if (g && SWATCH[g]) {
         if (!SWATCH[g][o] && o !== "own") return;
         b.classList.add("has-sw");
@@ -734,6 +736,92 @@
       out.textContent = picks.slice(0, 4).join(" · ") + (picks.length > 4 ? " +" + (picks.length - 4) : "");
     });
   }
+
+  // ------------------------------------------------------------ custom colors: 4 slots set from a color wheel, hex box, quick swatches or the system picker
+  var CW_PAL = { snow: ["#e9ebee", "#c9cdd3", "#9aa0a8", "#ffffff"], desert: ["#d2b48c", "#b8956a", "#8f7350", "#e3cfa6"], woodland: ["#8a9a5b", "#4b5a2e", "#7a5f3e", "#25281b"],
+    urban: ["#6a6d73", "#34363b", "#9a9da3", "#141518"], navy: ["#3d5285", "#22345c", "#6d82b0", "#121b33"], pink: ["#f2a7c3", "#e27ca4", "#c95b86", "#f8cfdf"], red: ["#141416", "#26272b", "#b3202a", "#1d1e22"] };
+  var CC_SLOTS = ["Base", "Color 2", "Color 3", "Detail"];
+  var CC_QUICK = ["#000000", "#ffffff", "#8a8d93", "#d4af37", "#c0c0c0", "#e0115f", "#ff4fa8", "#ff7a00", "#ffd400", "#2e9e44", "#6b7a2f", "#00b3a4", "#1e90ff", "#1f2d5c", "#7d3cbf", "#6b4423", "#d2b48c", "#8b0000"];
+  var ccSlot = 0, ccV = 1, ccTimer = 0, ccWheelV = -1;
+  function hexToHsv(h) { var n = parseInt(h.slice(1), 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, hh = 0;
+    if (d) hh = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [hh * 60, mx ? d / mx : 0, mx]; }
+  function hsvToHex(h, s, v) { var f = function (n) { var k = (n + h / 60) % 6; return Math.round((v - v * s * Math.max(0, Math.min(k, 4 - k, 1))) * 255); };
+    return "#" + [f(5), f(3), f(1)].map(function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); }
+  function ccList() { var c = state.pick.cc; if (!c || c.length !== 4) { c = (CW_PAL[(state.pick.camo || [])[0]] || CW_PAL.woodland).slice(); state.pick.cc = c; } return c; }
+  function ccGrad(c) { return "conic-gradient(" + c[0] + " 0 25%," + c[1] + " 0 50%," + c[2] + " 0 75%," + c[3] + " 0)"; }
+  function ccMount() {
+    var grp = document.querySelector('#bdGear [data-g="camo"]'); if (!grp || $("bdCC")) return;
+    var st = document.createElement("style");
+    st.textContent = ".bd-cc{margin:-4px 0 14px;padding:10px;border:1px solid var(--color-border,rgba(255,255,255,.12));border-radius:12px}" +
+      ".bd-cc-slots{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}.bd-cc-slots button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 2px;border-radius:10px;border:1px solid transparent;background:none;color:inherit;font-size:11px;cursor:pointer}" +
+      ".bd-cc-slots button i{width:30px;height:30px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}.bd-cc-slots button.is-on{border-color:var(--color-accent)}" +
+      ".bd-cc-pick{display:flex;gap:10px;align-items:flex-start}.bd-cc-pick canvas{width:132px;height:132px;flex:none;cursor:crosshair;touch-action:none;border-radius:50%}" +
+      ".bd-cc-side{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px;font-size:11px}.bd-cc-side input[type=range]{width:100%}.bd-cc-row{display:flex;gap:6px;align-items:center}" +
+      ".bd-cc-row input[type=text]{width:78px;padding:4px 6px;border-radius:6px;border:1px solid var(--color-border,rgba(255,255,255,.2));background:transparent;color:inherit;font:12px monospace}" +
+      ".bd-cc-row input[type=color]{width:30px;height:26px;padding:0;border:0;background:none;cursor:pointer}.bd-cc-quick{display:grid;grid-template-columns:repeat(9,1fr);gap:4px}" +
+      ".bd-cc-quick button{aspect-ratio:1;border-radius:50%;border:0;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}";
+    document.head.appendChild(st);
+    var d = document.createElement("div"); d.className = "bd-cc"; d.id = "bdCC"; d.hidden = true;
+    d.innerHTML = '<div class="bd-cc-slots">' + CC_SLOTS.map(function (n, i) { return '<button type="button" data-ccs="' + i + '"><i></i>' + n + "</button>"; }).join("") + "</div>" +
+      '<div class="bd-cc-pick"><canvas id="bdCCWheel" width="264" height="264" aria-label="Color wheel"></canvas><div class="bd-cc-side">' +
+      '<label>Brightness<input type="range" id="bdCCV" min="5" max="100" value="100" /></label>' +
+      '<div class="bd-cc-row"><input type="text" id="bdCCHex" maxlength="7" spellcheck="false" aria-label="Hex color" /><input type="color" id="bdCCNative" title="More colors" /></div>' +
+      '<div class="bd-cc-quick">' + CC_QUICK.map(function (c) { return '<button type="button" data-ccq="' + c + '" style="background:' + c + '" aria-label="' + c + '"></button>'; }).join("") + "</div></div></div>";
+    grp.parentNode.insertBefore(d, grp.nextSibling);
+    var cv = $("bdCCWheel"), drag = false;
+    function at(e) { var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1, s = Math.min(1, Math.hypot(x, y));
+      ccSet(hsvToHex((Math.atan2(y, x) * 180 / Math.PI + 360) % 360, s, ccV), false); }
+    cv.addEventListener("pointerdown", function (e) { drag = true; cv.setPointerCapture(e.pointerId); at(e); });
+    cv.addEventListener("pointermove", function (e) { if (drag) at(e); });
+    cv.addEventListener("pointerup", function () { drag = false; ccCommit(); });
+    $("bdCCV").addEventListener("input", function () { ccV = this.value / 100; var h = hexToHsv(ccList()[ccSlot]); ccSet(hsvToHex(h[0], h[1], ccV), false); });
+    $("bdCCV").addEventListener("change", ccCommit);
+    $("bdCCHex").addEventListener("change", function () { var v = this.value.trim(); if (v[0] !== "#") v = "#" + v; if (/^#[0-9a-f]{6}$/i.test(v)) ccSet(v.toLowerCase(), true); else this.value = ccList()[ccSlot]; });
+    $("bdCCNative").addEventListener("input", function () { ccSet(this.value, false); });
+    $("bdCCNative").addEventListener("change", ccCommit);
+    d.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-ccs]"); if (b) { ccSlot = +b.getAttribute("data-ccs"); ccV = hexToHsv(ccList()[ccSlot])[2]; ccSync(); return; }
+      var q = e.target.closest("[data-ccq]"); if (q) ccSet(q.getAttribute("data-ccq"), true);
+    });
+  }
+  function ccSet(hex, commit) {   // live while dragging: the 3D preview updates at most ~4 times a second, and once more on release
+    var c = ccList(); c[ccSlot] = hex; state.pick.camo = ["custom"];
+    var h = hexToHsv(hex); if (commit) ccV = h[2];
+    ccSync(); if (commit) return ccCommit();
+    if (!ccTimer) ccTimer = setTimeout(function () { ccTimer = 0; sync(); }, 260);
+  }
+  function ccCommit() { clearTimeout(ccTimer); ccTimer = 0; sync(); }
+  function ccWheel() {
+    var cv = $("bdCCWheel"); if (!cv || ccWheelV === ccV) return; ccWheelV = ccV;
+    var g = cv.getContext("2d"), W = cv.width, R = W / 2, im = g.createImageData(W, W), D = im.data;
+    for (var y = 0; y < W; y++) for (var x = 0; x < W; x++) {
+      var dx = (x - R + 0.5) / R, dy = (y - R + 0.5) / R, r = Math.hypot(dx, dy), k = (y * W + x) * 4; if (r > 1) continue;
+      var hx = hsvToHex((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, r, ccV), n = parseInt(hx.slice(1), 16);
+      D[k] = n >> 16 & 255; D[k + 1] = n >> 8 & 255; D[k + 2] = n & 255; D[k + 3] = r > 0.985 ? 255 * (1 - r) / 0.015 : 255;
+    }
+    g.putImageData(im, 0, 0); cv._img = im;
+  }
+  function ccSync() {
+    var box = $("bdCC"); if (!box) return;
+    var on = (state.pick.camo || [])[0] === "custom"; box.hidden = !on;
+    var chip = document.querySelector('[data-gid="camo"][data-opt="custom"] .bd-th-cc'); if (chip) chip.style.background = ccGrad(ccList());
+    if (!on) return;
+    var c = ccList(), cur = c[ccSlot], h = hexToHsv(cur);
+    each(box.querySelectorAll("[data-ccs]"), function (b, i) { b.classList.toggle("is-on", i === ccSlot); b.querySelector("i").style.background = c[i]; });
+    $("bdCCV").value = Math.round(ccV * 100); if (document.activeElement !== $("bdCCHex")) $("bdCCHex").value = cur; $("bdCCNative").value = cur;
+    ccWheel(); var cv = $("bdCCWheel"), g = cv.getContext("2d"), R = cv.width / 2;
+    if (cv._img) g.putImageData(cv._img, 0, 0);
+    var a = h[0] * Math.PI / 180, px = R + Math.cos(a) * h[1] * R * 0.985, py = R + Math.sin(a) * h[1] * R * 0.985;
+    g.lineWidth = 4; g.strokeStyle = "#fff"; g.beginPath(); g.arc(px, py, 11, 0, 7); g.stroke(); g.lineWidth = 2; g.strokeStyle = "#000"; g.beginPath(); g.arc(px, py, 14, 0, 7); g.stroke();
+  }
+  // plain-English names for custom colors, for the AI prompt
+  var CNAMES = [["black", "#0d0d0d"], ["white", "#f7f7f7"], ["grey", "#808080"], ["silver", "#c0c0c0"], ["charcoal", "#36454f"], ["red", "#d22b2b"], ["maroon", "#800000"], ["burgundy", "#6d1a2a"],
+    ["pink", "#ff8fb8"], ["hot pink", "#ff2d95"], ["magenta", "#d0208a"], ["purple", "#7d3cbf"], ["lavender", "#b9a3e3"], ["navy", "#1f2d5c"], ["blue", "#2a6bd8"], ["sky blue", "#87ceeb"],
+    ["teal", "#138a8a"], ["turquoise", "#30d5c8"], ["green", "#2e9e44"], ["lime green", "#7ed321"], ["olive", "#6b7a2f"], ["forest green", "#1f4d2b"], ["mint", "#98e2c6"], ["yellow", "#f5d90a"],
+    ["gold", "#d4a017"], ["orange", "#f28c28"], ["coral", "#ff7f6a"], ["tan", "#d2b48c"], ["beige", "#e8dcc4"], ["brown", "#6b4423"], ["dark brown", "#3d2314"], ["cream", "#f5efdc"]];
+  function cName(hex) { var n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255, best = "", bd = 1e9;
+    CNAMES.forEach(function (c) { var m = parseInt(c[1].slice(1), 16), dr = r - (m >> 16 & 255), dg = g - (m >> 8 & 255), db = b - (m & 255), dd = 2 * dr * dr + 4 * dg * dg + 3 * db * db; if (dd < bd) { bd = dd; best = c[0]; } }); return best; }
+  function ccWords() { var out = []; ccList().slice(0, 3).forEach(function (h) { var n = cName(h); if (out.indexOf(n) < 0) out.push(n); }); return out.length > 1 ? out.slice(0, -1).join(", ") + " and " + out[out.length - 1] : out[0]; }
 
   function wire() {
     $("bdSkin").addEventListener("click", function (e) { var b = e.target.closest("[data-skin]"); if (b) { state.skin = b.getAttribute("data-skin"); sync(); } });
@@ -852,8 +940,8 @@
   var PRINT_COLORS = { snow: "white and grey", desert: "tan and brown", woodland: "olive green and brown", urban: "black and grey", navy: "navy blue", pink: "pink", red: "black and red" };
   function fabricWords() {
     var pr = (state.pick.print || [])[0] || "camo", cw = (state.pick.camo || [])[0] || "snow";
-    if (pr === "camo") return opt("camo");
-    var c = PRINT_COLORS[cw] || "";
+    var c = cw === "custom" ? ccWords() : PRINT_COLORS[cw] || "";
+    if (pr === "camo") return cw === "custom" ? c + " camo" : opt("camo");
     if (pr === "solid") return "solid " + (c ? c.replace(" and ", "-and-") : "") + " color";
     if (pr === "digital") return (c ? c + " " : "") + "pixelated digital camo";
     return (c ? c + " " : "") + opt("print");

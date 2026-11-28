@@ -507,8 +507,12 @@ function init() {
   // The tile spans about 43 cm of body, so sizes below are in that scale.
   const PRINTS = ["camo", "digital", "tiger", "leopard", "zebra", "snake", "plaid", "denim", "solid"];
   let PRINT = "camo";
+  // custom colourway: pick.cc holds 4 hex colours (base, colour 2, colour 3, detail) and becomes the id "c:#..,#..,#..,#.."
+  const HEX = /^#[0-9a-f]{6}$/i;
+  function cwOf(pick) { const c = (pick && pick.cc) || []; return ((pick && pick.camo) || [])[0] === "custom" && c.length === 4 && c.every((x) => HEX.test(x)) ? "c:" + c.join(",").toLowerCase() : (((pick && pick.camo) || [])[0] || "snow"); }
+  function solidOf(cw) { if (!/^c:/.test(cw)) return SOLID[cw] || SOLID.snow; const c = cw.slice(2).split(","); return [c[0], "#" + new THREE.Color(c[3]).multiplyScalar(0.8).getHexString()]; }
   function camoTex(id) {
-    const p = CAMO[id] || CAMO.snow, pr = PRINTS.indexOf(PRINT) >= 0 ? PRINT : "camo";
+    const p = /^c:/.test(id) ? id.slice(2).split(",") : CAMO[id] || CAMO.snow, pr = PRINTS.indexOf(PRINT) >= 0 ? PRINT : "camo";
     return canvasTex("print4-" + pr + "-" + id, 512, 512, (g, w, h) => {
       const S = 512, seed0 = id.length * 977 + 13 + pr.length * 31;
       const grid = (cx, cy, sd) => { const R = rnd(sd), G = new Float32Array(cx * cy); for (let i = 0; i < G.length; i++) G[i] = R(); return G; };
@@ -1027,7 +1031,7 @@ function init() {
 
     // ---- paint the outfit
     U.uSkin.value.set(SKIN[s.skin] || SKIN.caramel);
-    PRINT = one("print") || "camo"; U.uCamo.value = camoTex(one("camo") || "snow");
+    PRINT = one("print") || "camo"; U.uCamo.value = camoTex(cwOf(s.pick));
     U.uBoot.value.set(BOOTS[one("boots")] || BOOTS.white);
     U.uInk.value = inkTex(one("inkstyle") || "color");
     const MK = { natural: ["#a8625c", 0.3, 0, "#5a3a30", 0], glam: ["#b8475a", 0.72, 0.55, "#6b4636", 0.38], bold: ["#3a0b16", 0.92, 1.0, "#2a1414", 0.5] }[one("makeup") || "glam"] || [0, 0, 0, 0, 0];
@@ -2170,11 +2174,11 @@ function init() {
     const infKey = Array.from(body.morphTargetInfluences || [], (v) => v.toFixed(3)).join(",");
     if (infKey !== garCSKey || !garCS) { garCS = garCurrent(); garCSKey = infKey; }
     const CS = garCS;
-    const shellKey = infKey + "|" + ["camo", "print", "top", "bottom", "gear", "boots"].map((k) => (s.pick && s.pick[k] || []).join("+")).join("|");
+    const shellKey = infKey + "|" + ["camo", "cc", "print", "top", "bottom", "gear", "boots"].map((k) => (s.pick && s.pick[k] || []).join("+")).join("|");
     const reuse = shellKey === garShellKey && shells.length > 0;
     if (!reuse) { clearShells(); garShellKey = shellKey; }
     const mk = (o) => reuse ? null : makeShell(o, CS);
-    PRINT = one("print") || "camo"; const camo = one("camo") || "snow", SC = SOLID[camo] || SOLID.snow, CP = CAMO[camo] || CAMO.snow;
+    PRINT = one("print") || "camo"; const camo = cwOf(s.pick), SC = solidOf(camo);
     const top = one("top") || "puffer", bottom = one("bottom") || "bodysuit";
     const T = TOPS[top] || TOPS.puffer, Bt = BOTS[bottom] || BOTS.bodysuit;
     const colOf = (k) => k === "camo" ? new THREE.Vector4(1, 1, 1, 1) : (() => { const c = new THREE.Color(k === "main" ? SC[0] : SC[1]); return new THREE.Vector4(c.r, c.g, c.b, 0); })();
