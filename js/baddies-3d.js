@@ -1056,6 +1056,13 @@ function init() {
     lastTargets = { hr: bonePos("hand_r").toArray(), hl: bonePos("hand_l").toArray(), fl: bonePos("foot_l").toArray(), fr: bonePos("foot_r").toArray(), pdy: pdy };
     // relax the fingers a little
     for (const n in B) if (/^(index|middle|ring|pinky)_0[123]/.test(n)) B[n].rotateZ(armed ? 0.5 : 0.2);
+    if (preset === "peace" && !armed && B.hand_r) { B.hand_r.rotateX(-0.9); B.hand_r.rotateZ(0.8); }   // fingers up, palm to the camera
+    if (preset === "peace" && !armed) {   // the V: index and middle straight and spread, ring and pinky curled, thumb folded over them
+      for (const n of ["ring_01_r", "ring_02_r", "ring_03_r", "pinky_01_r", "pinky_02_r", "pinky_03_r"]) if (B[n]) B[n].rotateZ(1.5);
+      for (const n of ["index_01_r", "index_02_r", "index_03_r", "middle_01_r", "middle_02_r", "middle_03_r"]) if (B[n]) B[n].rotateZ(-0.2);
+      if (B.index_01_r) B.index_01_r.rotateY(0.18); if (B.middle_01_r) B.middle_01_r.rotateY(-0.12);
+      for (const n of ["thumb_01_r", "thumb_02_r", "thumb_03_r"]) if (B[n]) B[n].rotateZ(0.7);
+    }
 
     // ---- height
     const hIn = s.height || 60, scale = (hIn * IN) / BASE_H;
@@ -1226,7 +1233,7 @@ function init() {
     hippop:  { hr: [-0.2, 0.98, 0.03], hl: [0.22, 1.0, 0.02], elbow: 1.4, pdx: 0.045, pdy: -0.02, fr: [0.06, 0, 0.07] },
     lookback:{ yaw: 0.55, head: 0.65, fr: [0, 0, 0.06] },
     crossed: { hr: [0.13, 1.13, 0.15], hl: [-0.13, 1.1, 0.16], elbow: 0.6 },
-    peace:   { hr: [-0.13, 1.46, 0.12], hl: [0.2, 0.98, 0.03], elbow: 1.3 },
+    peace:   { hr: [-0.19, 1.4, 0.07], hl: [0.2, 0.98, 0.03], elbow: 1.3 },   // V-sign beside her cheek, not over the eye
     walk:    { fr: [0, 0, 0.2], fl: [0, 0.035, -0.17], pdy: -0.03, hr: [-0.16, 0.86, -0.12], hl: [0.17, 0.86, 0.16] },
     squat:   { pdy: -0.36, fl: [0.09, 0, 0.02], fr: [-0.09, 0, 0.02], knee: 0.9, hr: [-0.22, 0.58, 0.3], hl: [0.22, 0.58, 0.3] },
     kneel:   { pdy: -0.38, fl: [0, 0, 0.3], fr: [0, 0.02, -0.4], kneelR: true },
@@ -1757,9 +1764,10 @@ function init() {
   const gloveJ = (i) => U.uGearA.value.x > 0.5 && G.R1[i * 4 + 3] >= 0.5;
   function bandJ(i, bd) {
     const x = G.rest[i * 3], y = G.rest[i * 3 + 1];
-    if (y < bd.x || y > bd.y || gArmJ(i) > 0.5 || G.R1[i * 4] > 0.5) return false;
-    if (bd.z && x * bd.z < 0) return false;
-    if (bd.w > 1.5) return Math.abs(x) > 0.07 && gLegJ(i) < 0.5;
+    // a margin of whole triangles past the band: the shell shader trims the exact edge, so it runs straight instead of zigzagging along the mesh
+    if (y < bd.x - 0.022 || y > bd.y + 0.022 || gArmJ(i) > 0.5 || G.R1[i * 4] > 0.5) return false;
+    if (bd.z && x * bd.z < -0.01) return false;
+    if (bd.w > 1.5) return Math.abs(x) > 0.05 && gLegJ(i) < 0.5;
     if (bd.w > 0.5) return gLegJ(i) > 0.5;
     return gLegJ(i) < 0.5;
   }
@@ -2133,6 +2141,29 @@ function init() {
     if (Bt.kind) mk({ name: "bottom", which: 1, mask: botJ, thick: botT, col: bc, rough: Bt.rough, sheen: Bt.sheen ?? 0.4 });
     mk({ name: "top", which: 0, mask: topJ, thick: topT, col: tc, rough: T.rough, sheen: T.sheen, clearcoat: T.clearcoat, knit: T.knit, quilt: T.quilt, min: top === "puffer" ? 0.004 : -0.0012 });
     if (U.uGearA.value.x) mk({ name: "gloves", which: 2, mask: gloveJ, thick: () => 0.0016, col: new THREE.Vector4(0.06, 0.06, 0.065, 0), rough: 0.55, sheen: 0.3, min: 0.001 });
+    if (U.uGearA.value.x) {   // tactical glove hardware: a hard knuckle guard over the back of the hand and a hook-and-loop wrist strap
+      const restP = (nm) => { const i = skel.bones.findIndex((bb) => bb.name === nm); if (i < 0) return null; return new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().copy(body.bindMatrix).invert().multiply(new THREE.Matrix4().copy(skel.boneInverses[i]).invert())); };
+      const kg = std({ color: 0x18191b, roughness: 0.45, metalness: 0.1 }), web = std({ color: 0x0f0f10, roughness: 0.9 });
+      for (const sd of ["r", "l"]) {
+        const hp = restP("hand_" + sd), ip = restP("index_01_" + sd), pp = restP("pinky_01_" + sd), mp = restP("middle_01_" + sd), lp = restP("lowerarm_" + sd);
+        if (!hp || !ip || !pp || !mp || !lp) continue;
+        const across = ip.clone().sub(pp), along = mp.clone().sub(hp).normalize(), w = across.length(); across.normalize();
+        let back = new THREE.Vector3().crossVectors(along, across).normalize();
+        const thumb = restP("thumb_01_" + sd); if (thumb && thumb.clone().sub(hp).dot(back) > 0) back.negate();   // the thumb sits on the palm side
+        const g = new THREE.Group(), basis = new THREE.Matrix4().makeBasis(across, along, back);
+        const kn = ip.clone().add(pp).multiplyScalar(0.5).addScaledVector(along, -0.012).addScaledVector(back, 0.0085);
+        const guard = rbox(w * 1.15, 0.018, 0.0055, 0.005, kg); guard.quaternion.setFromRotationMatrix(basis); guard.position.copy(kn); g.add(guard);
+        for (let k = 0; k < 3; k++) { const rib = rbox(w * 1.02, 0.0025, 0.0025, 0.001, kg); rib.quaternion.copy(guard.quaternion); rib.position.copy(kn).addScaledVector(along, -0.005 + k * 0.005).addScaledVector(back, 0.003); g.add(rib); }
+        ride(g, "hand_" + sd);
+        // wrist strap just above the wrist crease, around the forearm axis
+        const fa = hp.clone().sub(lp).normalize(), wc = hp.clone().addScaledVector(fa, 0.02);
+        const strap = new THREE.Mesh(new THREE.TorusGeometry(1, 0.0045, 6, 32), web); strap.scale.set(0.029, 0.022, 1.6);
+        const zx = new THREE.Vector3().crossVectors(fa, back).normalize(), yb = new THREE.Vector3().crossVectors(fa, zx).normalize();
+        strap.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(zx, yb, fa)); strap.position.copy(wc);
+        const tab = rbox(0.022, 0.016, 0.004, 0.003, kg); tab.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(zx, fa, back)); tab.position.copy(wc).addScaledVector(back, 0.022); 
+        const sg = new THREE.Group(); sg.add(strap); sg.add(tab); ride(sg, "hand_" + sd);
+      }
+    }
     if (U.uGearA.value.y) mk({ name: "pads", which: 3, mask: padJ, col: new THREE.Vector4(...new THREE.Color(U.uPadCol.value).toArray(), 0), rough: 0.5, sheen: 0.2,
       thick: (i) => { const B2 = G.knee, d = Math.hypot((axOf(i) - B2.x) / 0.05, (yOf(i) - B2.y) / 0.066); return (bottom === "pants" || bottom === "leggings" ? botT(i) : 0) + 0.004 + 0.014 * Math.max(0, 1 - d * d); } });
     const band = (name, bd, thick, col, o = {}) => mk(Object.assign({ name, which: 4, band: bd, mask: (i) => bandJ(i, bd), thick, col, rough: 0.6, sheen: 0.2 }, o));
@@ -2309,15 +2340,36 @@ function init() {
       ride(g, "spine_03");
     }
     if (has("jewelry", "dogtags")) {
-      const pts = overPlate(neckRing(CS, 1.374, 1.2, jOff + 0.0045, 80)), fr = ringFrames(pts, 0.0034);
-      const sm = new THREE.MeshPhysicalMaterial({ color: 0xc9ccd1, metalness: 1, roughness: 0.25, envMap: getEnv(), envMapIntensity: 1.4 });
-      const g = new THREE.Group(); g.add(instAlong(new THREE.SphereGeometry(0.0013, 8, 6), sm, fr.map((f) => f.m)));
+      // ball chain: tight darker steel beads so it reads over light tops; two stamped steel tags (one in a black rubber silencer) on a jump ring
+      const pts = overPlate(neckRing(CS, 1.374, 1.2, jOff + 0.0045, 96)), fr = ringFrames(pts, 0.0027);
+      const bm = new THREE.MeshPhysicalMaterial({ color: 0x8f949b, metalness: 1, roughness: 0.3, envMap: getEnv(), envMapIntensity: 1.3 });
+      const g = new THREE.Group(); g.add(instAlong(new THREE.SphereGeometry(0.00125, 10, 8), bm, fr.map((f) => f.m)));
+      const W = 0.029, Hh = 0.05;
+      const stamp = (x, Wc, Hc, bump) => {   // brushed steel face, punched hole, five stamped lines
+        if (!bump) { const gr = x.createLinearGradient(0, 0, Wc, Hc); gr.addColorStop(0, "#d9dce1"); gr.addColorStop(0.5, "#b9bdc3"); gr.addColorStop(1, "#d2d5da"); x.fillStyle = gr; x.fillRect(0, 0, Wc, Hc);
+          const r = rnd(41); for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(${r() < 0.5 ? "255,255,255" : "60,64,70"},0.07)`; x.fillRect(0, r() * Hc, Wc, 1); } }
+        x.fillStyle = bump ? "#000" : "#3a3d42"; x.beginPath(); x.arc(Wc / 2, Hc * 0.12, Wc * 0.07, 0, Math.PI * 2); x.fill();
+        x.font = `bold ${Math.round(Hc * 0.075)}px "Courier New", monospace`; x.textAlign = "left";
+        const lines = ["BADDIES", "WARFARE", "0X 0000000", "O POS", "NO PREF"];
+        lines.forEach((t, k) => { const y = Hc * (0.32 + k * 0.13), xx = Wc * 0.14;
+          if (bump) { x.fillStyle = "#b8b8b8"; x.fillText(t, xx, y); }
+          else { x.fillStyle = "rgba(255,255,255,0.75)"; x.fillText(t, xx - 1, y - 1); x.fillStyle = "rgba(48,52,58,0.85)"; x.fillText(t, xx, y); } });
+      };
+      const fit = (t) => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(1 / W, 1 / Hh); t.offset.set(0.5, 0.5); return t; };
+      const map = fit(canvasTexture(256, 442, (x, Wc, Hc) => stamp(x, Wc, Hc, false))), bmp = fit(bumpTexture(256, 442, (x, Wc, Hc) => stamp(x, Wc, Hc, true)));
+      const tm = new THREE.MeshPhysicalMaterial({ map, bumpMap: bmp, bumpScale: 0.6, color: 0xffffff, metalness: 0.85, roughness: 0.32, envMap: getEnv(), envMapIntensity: 1.2 });
+      const rub = new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.85 });
       let lo = fr[0]; for (const f of fr) if (f.p.y < lo.p.y) lo = f;
       const n = v3(lo.p.x, 0, lo.p.z - 0.012).normalize(), up = v3(0, 1, 0).addScaledVector(n, -n.y).normalize(), side = new THREE.Vector3().crossVectors(up, n).normalize();
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0035, 0.0007, 6, 16), bm); ring.position.copy(lo.p).addScaledVector(up, -0.003).addScaledVector(n, 0.002);
+      ring.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(n, up, side)); g.add(ring);
       for (let k = 0; k < 2; k++) {
-        const t = rbox(0.029, 0.05, 0.0013, 0.007, sm), m = new THREE.Matrix4().makeBasis(side, up, n);
+        const t = rbox(W, Hh, 0.0013, 0.007, tm), m = new THREE.Matrix4().makeBasis(side, up, n);
         t.quaternion.setFromRotationMatrix(m); t.rotateZ(k ? 0.16 : -0.05);
-        t.position.copy(lo.p).addScaledVector(up, -0.027 - k * 0.004).addScaledVector(n, 0.004 + k * 0.0016).addScaledVector(side, k * 0.006);
+        t.position.copy(lo.p).addScaledVector(up, -0.029 - k * 0.004).addScaledVector(n, 0.004 + k * 0.0024).addScaledVector(side, k * 0.006);
+        if (k === 0) {   // black rubber silencer around the back tag
+          const sl = rbox(W + 0.003, Hh + 0.003, 0.0019, 0.0085, rub); sl.position.set(0, 0, -0.0002); t.add(sl);
+        }
         g.add(t);
       }
       ride(g, "spine_03");
