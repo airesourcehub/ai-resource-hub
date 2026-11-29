@@ -429,7 +429,7 @@ function init() {
   }
   // world compass in the bridge scene: east = -x, north = +z (south/downtown = -z). Aerial tiles are Web Mercator (EPSG:3857) boxes; the crown of the
   // tallest arch sits at mercator AERIAL_C (25.78626 N, 80.19046 W) and mercator metres shrink by cos(latitude) to real metres
-  const AERIAL_C = [-8926792.13, 2972647.76], AERIAL_K = 0.90042, AERIAL_Y = PANO_H - 100, ARCH_YAW = 0.17453, ARCH_MZ = 1, ARCH_S = 0.85;   // v2 alignment: crown 28 m west / 14 m north, arches turned 10 deg to follow I-395, 85% span so every foot lands on the construction site, not in traffic
+  const AERIAL_C = [-8926669.74, 2972669.64], AERIAL_K = 0.90042, AERIAL_Y = PANO_H - 100, ARCH_YAW = -2.96706, ARCH_MZ = 1, ARCH_S = 0.85;   // v3 alignment (from Christopher's Google 3D views): the tall arches reach east across Biscayne Blvd toward the bay, the short ones west over NE 2nd Ave; turned 170 deg about the arches' meeting point, 85% span
   function makeAerial(g) {
     const G = new THREE.Group(); G.name = "aerial"; g.add(G);
     fetch(new URL("img/baddies/aerial/tiles.json?v=1", document.baseURI).href).then((r) => r.json()).then((list) => {
