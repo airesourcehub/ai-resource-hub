@@ -391,7 +391,7 @@ function init() {
   // origin, metres, the crown narrowed to ~4 m, a stray box removed). The procedural arches below stay as the fallback.
   function makeArchModel(g, std) {
     g.userData.ready = new Promise((done) => {
-      new GLTFLoader().load(new URL("models/sigbridge-v8.glb?v=1", document.baseURI).href, (gltf) => {
+      new GLTFLoader().load(new URL("models/sigbridge-v9.glb?v=1", document.baseURI).href, (gltf) => {
         gltf.scene.traverse((o) => {
           if (!o.isMesh) return;
           const m0 = o.material, nm = m0.name || "", wires = /wire|cable/i.test(nm);
