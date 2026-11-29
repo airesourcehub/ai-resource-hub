@@ -118,7 +118,7 @@ function init() {
   // reads as a drop (no ground flattened under her), and a small 3D platform carries her instead
   const PANO_UP = { everest: "snow", overlook: "rock", nyroof: "roof", antdubai: "mast", anttokyo: "mast", antshanghai: "mast", wing777: "wing", sigbridge: "arch" };
   let skyG = null, skyU = null; const props = {}, upEnv = {}, upSkies = {};
-  const UP_GROUND = { sigbridge: [102.386, 3000] };   // high scenes whose panorama ground is real (camera height above it, skybox radius); the rest float far above theirs
+  const UP_GROUND = { sigbridge: [102.288, 3000] };   // high scenes whose panorama ground is real (camera height above it, skybox radius); the rest float far above theirs
   // ---- Boeing 777 (real scale, metres): she stands at the right wingtip; nose toward -z, fuselage ~30 m inboard (-x)
   function canvasTexture(w, h, draw) {
     const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h);
@@ -434,7 +434,7 @@ function init() {
   }
   // world compass in the bridge scene: east = -x, north = +z (south/downtown = -z). Aerial tiles are Web Mercator (EPSG:3857) boxes; the crown of the
   // tallest arch sits at mercator AERIAL_C (25.78626 N, 80.19046 W) and mercator metres shrink by cos(latitude) to real metres
-  const AERIAL_C = [-8926622.65, 2972649.72], AERIAL_K = 0.90042, AERIAL_Y = PANO_H - 100, ARCH_YAW = Math.PI, ARCH_MZ = 1, ARCH_S = 1, ARCH_POS = [95.637, -100.786, -25.369];   // v5 model (models/sigbridge-v5.glb): rebuilt from real data: centre pier between NE 2nd Ave and Biscayne just north of I-395, six arches to their footings as seen in the Google satellite view, heights from the FAA filing (180/230/180/250/330/250 ft); the crown of arch 5 (330 ft, 650 ft span, footing east of Biscayne) is where they stand
+  const AERIAL_C = [-8926622.65, 2972649.72], AERIAL_K = 0.90042, AERIAL_Y = PANO_H - 100, ARCH_YAW = Math.PI, ARCH_MZ = 1, ARCH_S = 1, ARCH_POS = [95.574, -100.688, -27.208];   // v8b: the middle of the arch top at the crown (half way between the two LED edges), not its higher edge   // v5 model (models/sigbridge-v5.glb): rebuilt from real data: centre pier between NE 2nd Ave and Biscayne just north of I-395, six arches to their footings as seen in the Google satellite view, heights from the FAA filing (180/230/180/250/330/250 ft); the crown of arch 5 (330 ft, 650 ft span, footing east of Biscayne) is where they stand
   function makeAerial(g) {
     const G = new THREE.Group(); G.name = "aerial"; g.add(G);
     fetch(new URL("img/baddies/aerial/tiles.json?v=1", document.baseURI).href).then((r) => r.json()).then((list) => {
