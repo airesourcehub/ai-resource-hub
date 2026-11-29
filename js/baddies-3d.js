@@ -412,12 +412,12 @@ function init() {
             const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (Math.abs(d) < 1e-12) continue;
             const l1 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, l2 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d, l3 = 1 - l1 - l2;
             if (l1 < -1e-6 || l2 < -1e-6 || l3 < -1e-6) continue; const y = l1 * ay + l2 * by + l3 * cy; if (y > best) best = y; } return best; };
-          const led = new THREE.MeshBasicMaterial({ color: 0x5ff0ff, toneMapped: false }), dash = new THREE.BoxGeometry(0.7, 0.07, 0.09);
+          const led = new THREE.MeshBasicMaterial({ color: 0x5ff0ff, toneMapped: false }), dash = new THREE.BoxGeometry(0.7, 0.05, 0.09);
           for (const side of [2, 3]) {
             // v4: the arch top is banked a few degrees, so each edge has its own height (found on the mesh, straight down). One continuous glowing strip runs exactly along each top corner,
             // the same on both sides; dashes set into the surface read as lane markings and made the arch look like a road
             const sg = side === 3 ? 1 : -1, cv = new THREE.CatmullRomCurve3(top.map((t) => new THREE.Vector3(t[0], t[1], t[side]))), L = cv.getLength(), N = Math.ceil(L / 0.9);
-            const P = []; for (let i = 0; i <= N; i++) { const c = cv.getPointAt(i / N), hy = surfY(c.x, c.z - sg * 0.06); P.push(new THREE.Vector3(c.x, (hy > c.y - 0.8 && hy < c.y + 0.3 ? hy : c.y - 0.15) - 0.02, c.z - sg * 0.02)); }
+            const P = []; for (let i = 0; i <= N; i++) { const c = cv.getPointAt(i / N), hy = surfY(c.x, c.z - sg * 0.06); P.push(new THREE.Vector3(c.x, (hy > c.y - 0.8 && hy < c.y + 0.3 ? hy : c.y - 0.15) - 0.02, c.z - sg * 0.044)); }   // flush with the wall: the strip's outer face lines up with the side of the arch
             const im = new THREE.InstancedMesh(dash, led, N), M = new THREE.Matrix4(), q = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0), tg = new THREE.Vector3(), mid = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1);
             for (let i = 0; i < N; i++) { tg.subVectors(P[i + 1], P[i]); sc.x = (tg.length() + 0.04) / 0.7; tg.normalize(); q.setFromUnitVectors(X, tg); mid.addVectors(P[i], P[i + 1]).multiplyScalar(0.5); M.compose(mid, q, sc); im.setMatrixAt(i, M); }
             im.frustumCulled = false; g.add(im);
