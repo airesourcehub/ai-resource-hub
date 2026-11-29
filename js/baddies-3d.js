@@ -391,11 +391,11 @@ function init() {
   // origin, metres, the crown narrowed to ~4 m, a stray box removed). The procedural arches below stay as the fallback.
   function makeArchModel(g, std) {
     g.userData.ready = new Promise((done) => {
-      new GLTFLoader().load(new URL("models/sigbridge.glb?v=4", document.baseURI).href, (gltf) => {
+      new GLTFLoader().load(new URL("models/sigbridge-v5.glb?v=1", document.baseURI).href, (gltf) => {
         gltf.scene.traverse((o) => {
           if (!o.isMesh) return;
           const m0 = o.material, wires = /wire/i.test(m0.name || "");
-          o.material = std({ map: m0.map || null, normalMap: m0.normalMap || null, emissiveMap: m0.emissiveMap || null, emissive: 0xffffff, emissiveIntensity: wires ? 1.0 : 2.0,
+          o.material = std({ map: m0.map || null, normalMap: m0.normalMap || null, emissiveMap: m0.emissiveMap || null, emissive: 0xffffff, emissiveIntensity: m0.emissiveMap ? (wires ? 1.0 : 2.0) : 0.18,
             color: new THREE.Color(wires ? 1.2 : 1.0, wires ? 1.2 : 1.0, wires ? 1.25 : 1.02), roughness: 0.5, metalness: 0.05, side: THREE.DoubleSide });
           for (const t of [o.material.map, o.material.emissiveMap]) if (t) t.anisotropy = 8;
           o.receiveShadow = !wires; o.castShadow = false; o.userData.lookShadow = !wires;
@@ -429,7 +429,7 @@ function init() {
   }
   // world compass in the bridge scene: east = -x, north = +z (south/downtown = -z). Aerial tiles are Web Mercator (EPSG:3857) boxes; the crown of the
   // tallest arch sits at mercator AERIAL_C (25.78626 N, 80.19046 W) and mercator metres shrink by cos(latitude) to real metres
-  const AERIAL_C = [-8926669.74, 2972669.64], AERIAL_K = 0.90042, AERIAL_Y = PANO_H - 100, ARCH_YAW = -2.96706, ARCH_MZ = 1, ARCH_S = 0.85;   // v3 alignment (from Christopher's Google 3D views): the tall arches reach east across Biscayne Blvd toward the bay, the short ones west over NE 2nd Ave; turned 170 deg about the arches' meeting point, 85% span
+  const AERIAL_C = [-8926622.65, 2972649.72], AERIAL_K = 0.90042, AERIAL_Y = PANO_H - 100, ARCH_YAW = -2.90209, ARCH_MZ = -1, ARCH_S = 1;   // v5 model (models/sigbridge-v5.glb): rebuilt from real data: centre pier between NE 2nd Ave and Biscayne just north of I-395, six arches to their footings as seen in the Google satellite view, heights from the FAA filing (180/230/180/250/330/250 ft); the crown of arch 5 (330 ft, 650 ft span, footing east of Biscayne) is where they stand
   function makeAerial(g) {
     const G = new THREE.Group(); G.name = "aerial"; g.add(G);
     fetch(new URL("img/baddies/aerial/tiles.json?v=1", document.baseURI).href).then((r) => r.json()).then((list) => {
