@@ -429,7 +429,7 @@ function init() {
   }
   // world compass in the bridge scene: east = -x, north = +z (south/downtown = -z). Aerial tiles are Web Mercator (EPSG:3857) boxes; the crown of the
   // tallest arch sits at mercator AERIAL_C (25.78626 N, 80.19046 W) and mercator metres shrink by cos(latitude) to real metres
-  const AERIAL_C = [-8926761.03, 2972632.21], AERIAL_K = 0.90042, AERIAL_Y = PANO_H - 100, ARCH_YAW = 0, ARCH_MZ = 1;
+  const AERIAL_C = [-8926792.13, 2972647.76], AERIAL_K = 0.90042, AERIAL_Y = PANO_H - 100, ARCH_YAW = 0.17453, ARCH_MZ = 1, ARCH_S = 0.85;   // v2 alignment: crown 28 m west / 14 m north, arches turned 10 deg to follow I-395, 85% span so every foot lands on the construction site, not in traffic
   function makeAerial(g) {
     const G = new THREE.Group(); G.name = "aerial"; g.add(G);
     fetch(new URL("img/baddies/aerial/tiles.json?v=1", document.baseURI).href).then((r) => r.json()).then((list) => {
@@ -517,7 +517,7 @@ function init() {
     } else if (kind === "arch") {
       // v4: the bridge stands on the real ground: Miami-Dade / Broward County aerial photos laid flat 100 m below the crown, at their true positions,
       // and the tallest arch turned to its real line (east-west along the north side of I-395, crown over NE 2nd Ave, Arsht Center just north)
-      const arch = new THREE.Group(); makeArchModel(arch, std); arch.rotation.y = ARCH_YAW; arch.scale.z = ARCH_MZ; g.add(arch); g.userData.ready = arch.userData.ready; makeAerial(g);
+      const arch = new THREE.Group(); makeArchModel(arch, std); arch.rotation.y = ARCH_YAW; arch.scale.set(ARCH_S, 1, ARCH_MZ * ARCH_S); g.add(arch); g.userData.ready = arch.userData.ready; makeAerial(g);
     }
     g.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.userData.lookShadow = true; } });
     g.visible = false; scene.add(g); return g;
