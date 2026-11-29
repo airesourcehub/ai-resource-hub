@@ -91,7 +91,7 @@ function init() {
   // 360° scenes: an equirectangular panorama projected onto the ground (img/baddies/pano/<id>.webp, shot from 1.6 m),
   // so the scenery and the floor are there from every angle, above and below. Scenes without one keep the flat photo.
   const PANO_H = 1.6, PANO_R = 38, PANO_BASE = Math.PI / 2;
-  const PANOS = { desert: "1127c", miami: "1127c", snow: "1127c", jungle: "1127c", christmas: "1127c", halloween: "1127c", newyear: "1127c", valentine: "1127c", july4: "1127c", brickellam: "1127c", brickell: "1127c", brickellpm: "1127c", ultra: "1127c", timessquare: "1127c", pyramids: "1127c", santamonica: "1127c", vegas: "1127c", niagara: "1127c", burj: "1127c", eiffel: "1127c", liberty: "1127c", vizcaya: "1127c", frenchmans: "1127c", bamboo: "1127c", chinasnow: "1127c", southbeach: "1127c", hawaii: "1127c", malibu: "1127c", everest: "1127c", overlook: "1127c", nyroof: "1127c", antdubai: "1127c", anttokyo: "1127c", antshanghai: "1127c", wing777: "1127b", mars: "1127c", moon: "1127c", sigbridge: "1128m" };   // scene id -> version, for the scenes that have a 360 panorama in img/baddies/pano/
+  const PANOS = { desert: "1127c", miami: "1127c", snow: "1127c", jungle: "1127c", christmas: "1127c", halloween: "1127c", newyear: "1127c", valentine: "1127c", july4: "1127c", brickellam: "1127c", brickell: "1127c", brickellpm: "1127c", ultra: "1127c", timessquare: "1127c", pyramids: "1127c", santamonica: "1127c", vegas: "1127c", niagara: "1127c", burj: "1127c", eiffel: "1127c", liberty: "1127c", vizcaya: "1127c", frenchmans: "1127c", bamboo: "1127c", chinasnow: "1127c", southbeach: "1127c", hawaii: "1127c", malibu: "1127c", everest: "1127c", overlook: "1127c", nyroof: "1127c", antdubai: "1127c", anttokyo: "1127c", antshanghai: "1127c", wing777: "1127b", mars: "1127c", moon: "1127c", sigbridge: "1129a" };   // scene id -> version, for the scenes that have a 360 panorama in img/baddies/pano/
   let sky = null, panoOn = false; const panoTex = {}, panoMiss = {};
   // 4K loads first; on desktops whose GPU takes 8192-px textures the 8K version follows and swaps in when ready
   const PANO_8K = !/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && renderer.capabilities.maxTextureSize >= 8192;
@@ -427,6 +427,28 @@ function init() {
       }, undefined, () => { makeArch(g, std); done(); });
     });
   }
+  // world compass in the bridge scene: east = -x, north = +z (south/downtown = -z). Aerial tiles are Web Mercator (EPSG:3857) boxes; the crown of the
+  // tallest arch sits at mercator AERIAL_C (25.78626 N, 80.19046 W) and mercator metres shrink by cos(latitude) to real metres
+  const AERIAL_C = [-8926761.03, 2972632.21], AERIAL_K = 0.90042, AERIAL_Y = PANO_H - 100, ARCH_YAW = 0, ARCH_MZ = 1;
+  function makeAerial(g) {
+    const G = new THREE.Group(); G.name = "aerial"; g.add(G);
+    fetch(new URL("img/baddies/aerial/tiles.json?v=1", document.baseURI).href).then((r) => r.json()).then((list) => {
+      const L = new THREE.TextureLoader();
+      for (const t of list) {
+        const [x0, y0, x1, y1] = t.bbox, geo = new THREE.PlaneGeometry((x1 - x0) * AERIAL_K, (y1 - y0) * AERIAL_K);
+        geo.rotateX(-Math.PI / 2); geo.rotateY(Math.PI);   // image right = east = -x, image up = north = +z
+        // unlit photo, darkened for dusk, fading into the sky's horizon haze with distance (so the far edges of the photos never show)
+        const mat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false,
+          uniforms: { map: { value: null }, tint: { value: new THREE.Color(0xd2d2d2) }, haze: { value: new THREE.Color(0x7c8790) }, fogR: { value: new THREE.Vector2(1500, 6500) } },
+          vertexShader: "varying vec2 vUv; varying float vD; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vD = distance(w.xyz, cameraPosition); gl_Position = projectionMatrix * viewMatrix * w; }",
+          fragmentShader: "uniform sampler2D map; uniform vec3 tint; uniform vec3 haze; uniform vec2 fogR; varying vec2 vUv; varying float vD; void main() { vec4 c = texture2D(map, vUv); vec3 col = c.rgb * tint; float f = smoothstep(fogR.x, fogR.y, vD); gl_FragColor = vec4(mix(col, haze, f), 1.0);\n#include <colorspace_fragment>\n}" });
+        const m = new THREE.Mesh(geo, mat); m.renderOrder = t.tier ? -9 : -10; m.visible = false;   // drawn right after the sky, under everything else
+        m.position.set(-((x0 + x1) / 2 - AERIAL_C[0]) * AERIAL_K, AERIAL_Y, ((y0 + y1) / 2 - AERIAL_C[1]) * AERIAL_K);
+        L.load(new URL("img/baddies/aerial/" + t.f + "?v=1", document.baseURI).href, (tx) => { tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; mat.uniforms.map.value = tx; m.visible = true; });
+        G.add(m);
+      }
+    }).catch(() => {});
+  }
   function makeArch(g, std) {
     const white = std({ color: 0xe6e9ec, roughness: 0.55, metalness: 0.05, side: THREE.DoubleSide });
     const led = new THREE.MeshBasicMaterial({ color: 0x48e6ff, toneMapped: false });
@@ -493,7 +515,9 @@ function init() {
     } else if (kind === "wing") {
       makeE777(g, std);
     } else if (kind === "arch") {
-      makeArchModel(g, std); g.rotation.y = 1.445 + Math.PI; g.scale.z = -1;   // the arches run north-south; mirrored with the panorama so I-395 and the bay sit to the east, downtown to the south (as on the map)
+      // v4: the bridge stands on the real ground: Miami-Dade / Broward County aerial photos laid flat 100 m below the crown, at their true positions,
+      // and the tallest arch turned to its real line (east-west along the north side of I-395, crown over NE 2nd Ave, Arsht Center just north)
+      const arch = new THREE.Group(); makeArchModel(arch, std); arch.rotation.y = ARCH_YAW; arch.scale.z = ARCH_MZ; g.add(arch); g.userData.ready = arch.userData.ready; makeAerial(g);
     }
     g.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.userData.lookShadow = true; } });
     g.visible = false; scene.add(g); return g;
@@ -505,11 +529,11 @@ function init() {
   function showPano(t) {
     const up = PANO_UP[panoId];
     hideSky();
-    if (up) { const gk = UP_GROUND[panoId] ? panoId : "_"; if (!upSkies[gk]) { const [gh, gr] = UP_GROUND[panoId] || [1000, 30]; const sk = new GroundedSkybox(t, gh, gr, 96); sk.position.y = PANO_H; sk.material.toneMapped = false; sk.renderOrder = -20; scene.add(sk); upSkies[gk] = sk; } skyU = upSkies[gk]; sky = skyU; (props[up] ||= makeProp(up)).visible = true; }
+    if (up) { const gk = UP_GROUND[panoId] ? panoId : "_"; if (!upSkies[gk]) { const [gh, gr] = UP_GROUND[panoId] || [1000, 30]; const sk = new GroundedSkybox(t, gh, gr, 96); sk.position.y = PANO_H; sk.material.toneMapped = false; if (panoId === "sigbridge") sk.material.depthWrite = false; sk.renderOrder = -20; scene.add(sk); upSkies[gk] = sk; } skyU = upSkies[gk]; sky = skyU; (props[up] ||= makeProp(up)).visible = true; }
     else { if (!skyG) { skyG = new GroundedSkybox(t, PANO_H, PANO_R, 96); skyG.position.y = PANO_H - 0.005; skyG.material.toneMapped = false; skyG.renderOrder = -20; scene.add(skyG); } sky = skyG; }
     if (sky.material.map !== t) { sky.material.map = t; sky.material.needsUpdate = true; }
     sky.rotation.y = PANO_BASE + ((PANO_HERO[panoId] ?? 0.5) - 0.5) * Math.PI * 2;
-    const far = up ? (UP_GROUND[panoId] ? 1500 : 160) : 50; if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); }
+    const far = up ? (panoId === "sigbridge" ? 40000 : UP_GROUND[panoId] ? 1500 : 160) : 50;   // the real aerial ground runs to Broward if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); }
     if (up) {   // the platform reflects this scene's own sky
       const env = upEnv[panoId] || (upEnv[panoId] = pmrem.fromEquirectangular(t).texture);
       props[up].traverse((o) => { if (o.isMesh && o.material.isMeshStandardMaterial) { o.material.envMap = env; o.material.envMapIntensity = 1; o.material.envMapRotation.set(0, sky.rotation.y, 0); o.material.needsUpdate = true; } });

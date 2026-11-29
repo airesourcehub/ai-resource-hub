@@ -296,22 +296,20 @@
     if (!(window.BADDIES_3D_UP && window.BADDIES_3D_UP[state.bg]) || !window.BADDIES_CAMERA) return null;
     try { var c = window.BADDIES_CAMERA(); return c && isFinite(c.az) ? c.az : null; } catch (e) { return null; }
   }
-  // where the real landmarks sit in the picture, from the viewer camera's world direction (sigbridge panorama: east = -x, south = -z)
+  // where the real landmarks sit in the picture, from the viewer camera's world direction. The ground in this scene is the real Miami-Dade aerial photo:
+  // the tallest arch runs east-west along the north side of I-395 (east = -x, north = +z)
   function placeSides() {
     if (state.bg !== "sigbridge" || !window.BADDIES_CAMERA) return "";
     var c; try { c = window.BADDIES_CAMERA(); } catch (e) { return ""; }
     if (!c || !c.look) return "";
-    var dx = c.look[0], dz = c.look[1], R = dz, A = -dx, t;
-    if (Math.abs(R) >= Math.abs(A)) {
-      var E = R > 0 ? "right" : "left", W = R > 0 ? "left" : "right";
-      t = ". Far below on the " + E + " side of the picture are the lit lanes of the I-395 highway and the water of Biscayne Bay, running alongside the arch but never under it; far below on the " + W + " side are city streets, parking lots and low buildings; the arch stands over open ground" +
-        (dz < 0 ? ", and downtown Miami's towers rise in the distance ahead" : ", and the Edgewater towers and the bay stretch away in the distance ahead");
-    } else if (A > 0) {
-      t = ". Far ahead and below are Biscayne Bay and the cruise port, with the lit lanes of the I-395 highway curving along the shore far below (never under the arch), and downtown Miami's towers off to the right";
-    } else {
-      t = ". Far ahead and below are city streets, parking lots and low buildings, with downtown Miami's towers off to the left; the arch stands over open ground with no road under it";
-    }
-    return t;
+    var dx = c.look[0], dz = c.look[1], n = Math.hypot(dx, dz) || 1; dx /= n; dz /= n;
+    var rx = -dz, rz = dx, parts = [];
+    [[-1, 0, "Biscayne Bay, the MacArthur Causeway out to Miami Beach and PortMiami"], [0, -1, "the I-395 highway running right alongside the arch (beside it, not under it) and downtown Miami's towers beyond it"],
+     [0, 1, "the Adrienne Arsht Center and the Edgewater neighborhood"], [1, 0, "the I-95 and I-395 interchange and the Overtown neighborhood"]].forEach(function (d) {
+      var f = d[0] * dx + d[1] * dz, r = d[0] * rx + d[1] * rz;
+      if (f > 0.55) parts.push("ahead: " + d[2]); else if (r > 0.55) parts.push("on the right: " + d[2]); else if (r < -0.55) parts.push("on the left: " + d[2]);
+    });
+    return parts.length ? ". Far below, exactly where the picture shows them, " + parts.join("; ") : "";
   }
   function herAway() { var az = camAz(); return !!state["with"] && az !== null && Math.abs(az) >= 112 && (state.duo || "side") !== "back"; }
   function duoWords() {   // only her facing follows the 3D camera; the person with her keeps facing the camera
@@ -481,7 +479,7 @@
     ["anttokyo", "Tokyo Skytree antenna", "standing on the tiny top of the Tokyo Skytree antenna at dusk, more than 600 meters up, the endless lights of Tokyo far below her and Mount Fuji on the horizon, a daring rooftopper selfie background"],
     ["antshanghai", "Shanghai Tower top", "standing on the tiny top of the Shanghai Tower at blue hour, more than 600 meters up, the glowing Lujiazui skyline and Huangpu River far below her, a daring rooftopper selfie background"],
     ["wing777", "777 wingtip", "standing near the tip of the wing of a Boeing 777 airliner at cruising altitude at sunset, a high wide shot from above, looking forward from near the wingtip: the long, slender, swept wing runs from the tip where she stands to the white Emirates fuselage (long row of windows, big gold Emirates lettering, the nose), with one big plain white jet engine hanging under the front edge of the wing near the fuselage (never on top of the wing), a sea of clouds far below and a glowing orange and pink sky"],
-    ["sigbridge", "Miami Signature Bridge", "standing high in the air on top of the curved white crown of the tallest arch of Miami's Signature Bridge at dusk, about 100 meters above the ground: under her boots is only the narrow rounded white top of the arch, no road, deck, ledge or railing at her level, and no part of the bridge rises higher than her feet. The arch runs north to south and curves down and away in front of and behind her; the bridge's other, lower white arches with cyan blue lights and their fanning white cables cross below her and come down to open ground and city streets 100 meters below, with no road running under the arches; the elevated I-395 highway with red and white car light trails runs alongside the arches, off to one side, and curves away toward the MacArthur Causeway and Biscayne Bay; the downtown Miami skyline is close by, Biscayne Bay, the cruise port and Miami Beach on the horizon, an orange and pink sunset sky, a daring rooftopper-style aerial photo"],
+    ["sigbridge", "Miami Signature Bridge", "standing high in the air on top of the curved white crown of the tallest arch of Miami's Signature Bridge at dusk, about 100 meters above the ground: under her boots is only the narrow rounded white top of the arch, no road, deck, ledge or railing at her level, and no part of the bridge rises higher than her feet. The arch runs east to west and curves down and away in front of and behind her; the bridge's other, lower white arches with cyan blue lights and their fanning white cables cross below her and come down to open ground and city streets 100 meters below, with no road running under the arches; the elevated I-395 highway with red and white car light trails runs alongside the arches, off to one side, and curves away toward the MacArthur Causeway and Biscayne Bay; the downtown Miami skyline is close by, Biscayne Bay, the cruise port and Miami Beach on the horizon, an orange and pink sunset sky, a daring rooftopper-style aerial photo"],
     ["mars", "Mars", "standing on the surface of Mars, rust red dust and rocks, red mountains and a huge crater rim on the horizon, hazy butterscotch sky background"],
     ["moon", "The Moon", "standing on the surface of the Moon, grey lunar dust and craters, a black starry sky with the blue Earth above the horizon, a lunar lander in the distance background"],
   ];
