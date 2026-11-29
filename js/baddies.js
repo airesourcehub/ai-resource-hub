@@ -1448,7 +1448,8 @@
   // Side by side in a 3D-built scene while she is turned away from the camera: one text-to-image picture of the pair always draws her
   // facing the camera, so they are drawn apart: her exactly as the 3D figure is seen from the viewer camera (the Viewer angle steps),
   // the other person on their own facing the camera; the server cuts both out and stands them side by side on her 3D spot.
-  function twoApart() { return sceneLock() && !!state["with"] && (state.duo || "side") === "side" && needTurn(); }
+  function twoApart() { return sceneLock() && !!state["with"] && (state.duo || "side") === "side" && camAzAll() !== null; }
+  function soloApart() { return sceneLock() && !state["with"] && state.view !== "sheet" && state.view !== "cam" && camAzAll() !== null; }
   function herSteps() {
     var sv = state.view, sw = state["with"], sl = state.camlock, st;
     state.view = "cam"; state["with"] = null; state.camlock = "on";
@@ -1464,7 +1465,12 @@
   }
   function planSteps() {   // the steps, sized to the chosen picture size
     var plan = planSteps0(), A = aspectDims();
-    if (twoApart()) {
+    if (soloApart()) {   // just her in a 3D-built scene: drawn exactly as the 3D figure is seen from the viewer camera, then stood on her spot
+      var CV3 = camShot();
+      plan = herSteps();
+      plan.push({ label: "matching the 3D scene", inputs: ["plate", "res:her"], multi: true, place: true, w: CV3.w, h: CV3.h, prompt: placePrompt(), batch: state.batch });
+    }
+    else if (twoApart()) {
       var CV2 = camShot();
       plan = herSteps().concat([himStep()]);
       plan.push({ label: "matching the 3D scene", inputs: ["plate", "res:her", "res:him"], multi: true, place: true, two: true, w: CV2.w, h: CV2.h, prompt: placePrompt(), batch: state.batch });
