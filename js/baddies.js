@@ -296,20 +296,16 @@
     if (!(window.BADDIES_3D_UP && window.BADDIES_3D_UP[state.bg]) || !window.BADDIES_CAMERA) return null;
     try { var c = window.BADDIES_CAMERA(); return c && isFinite(c.az) ? c.az : null; } catch (e) { return null; }
   }
-  // where the real landmarks sit in the picture, from the viewer camera's world direction. The ground in this scene is the real Miami-Dade aerial photo:
-  // the tallest arch runs east-west along the north side of I-395 (east = -x, north = +z)
+  // the ground in this scene is the real Miami-Dade aerial photo laid out under the bridge: the final step keeps its layout instead of inventing a city,
+  // and only shows a sky/horizon when the viewer camera actually sees one (naming landmarks off-frame made the model paint them in)
   function placeSides() {
     if (state.bg !== "sigbridge" || !window.BADDIES_CAMERA) return "";
     var c; try { c = window.BADDIES_CAMERA(); } catch (e) { return ""; }
-    if (!c || !c.look) return "";
-    var dx = c.look[0], dz = c.look[1], n = Math.hypot(dx, dz) || 1; dx /= n; dz /= n;
-    var rx = -dz, rz = dx, parts = [];
-    [[-1, 0, "Biscayne Bay, the MacArthur Causeway out to Miami Beach and PortMiami"], [0, -1, "the I-395 highway running right alongside the arch (beside it, not under it) and downtown Miami's towers beyond it"],
-     [0, 1, "the Adrienne Arsht Center and the Edgewater neighborhood"], [1, 0, "the I-95 and I-395 interchange and the Overtown neighborhood"]].forEach(function (d) {
-      var f = d[0] * dx + d[1] * dz, r = d[0] * rx + d[1] * rz;
-      if (f > 0.55) parts.push("ahead: " + d[2]); else if (r > 0.55) parts.push("on the right: " + d[2]); else if (r < -0.55) parts.push("on the left: " + d[2]);
-    });
-    return parts.length ? ". Far below, exactly where the picture shows them, " + parts.join("; ") : "";
+    if (!c) return "";
+    var sky = isFinite(c.pitch) && c.pitch > -13;
+    return ". The ground far below is a real aerial photo of downtown Miami: keep every street, highway, parking lot, building and patch of water exactly where it is in the picture, with the same layout, " +
+      "only make it look like real 3D city streets and rooftops seen from high above at dusk with street lights coming on. " +
+      (sky ? "Keep the horizon and the dusk sky exactly where they are in the picture" : "The camera looks down: there is no sky or horizon in this picture, do not add any");
   }
   function herAway() { var az = camAz(); return !!state["with"] && az !== null && Math.abs(az) >= 112 && (state.duo || "side") !== "back"; }
   function duoWords() {   // only her facing follows the 3D camera; the person with her keeps facing the camera
