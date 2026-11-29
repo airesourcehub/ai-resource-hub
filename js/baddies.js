@@ -442,11 +442,11 @@
     else if (c.camH < 0.3 || c.pitch >= 18) words.push("low-angle hero shot from near the ground, the camera looking up at her, sky above her");
     else if (c.camH < 0.7) words.push("camera at waist height");
     else words.push("eye-level camera");
-    var a = Math.abs(c.az), side = c.az > 0 ? "left" : "right";
+    var a = Math.abs(c.az), side = c.az > 0 ? "left" : "right", scr = c.az > 0 ? "left" : "right";
     if (a < 22) words.push("she faces the camera");
-    else if (a < 67) words.push("three-quarter view, her " + side + " side turned toward the camera");
-    else if (a < 112) words.push("side profile view, her " + side + " side to the camera");
-    else if (a < 157) words.push("three-quarter rear view from behind her " + side + " shoulder");
+    else if (a < 67) words.push("three-quarter view: her body is turned about " + Math.round(a / 5) * 5 + " degrees away from the camera toward the " + scr + " side of the picture (her hips, chest and toes point diagonally toward the " + scr + " edge of the frame), her " + side + " side turned toward the camera");
+    else if (a < 112) words.push("side profile view: she faces the " + scr + " side of the picture, her " + side + " side to the camera");
+    else if (a < 157) words.push("three-quarter rear view: she is turned away from the camera toward the " + scr + " side of the picture, the camera sees mostly her back and her " + side + " side");
     else words.push("seen from directly behind, her back to the camera");
     if (c.dist < 1.1) words.push("shot close with a wide 28mm lens"); else if (c.dist > 4.5) words.push("shot from a distance with a long lens");
     return { w: w, h: h, lead: lead, tail: words.join(", "), info: c };
@@ -463,7 +463,8 @@
     var V = camShot();
     return "Picture 1 is a 3D preview taken from the exact camera position to use. Picture 2 shows the real woman. Make a real photo of the woman from Picture 2 seen from exactly the camera angle, camera height, distance, lens and framing of Picture 1: " +
       V.tail + ". Her pose, body angle, arms, legs and head match the 3D figure in Picture 1, and the background scene sits the same way it does in Picture 1. " +
-      "Copy her exact appearance from Picture 2: same face, age, skin color, hair, body proportions, outfit, tattoos, jewelry, boots and weapon. Rendered with full real detail (real skin, fabric and metal), not a 3D preview. " +
+      (V.info && Math.abs(V.info.az) >= 22 ? "Most important: she must NOT face the camera straight on; turn her whole body exactly like the 3D figure in Picture 1 (" + V.tail + "), with her arms and hands placed exactly like the figure's. " : "Her arms and hands are placed exactly like the 3D figure's. ") +
+      "Copy her exact appearance from Picture 2: same face, age, skin color, hair, body proportions, outfit, tattoos, jewelry, boots" + (state.weapon === "none" ? ", and her hands hold nothing: no gun, rifle, pistol, holster or weapon anywhere. " : " and weapon. ") + "Rendered with full real detail (real skin, fabric and metal), not a 3D preview. " +
       bgText() + ". " + fromList(STYLES, state.style)[2] + ".";
   }
   // Looks: drive both the AI render style and the live 3D preview (js/baddies-3d.js LOOKS uses the same ids).
@@ -1707,7 +1708,7 @@
     // FLUX.2 Klein: naming the trained @character loads their FLUX.2 LoRA on the server (when they have one)
     fd.append("prompt", genderize((mdl === "klein9b_edit" && card.who && st.who ? card.who + " is the woman in Picture 1. " : "") + st.prompt +
       (mdl !== "qwen_edit2509" && card.wearing && !st.noWear && !/^(adding|matching the 3D)/.test(st.label || "") ? card.wearing : "")));
-    fd.append("negative", NEGATIVE + (st.place && state.bg === "sigbridge" ? ", railings, guard rail, bridge deck, road under their feet, highway under them, rails" : "") + (img && i > 0 ? ", different person, extra people, mannequin" : "") + (!img && herAway() ? ", her face, the woman facing the camera, the woman looking at the camera" : ""));
+    fd.append("negative", NEGATIVE + (state.weapon === "none" && !st.noWear ? ", gun, rifle, pistol, holster, weapon in her hands" : "") + (st.place && state.bg === "sigbridge" ? ", railings, guard rail, bridge deck, road under their feet, highway under them, rails" : "") + (img && i > 0 ? ", different person, extra people, mannequin" : "") + (!img && herAway() ? ", her face, the woman facing the camera, the woman looking at the camera" : ""));
     fd.append("batch", String(st.batch || 1));
     if (st.w) { fd.append("width", String(st.w)); fd.append("height", String(st.h)); if (img) fd.append("size", "custom"); }
     if (img) fd.append("image", img, img.name || "input.png");
