@@ -91,7 +91,7 @@ function init() {
   // 360° scenes: an equirectangular panorama projected onto the ground (img/baddies/pano/<id>.webp, shot from 1.6 m),
   // so the scenery and the floor are there from every angle, above and below. Scenes without one keep the flat photo.
   const PANO_H = 1.6, PANO_R = 38, PANO_BASE = Math.PI / 2;
-  const PANOS = { desert: "1127c", miami: "1127c", snow: "1127c", jungle: "1127c", christmas: "1127c", halloween: "1127c", newyear: "1127c", valentine: "1127c", july4: "1127c", brickellam: "1127c", brickell: "1127c", brickellpm: "1127c", ultra: "1127c", timessquare: "1127c", pyramids: "1127c", santamonica: "1127c", vegas: "1127c", niagara: "1127c", burj: "1127c", eiffel: "1127c", liberty: "1127c", vizcaya: "1127c", frenchmans: "1127c", bamboo: "1127c", chinasnow: "1127c", southbeach: "1127c", hawaii: "1127c", malibu: "1127c", everest: "1127c", overlook: "1127c", nyroof: "1127c", antdubai: "1127c", anttokyo: "1127c", antshanghai: "1127c", wing777: "1127b", mars: "1127c", moon: "1127c", sigbridge: "1129a" };   // scene id -> version, for the scenes that have a 360 panorama in img/baddies/pano/
+  const PANOS = { desert: "1127c", miami: "1127c", snow: "1127c", jungle: "1127c", christmas: "1127c", halloween: "1127c", newyear: "1127c", valentine: "1127c", july4: "1127c", brickellam: "1127c", brickell: "1127c", brickellpm: "1127c", ultra: "1127c", timessquare: "1127c", pyramids: "1127c", santamonica: "1127c", vegas: "1127c", niagara: "1127c", burj: "1127c", eiffel: "1127c", liberty: "1127c", vizcaya: "1127c", frenchmans: "1127c", bamboo: "1127c", chinasnow: "1127c", southbeach: "1127c", hawaii: "1127c", malibu: "1127c", everest: "1127c", overlook: "1127c", nyroof: "1127c", antdubai: "1127c", anttokyo: "1127c", antshanghai: "1127c", wing777: "1127b", mars: "1127c", moon: "1127c", sigbridge: "1129b" };   // scene id -> version, for the scenes that have a 360 panorama in img/baddies/pano/
   let sky = null, panoOn = false; const panoTex = {}, panoMiss = {};
   // 4K loads first; on desktops whose GPU takes 8192-px textures the 8K version follows and swaps in when ready
   const PANO_8K = !/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && renderer.capabilities.maxTextureSize >= 8192;
@@ -112,13 +112,13 @@ function init() {
     }, undefined, () => { panoMiss[id] = true; cb(null); });
   }
   // where each panorama's main subject sits (0..1 across the image): turned to stand behind her in the front view
-  const PANO_HERO = { timessquare: 0.5, pyramids: 0.74, santamonica: 0.12, vegas: 0.55, niagara: 0.42, burj: 0.53, eiffel: 0.92, liberty: 0.57, vizcaya: 0.89, frenchmans: 0.45, bamboo: 0.5, chinasnow: 0.7, desert: 0.45, snow: 0.5, christmas: 0.46, halloween: 0.975, newyear: 0.55, valentine: 0.5, july4: 0.72, brickellpm: 0.3, miami: 0.53, ultra: 0.93, jungle: 0.5, southbeach: 0.5, hawaii: 0.78, malibu: 0.62, everest: 0.58, overlook: 0.38, nyroof: 0.215, antdubai: 0.35, anttokyo: 0.445, antshanghai: 0.95, wing777: 0.5, mars: 0.3, moon: 0.58, sigbridge: 0.48 };
+  const PANO_HERO = { timessquare: 0.5, pyramids: 0.74, santamonica: 0.12, vegas: 0.55, niagara: 0.42, burj: 0.53, eiffel: 0.92, liberty: 0.57, vizcaya: 0.89, frenchmans: 0.45, bamboo: 0.5, chinasnow: 0.7, desert: 0.45, snow: 0.5, christmas: 0.46, halloween: 0.975, newyear: 0.55, valentine: 0.5, july4: 0.72, brickellpm: 0.3, miami: 0.53, ultra: 0.93, jungle: 0.5, southbeach: 0.5, hawaii: 0.78, malibu: 0.62, everest: 0.58, overlook: 0.38, nyroof: 0.215, antdubai: 0.35, anttokyo: 0.445, antshanghai: 0.95, wing777: 0.5, mars: 0.3, moon: 0.58, sigbridge: 0.0 };
   let panoId = "";
   // high-up scenes (summits, rooftops, antenna tips, a plane wing): the panorama stays a plain sphere so the drop below
   // reads as a drop (no ground flattened under her), and a small 3D platform carries her instead
   const PANO_UP = { everest: "snow", overlook: "rock", nyroof: "roof", antdubai: "mast", anttokyo: "mast", antshanghai: "mast", wing777: "wing", sigbridge: "arch" };
   let skyG = null, skyU = null; const props = {}, upEnv = {}, upSkies = {};
-  const UP_GROUND = { sigbridge: [100, 1000] };   // high scenes whose panorama ground is real (camera height above it, skybox radius); the rest float far above theirs
+  const UP_GROUND = { sigbridge: [102.386, 3000] };   // high scenes whose panorama ground is real (camera height above it, skybox radius); the rest float far above theirs
   // ---- Boeing 777 (real scale, metres): she stands at the right wingtip; nose toward -z, fuselage ~30 m inboard (-x)
   function canvasTexture(w, h, draw) {
     const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h);
@@ -391,12 +391,17 @@ function init() {
   // origin, metres, the crown narrowed to ~4 m, a stray box removed). The procedural arches below stay as the fallback.
   function makeArchModel(g, std) {
     g.userData.ready = new Promise((done) => {
-      new GLTFLoader().load(new URL("models/sigbridge-v5.glb?v=1", document.baseURI).href, (gltf) => {
+      new GLTFLoader().load(new URL("models/sigbridge-v8.glb?v=1", document.baseURI).href, (gltf) => {
         gltf.scene.traverse((o) => {
           if (!o.isMesh) return;
-          const m0 = o.material, wires = /wire/i.test(m0.name || "");
-          o.material = std({ map: m0.map || null, normalMap: m0.normalMap || null, emissiveMap: m0.emissiveMap || null, emissive: 0xffffff, emissiveIntensity: m0.emissiveMap ? (wires ? 1.0 : 2.0) : 0.18,
-            color: new THREE.Color(wires ? 1.2 : 1.0, wires ? 1.2 : 1.0, wires ? 1.25 : 1.02), roughness: 0.5, metalness: 0.05, side: THREE.DoubleSide });
+          const m0 = o.material, nm = m0.name || "", wires = /wire|cable/i.test(nm);
+          // v8 (Blender model): textured white precast concrete, asphalt with lane paint, LED strips built in as their own glowing material
+          if (/LED/i.test(nm)) { o.material = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x5ff0ff), toneMapped: false }); o.castShadow = o.receiveShadow = false; return; }
+          const road = /asphalt|paint/i.test(nm), conc = /concrete/i.test(nm);
+          o.material = std({ map: m0.map || null, normalMap: m0.normalMap || null, roughnessMap: m0.roughnessMap || null, emissiveMap: m0.map || null, emissive: 0xffffff, emissiveIntensity: m0.map ? (road ? 0.08 : 0.18) : 0.1,
+            color: m0.color ? m0.color.clone() : new THREE.Color(1, 1, 1), roughness: m0.roughness ?? 0.6, metalness: Math.min(m0.metalness ?? 0, 0.3), side: conc || road ? THREE.FrontSide : THREE.DoubleSide });
+          if (m0.normalMap) o.material.normalScale = m0.normalScale.clone();
+          if (road) { o.material.polygonOffset = true; o.material.polygonOffsetFactor = /paint/i.test(nm) ? -4 : -2; o.material.polygonOffsetUnits = /paint/i.test(nm) ? -8 : -4; }   // the road surface sits right on the girder top: keep it in front from far away
           for (const t of [o.material.map, o.material.emissiveMap]) if (t) t.anisotropy = 8;
           o.receiveShadow = !wires; o.castShadow = false; o.userData.lookShadow = !wires;
         });
@@ -429,7 +434,7 @@ function init() {
   }
   // world compass in the bridge scene: east = -x, north = +z (south/downtown = -z). Aerial tiles are Web Mercator (EPSG:3857) boxes; the crown of the
   // tallest arch sits at mercator AERIAL_C (25.78626 N, 80.19046 W) and mercator metres shrink by cos(latitude) to real metres
-  const AERIAL_C = [-8926622.65, 2972649.72], AERIAL_K = 0.90042, AERIAL_Y = PANO_H - 100, ARCH_YAW = -2.90209, ARCH_MZ = -1, ARCH_S = 1;   // v5 model (models/sigbridge-v5.glb): rebuilt from real data: centre pier between NE 2nd Ave and Biscayne just north of I-395, six arches to their footings as seen in the Google satellite view, heights from the FAA filing (180/230/180/250/330/250 ft); the crown of arch 5 (330 ft, 650 ft span, footing east of Biscayne) is where they stand
+  const AERIAL_C = [-8926622.65, 2972649.72], AERIAL_K = 0.90042, AERIAL_Y = PANO_H - 100, ARCH_YAW = Math.PI, ARCH_MZ = 1, ARCH_S = 1, ARCH_POS = [95.637, -100.786, -25.369];   // v5 model (models/sigbridge-v5.glb): rebuilt from real data: centre pier between NE 2nd Ave and Biscayne just north of I-395, six arches to their footings as seen in the Google satellite view, heights from the FAA filing (180/230/180/250/330/250 ft); the crown of arch 5 (330 ft, 650 ft span, footing east of Biscayne) is where they stand
   function makeAerial(g) {
     const G = new THREE.Group(); G.name = "aerial"; g.add(G);
     fetch(new URL("img/baddies/aerial/tiles.json?v=1", document.baseURI).href).then((r) => r.json()).then((list) => {
@@ -517,7 +522,7 @@ function init() {
     } else if (kind === "arch") {
       // v4: the bridge stands on the real ground: Miami-Dade / Broward County aerial photos laid flat 100 m below the crown, at their true positions,
       // and the tallest arch turned to its real line (east-west along the north side of I-395, crown over NE 2nd Ave, Arsht Center just north)
-      const arch = new THREE.Group(); makeArchModel(arch, std); arch.rotation.y = ARCH_YAW; arch.scale.set(ARCH_S, 1, ARCH_MZ * ARCH_S); g.add(arch); g.userData.ready = arch.userData.ready; makeAerial(g);
+      const arch = new THREE.Group(); makeArchModel(arch, std); arch.rotation.y = ARCH_YAW; arch.scale.set(ARCH_S, 1, ARCH_MZ * ARCH_S); arch.position.set(ARCH_POS[0], ARCH_POS[1], ARCH_POS[2]); g.add(arch); g.userData.ready = arch.userData.ready;   // v8: the ground is in the 360 itself (rendered in Blender from her eye on the crown, aerial photos 102 m below), so no separate aerial planes
     }
     g.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.userData.lookShadow = true; } });
     g.visible = false; scene.add(g); return g;
@@ -3057,7 +3062,7 @@ function init() {
   function loadWeapon(w) {
     if (weaponCache[w] || weaponLoading[w] || !WEAPON_GLB[w]) return;
     weaponLoading[w] = true;
-    if (!draco) { draco = new DRACOLoader(); draco.setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/"); }
+    if (!draco) { draco = new DRACOLoader(); draco.setDecoderPath("/node_modules/three/examples/jsm/libs/draco/gltf/"); }
     const l = new GLTFLoader(); l.setDRACOLoader(draco);
     l.load(new URL(WEAPON_GLB[w], document.baseURI).href, (g) => {
       g.scene.traverse((o) => { if (o.isMesh && o.material) { o.material.roughness = Math.min(0.7, o.material.roughness ?? 0.6); o.material.metalness = 0.35; o.material.userData.cloth = true; } });
