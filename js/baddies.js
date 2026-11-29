@@ -1451,10 +1451,19 @@
   // the other person on their own facing the camera; the server cuts both out and stands them side by side on her 3D spot.
   function twoApart() { return sceneLock() && !!state["with"] && (state.duo || "side") === "side" && camAzAll() !== null; }
   function soloApart() { return sceneLock() && !state["with"] && state.view !== "sheet" && state.view !== "cam" && camAzAll() !== null; }
+
+  function turnRefPrompt() {   // Klein edit: Picture 1 = the plain 3D figure seen from the viewer's side of her, Picture 2 = the drawn woman
+    var V = camShot(), none = state.weapon === "none";
+    return "Picture 1 is a 3D figure on a plain gray background: it shows exactly how the woman stands and which way she faces, as seen by the camera. Picture 2 shows the real woman. " +
+      "Make a real full-body photo, head to toe, of the woman from Picture 2 standing exactly like the 3D figure in Picture 1: her body, hips, shoulders, feet, head and gaze turned the same way as the figure's (" + V.tail + "), with the same placement of her arms, hands and legs. " +
+      "Copy her exact appearance from Picture 2: same face, age, skin color, hair, body proportions, outfit, tattoos, jewelry and boots" + (none ? ". She carries no weapon: if Picture 2 shows a gun, rifle, pistol or holster, leave it out completely; her hands are empty. " : " and weapon. ") +
+      "Plain light gray studio background, soft even daylight, real photographic detail, exactly one person. " + fromList(STYLES, state.style)[2] + ".";
+  }
   function herSteps() {
     var sv = state.view, sw = state["with"], sl = state.camlock, st;
     state.view = "cam"; state["with"] = null; state.camlock = "on";
     try { st = planSteps0(); } finally { state.view = sv; state["with"] = sw; state.camlock = sl; }
+    st.forEach(function (x) { if (x.inputs.indexOf("cam") >= 0) { x.inputs = x.inputs.map(function (k) { return k === "cam" ? "turnref" : k; }); x.prompt = turnRefPrompt(); } });
     delete st[st.length - 1].batch; st[st.length - 1].keep = "her"; return st;
   }
   function himStep() {
@@ -1661,6 +1670,11 @@
         if (!window.BADDIES_CAMERA_SNAPSHOT) throw new Error("The 3D preview isn't ready yet, so the camera angle can't be captured. Wait a moment and try again.");
         var cst = plan.filter(function (st) { return st.inputs.indexOf("cam") >= 0; })[0], cv = cst && cst.w ? { w: cst.w, h: cst.h } : camShot(), cb = await window.BADDIES_CAMERA_SNAPSHOT(cv.w, cv.h); if (!cb) throw new Error("Couldn't capture the camera view.");
         blobs.cam = new File([cb], "camera-view.png", { type: "image/png" });
+      }
+      if (plan.some(function (st) { return st.inputs.indexOf("turnref") >= 0; })) {
+        if (!window.BADDIES_TURN_SNAPSHOT) throw new Error("The 3D preview isn't ready yet. Wait a moment and try again.");
+        var tb = await window.BADDIES_TURN_SNAPSHOT(); if (!tb) throw new Error("Couldn't capture the 3D figure.");
+        blobs.turnref = new File([tb], "turn-reference.png", { type: "image/png" });
       }
       var pst = plan.filter(function (st) { return st.place; })[0];
       if (pst) {   // the scene plate from the viewer camera, and where she stands in it

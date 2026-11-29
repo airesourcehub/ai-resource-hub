@@ -3663,6 +3663,32 @@ function init() {
     return await new Promise((res) => c.toBlob(res, "image/png"));
   };
 
+  // The 3D figure alone on plain light gray, full body, seen from the viewer camera's side of her (same turn), at eye level:
+  // a clean, large reference of which way she faces and how she stands (the busy scene view made the model miss three-quarter turns)
+  window.BADDIES_TURN_SNAPSHOT = async function () {
+    const W = 640, H = 960, prevLook = curLookId || "game";
+    const cp = camera.position.clone(), ct = controls.target.clone(), ar = controls.autoRotate, pr = renderer.getPixelRatio(), fov = camera.fov;
+    const hidden = [];
+    try {
+      holder.updateMatrixWorld(true);
+      const pel = B.pelvis ? holder.localToWorld(bonePos("pelvis")) : holder.position.clone();
+      const dir = cp.clone().sub(pel); dir.y = 0; if (dir.lengthSq() < 1e-6) dir.set(0, 0, 1); dir.normalize();
+      curLookId = ""; applyLook("game"); controls.autoRotate = false;
+      for (const o of scene.children) if (o !== holder && !o.isLight && o.visible) { hidden.push(o); o.visible = false; }
+      const sc = holder.scale.y, base = holder.position.y, top = ((B.head ? bonePos("head").y : 1.5) + 0.2) * sc, t14 = Math.tan(THREE.MathUtils.degToRad(14));
+      const d = Math.max((top * 0.66) / t14, (0.6 * sc) / (t14 * (W / H)));
+      camera.fov = 28; camera.position.set(pel.x + dir.x * d, base + top * 0.52, pel.z + dir.z * d); camera.lookAt(pel.x, base + top * 0.5, pel.z);
+      renderer.setPixelRatio(1); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix();
+      renderer.setClearColor(0xf0f0f0, 1);
+      renderer.render(scene, camera);
+      return await new Promise((res) => dom.toBlob(res, "image/png"));
+    } finally {
+      for (const o of hidden) o.visible = true;
+      renderer.setClearColor(0x000000, 0); camera.fov = fov;
+      camera.position.copy(cp); controls.target.copy(ct); controls.autoRotate = ar;
+      curLookId = ""; applyLook(prevLook); renderer.setPixelRatio(pr); resize(); controls.update();
+    }
+  };
   window.BADDIES_POSE_SNAPSHOT = async function () {
     const W = 640, H = 960, prevLook = curLookId || "game";
     const vis = [ruler.visible, handleGroup.visible, grid.visible, ground.visible];
