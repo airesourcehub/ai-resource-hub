@@ -388,11 +388,36 @@
     var T = timeOn(); if (!T || !t) return t;
     var first = true;
     t = t.replace(TIME_WORDS, function (m) { var w = /snowy winter/i.test(m) ? "in the snowy winter " + T[2] : T[2]; if (first) { first = false; return w; } return /snowy winter/i.test(m) ? "in the snowy winter" : ""; })
-      .replace(/\b(dusk|sunset|golden-hour|night) sky\b/gi, "sky").replace(/\s+,/g, ",").replace(/\s{2,}/g, " ");
+      .replace(/\b(dusk|sunset|golden-hour|night) sky\b/gi, "sky").replace(/\bunder (an? |the )?((glowing|warm|blazing|deep|soft) )?((orange|pink|purple|golden|amber|red|violet)(,? and |, )?)+ ?(glowing )?sky\b/gi, "under the sky").replace(/,? ?\b(an? |the )?((glowing|warm|blazing|deep|soft) )?((orange|pink|purple|golden|amber|red|violet)(,? and |, )?)+ ?(glowing )?sky\b/gi, "").replace(/\s+,/g, ",").replace(/\s{2,}/g, " ");
     if (first) t += ", " + T[2];
     return t + ". LIGHTING, most important: the time of day is " + T[3];
   }
   function bgText() { return withTime(fromList(BGS, state.bg)[2]); }
+
+  // Where the people stand in the picture: Left / Center (default) / Right. 3D-built scenes reframe the 3D camera (feet stay on their spot);
+  // drawn scenes get it in words.
+  var FRAMES = [["center", "Center", 0.5, "standing in the center of the picture, centered horizontally in the middle of the frame"],
+    ["left", "Left", 0.3, "standing in the left third of the picture, with open space on the right"],
+    ["right", "Right", 0.7, "standing in the right third of the picture, with open space on the left"]];
+  function frameOf() { return fromList(FRAMES, state.frame || "center"); }
+  // Her facing in the 3D viewer (from the camera, in every scene with a 3D preview), and a step that turns the drawn woman to match it:
+  // text alone cannot turn her (the models draw her facing the camera), so the 3D figure seen from the viewer camera is the reference.
+  function camAzAll() {   // a still spinning preview has no chosen angle (except in 3D-built scenes, where the picture is that very frame)
+    if (!window.BADDIES_CAMERA) return null;
+    try { var c = window.BADDIES_CAMERA(); return c && isFinite(c.az) && (!c.spin || sceneLock()) ? c.az : null; } catch (e) { return null; } }
+  function needTurn() { var az = camAzAll(); return az !== null && Math.abs(az) >= 22 && state.view !== "sheet" && !(state.view === "cam" && !state["with"]); }
+  function turnPrompt() {
+    var az = camAzAll(), a = Math.abs(az), two = !!state["with"], scr = az > 0 ? "left" : "right";
+    var dir = a < 67 ? "her body turned three-quarters toward the " + scr + " side of the picture, her " + scr + " shoulder away and her other shoulder toward the camera"
+      : a < 112 ? "in side profile, her whole body facing the " + scr + " side of the picture"
+      : a < 157 ? "turned mostly away from the camera toward the " + scr + " side of the picture, the camera seeing her back and one side of her face"
+      : "with her back to the camera, facing away into the picture";
+    var other = two ? (withIsMale(state["with"]) ? "the man" : withIsFemale(state["with"]) ? "the other woman" : "the other person") : "";
+    return "Picture 1 is the photo to edit. Picture 2 is only a 3D posing guide: a gray 3D figure of the woman seen from the camera. Change ONLY the woman in Picture 1 so she stands exactly like the 3D figure in Picture 2: " + dir +
+      ", with her hips, shoulders, head and eyes pointing the same way as the figure's, and the same pose of her arms, hands and legs. Keep her face, skin color, hair, body shape, outfit, tattoos, jewelry and boots exactly as in Picture 1" +
+      (two ? ". Keep " + other + " exactly as they are: same place, same size, same pose, facing the camera" : "") +
+      ". Keep " + (two ? "both of them" : "her") + " full body head to toe, at the same size and framing, on the same background. Copy nothing else from Picture 2: not its background, colors, lighting or 3D look.";
+  }
   // Picture size: Auto keeps each shot's own size; the others force the aspect ratio of every generated picture
   var ASPECTS = [["auto", "Auto", 0, 0], ["9x16", "9:16", 768, 1344], ["2x3", "2:3", 832, 1216], ["4x5", "4:5", 896, 1120],
     ["1x1", "1:1", 1024, 1024], ["3x2", "3:2", 1216, 832], ["16x9", "16:9", 1344, 768]];
@@ -614,6 +639,7 @@
       b.classList.toggle("is-on", !!ap && ap.id === b.getAttribute("data-bp"));
     });
     each($("bdAspect").children, function (b) { b.classList.toggle("is-on", b.getAttribute("data-v") === (state.aspect || "auto")); });
+    if ($("bdFrame")) each($("bdFrame").children, function (b) { b.classList.toggle("is-on", b.getAttribute("data-v") === (state.frame || "center")); });
     if ($("bdTime")) each($("bdTime").children, function (b) { b.classList.toggle("is-on", b.getAttribute("data-v") === (state.time || "auto")); });
     each($("bdEngine").children, function (b) { b.classList.toggle("is-on", b.getAttribute("data-v") === state.engine); });
     each($("bdEdit").children, function (b) { b.classList.toggle("is-on", b.getAttribute("data-v") === state.editEngine); });
@@ -907,6 +933,7 @@
     });
     $("bdExtra").addEventListener("input", sync);
     $("bdAspect").addEventListener("click", function (e) { var b = e.target.closest("[data-v]"); if (b) { state.aspect = b.getAttribute("data-v"); sync(); } });
+    if ($("bdFrame")) $("bdFrame").addEventListener("click", function (e) { var b = e.target.closest("[data-v]"); if (b) { state.frame = b.getAttribute("data-v"); sync(); } });
     if ($("bdTime")) $("bdTime").addEventListener("click", function (e) { var b = e.target.closest("[data-v]"); if (b) { state.time = b.getAttribute("data-v"); sync(); } });
     $("bdEngine").addEventListener("click", function (e) { var b = e.target.closest("[data-v]"); if (b) { state.engine = b.getAttribute("data-v"); sync(); } });
     $("bdEdit").addEventListener("click", function (e) { var b = e.target.closest("[data-v]"); if (b) { state.editEngine = b.getAttribute("data-v"); sync(); } });
@@ -1116,6 +1143,7 @@
     var extra = $("bdExtra").value.trim(); if (extra) parts.push(extra);
     var azT = camAz(); parts.push(o.duo ? (herAway() ? "both of them fully in frame, exactly two people, only the man's face is visible" : "both of them fully in frame and clearly recognizable, exactly two people") : azT !== null && Math.abs(azT) >= 22 ? V.tail.replace(/,? ?(standing )?facing the camera,?/, "") : V.tail);
     if (C) parts.push("Most important: the face in every view is clearly the same person as in the photo, same age and same skin color");
+    if (o.duo || state.view !== "sheet") parts.push((o.duo ? "the two of them " : "") + frameOf()[3]);
     parts.push(bgText());
     parts.push(fromList(STYLES, state.style)[2]);
     return realPhoto(parts.join(". ").replace(/\s+/g, " ").replace(/\.\./g, ".") + ".");
@@ -1418,15 +1446,21 @@
   }
   function planSteps() {   // the steps, sized to the chosen picture size
     var plan = planSteps0(), A = aspectDims();
-    if (sceneLock() && !plan.some(function (st) { return st.inputs.indexOf("cam") >= 0; })) {
+    if (sceneLock() && !plan.some(function (st) { return st.inputs.indexOf("cam") >= 0 && !st.turn; })) {
       var CVs = camShot(), b0 = plan[plan.length - 1].batch; delete plan[plan.length - 1].batch;
-      if (state["with"] && plan.some(function (st) { return st.lora; }) && !plan.some(function (st) { return st.inputs.length; }))
+      if (needTurn()) plan.push({ label: "turning her like the 3D view", turn: true, inputs: ["prev", "cam"], multi: true, prompt: turnPrompt() });
+      if (state["with"] && plan.some(function (st) { return st.lora; }) && !plan.some(function (st) { return st.inputs.length && !st.turn; }))
         plan.push({ label: "fixing the jewelry", inputs: ["prev"], prompt: "Keep this picture exactly as it is: the same two people, faces, bodies, poses, clothes, tattoos, background, lighting and framing. " + neckFix() });
       plan.push({ label: "matching the 3D scene", inputs: ["plate", "prev"], multi: true, place: true, w: CVs.w, h: CVs.h, prompt: placePrompt(), batch: b0 });
     }
     else if (state["with"] && plan.some(function (st) { return st.lora; }) && !plan.some(function (st) { return st.inputs.length; })) {   // LoRA duo drawn from text: fix who wears which jewelry
       var b1 = plan[plan.length - 1].batch; delete plan[plan.length - 1].batch;
+      if (needTurn()) plan.push({ label: "turning her like the 3D view", turn: true, inputs: ["prev", "cam"], multi: true, prompt: turnPrompt() });
       plan.push({ label: "fixing the jewelry", inputs: ["prev"], prompt: "Keep this picture exactly as it is: the same two people, faces, bodies, poses, clothes, tattoos, background, lighting and framing. " + neckFix(), batch: b1 });
+    }
+    if (!plan.some(function (st) { return st.turn || st.place || (st.inputs.indexOf("cam") >= 0); }) && needTurn()) {   // any other drawn picture: turn her like the 3D view at the end
+      var b2 = plan[plan.length - 1].batch; delete plan[plan.length - 1].batch;
+      plan.push({ label: "turning her like the 3D view", turn: true, inputs: ["prev", "cam"], multi: true, prompt: turnPrompt(), batch: b2 });
     }
     if (A) {
       var sized = false;
@@ -1600,7 +1634,7 @@
       }
       var pst = plan.filter(function (st) { return st.place; })[0];
       if (pst) {   // the scene plate from the viewer camera, and where she stands in it
-        var pr = await window.BADDIES_SCENE_PLATE(pst.w, pst.h); if (!pr || !pr.blob) throw new Error("Couldn't capture the 3D scene.");
+        var pr = await window.BADDIES_SCENE_PLATE(pst.w, pst.h, { x: frameOf()[2], duo: !!state["with"] }); if (!pr || !pr.blob) throw new Error("Couldn't capture the 3D scene.");
         if (!pr.box || pr.box.x1 < 0 || pr.box.x0 > pst.w || pr.box.y1 < 0 || pr.box.y0 > pst.h) throw new Error("She is out of the 3D view. Frame her in the 3D preview first, then Generate.");
         blobs.plate = new File([pr.blob], "scene-plate.png", { type: "image/png" }); pst.placeBox = Object.assign({ duo: !!state["with"] }, pr.box);
       }
@@ -1824,14 +1858,14 @@
   // ------------------------------------------------------------ settings in/out
   function snapshot() {
     return { skin: state.skin, height: state.height, exag: state.exag, shape: clone(state.shape), pick: clone(state.pick),
-      weapon: state.weapon, hold: state.hold, view: state.view, aspect: state.aspect || "auto", time: state.time || "auto", camlock: state.camlock || "on", loraMode: loraMode(), gender: state.gender || "female", style: state.style, bg: state.bg, extra: $("bdExtra") ? $("bdExtra").value.trim() : "",
+      weapon: state.weapon, hold: state.hold, view: state.view, aspect: state.aspect || "auto", time: state.time || "auto", frame: state.frame || "center", camlock: state.camlock || "on", loraMode: loraMode(), gender: state.gender || "female", style: state.style, bg: state.bg, extra: $("bdExtra") ? $("bdExtra").value.trim() : "",
       hairTouched: !!state.hairTouched, pose: clone(state.pose || DEFAULTS.pose), duo: state.duo || "side", withOpts: clone(state.withOpts || {}),
       "with": state["with"] ? { key: state["with"].key, name: state["with"].name, handle: state["with"].handle, kind: state["with"].kind, thumb: state["with"].thumb, url: state["with"].url } : null,
       char: state.char ? { key: state.char.key, name: state.char.name, handle: state.char.handle, kind: state.char.kind, thumb: state.char.thumb, url: state.char.url } : null };
   }
   function applySettings(s, quiet) {
     if (!s) return;
-    ["skin", "height", "exag", "weapon", "hold", "view", "aspect", "time", "camlock", "loraMode", "gender", "style", "bg"].forEach(function (k) { if (s[k] != null) state[k] = s[k]; });
+    ["skin", "height", "exag", "weapon", "hold", "view", "aspect", "time", "frame", "camlock", "loraMode", "gender", "style", "bg"].forEach(function (k) { if (s[k] != null) state[k] = s[k]; });
     if (!VIEWS[state.view]) state.view = "sheet";
     if (s.shape) state.shape = Object.assign(clone(DEFAULTS.shape), s.shape);
     if (s.pick) state.pick = Object.assign(clone(DEFAULTS.pick), clone(s.pick));

@@ -3708,12 +3708,12 @@ function init() {
     let az = Math.atan2(new THREE.Vector3().crossVectors(facing, toCam).y, facing.dot(toCam)) * 180 / Math.PI;   // 0 = front, +90 = her left
     const dist = camera.position.distanceTo(chest) / holder.scale.y;
     const lookW = new THREE.Vector3(); camera.getWorldDirection(lookW);
-    return { frame, look: [+lookW.x.toFixed(3), +lookW.z.toFixed(3)], camH: +camH.toFixed(2), pitch: Math.round(pitch), az: Math.round(az), dist: +dist.toFixed(2), aspect: +(canvasWrap.clientWidth / Math.max(1, canvasWrap.clientHeight)).toFixed(3), fov: camera.fov, bg: bgOn, pano: panoOn };
+    return { frame, look: [+lookW.x.toFixed(3), +lookW.z.toFixed(3)], camH: +camH.toFixed(2), pitch: Math.round(pitch), az: Math.round(az), dist: +dist.toFixed(2), aspect: +(canvasWrap.clientWidth / Math.max(1, canvasWrap.clientHeight)).toFixed(3), fov: camera.fov, bg: bgOn, pano: panoOn, spin: !!controls.autoRotate };
   }
   window.BADDIES_CAMERA = camInfo;
   // the current view, as seen in the viewer (background on), without the height ruler and pose handles
   // The 3D scene from the viewer camera WITHOUT her (a clean plate), plus where she stands in it (pixel box of her body).
-  window.BADDIES_SCENE_PLATE = async function (W, H) {
+  window.BADDIES_SCENE_PLATE = async function (W, H, opt) {
     const vis = [ruler.visible, handleGroup.visible, holder.visible], ar = controls.autoRotate, pr = renderer.getPixelRatio();
     const lookWas = curLookId, styl = curLookId && curLookId !== "game" && curLookId !== "photo";
     const camWas = camera.position.clone(), tgtWas = controls.target.clone();
@@ -3728,6 +3728,27 @@ function init() {
       renderer.setPixelRatio(1); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
       placeBackdrop(); upShadowFix();
       let box = null;
+      const figBox = () => {
+        if (!body) return null;
+        holder.updateMatrixWorld(true); if (body.skeleton) body.skeleton.update(); camera.updateMatrixWorld(true);
+        const v = new THREE.Vector3(), P = body.geometry.attributes.position; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        for (let i = 0; i < P.count; i += 7) {
+          body.getVertexPosition(i, v); v.applyMatrix4(body.matrixWorld).project(camera);
+          const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        }
+        return y1 > y0 + 8 ? { x0, y0, x1, y1 } : null;
+      };
+      // where she (or the pair) should land across the picture: slide the camera sideways (she keeps her spot in the scene).
+      // With someone, the server pastes the pair with her as the left person (her centre ~27% across the pair, the pair ~0.72x her height wide)
+      if (opt && isFinite(opt.x)) for (let it = 0; it < 3; it++) {
+        const b = figBox(); if (!b) break;
+        const hH = b.y1 - b.y0, want = opt.x * W - (opt.duo ? (0.5 - 0.27) * 0.72 * hH : 0), dx = want - (b.x0 + b.x1) / 2;
+        if (Math.abs(dx) < 2) break;
+        const pel = B.pelvis ? holder.localToWorld(bonePos("pelvis")) : controls.target.clone();
+        const D = camera.position.distanceTo(pel), wpp = 2 * D * Math.tan(camera.fov * Math.PI / 360) / H;
+        const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).normalize().multiplyScalar(-dx * wpp);
+        camera.position.add(right); controls.target.add(right); camera.updateMatrixWorld(true); placeBackdrop(); upShadowFix();
+      }
       if (body) {
         holder.updateMatrixWorld(true); if (body.skeleton) body.skeleton.update();
         const v = new THREE.Vector3(), P = body.geometry.attributes.position; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
@@ -3745,7 +3766,8 @@ function init() {
       return { blob, box };
     } finally {
       ruler.visible = vis[0]; handleGroup.visible = vis[1]; holder.visible = vis[2]; controls.autoRotate = ar;
-      if (styl) { applyLook(lookWas); camera.position.copy(camWas); controls.target.copy(tgtWas); }
+      if (styl) applyLook(lookWas);
+      camera.position.copy(camWas); controls.target.copy(tgtWas);
       renderer.setPixelRatio(styl ? basePR * (curLook.pixel || 1) : pr); resize(); controls.update();
     }
   };
