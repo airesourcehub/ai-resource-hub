@@ -444,7 +444,7 @@
     else words.push("eye-level camera");
     var a = Math.abs(c.az), side = c.az > 0 ? "left" : "right", scr = c.az > 0 ? "left" : "right";
     if (a < 22) words.push("she faces the camera");
-    else if (a < 67) words.push("three-quarter view: her body is turned about " + Math.round(a / 5) * 5 + " degrees away from the camera toward the " + scr + " side of the picture (her hips, chest and toes point diagonally toward the " + scr + " edge of the frame), her " + side + " side turned toward the camera");
+    else if (a < 67) words.push("three-quarter view: her body is turned about " + Math.round(a / 5) * 5 + " degrees away from the camera toward the " + scr + " side of the picture (her hips, chest and toes point diagonally toward the " + scr + " edge of the frame), her " + side + " side turned toward the camera, her face and the front of her body still clearly visible (not a rear view)");
     else if (a < 112) words.push("side profile view: she faces the " + scr + " side of the picture, her " + side + " side to the camera");
     else if (a < 157) words.push("three-quarter rear view: she is turned away from the camera toward the " + scr + " side of the picture, the camera sees mostly her back and her " + side + " side");
     else words.push("seen from directly behind, her back to the camera");
@@ -1139,7 +1139,7 @@
     if (w[0] !== "none") {
       var hold = holdExact(w);
       parts.push("armed with " + w[2] + ", " + hold + ", an accurate, true-to-life model of the real firearm with correct details and proportions");
-    }
+    } else parts.push("she is unarmed: no gun, rifle, pistol, holster or weapon anywhere on her or in her hands");
     if (poseWords()) parts.push("POSE: " + poseWords());
     var extra = $("bdExtra").value.trim(); if (extra) parts.push(extra);
     var azT = camAz(); parts.push(o.duo ? (herAway() ? "both of them fully in frame, exactly two people, only the man's face is visible" : "both of them fully in frame and clearly recognizable, exactly two people") : azT !== null && Math.abs(azT) >= 22 ? V.tail.replace(/,? ?(standing )?facing the camera,?/, "") : V.tail);
