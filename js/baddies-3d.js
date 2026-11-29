@@ -3650,7 +3650,8 @@ function init() {
     const toCam = camera.position.clone().sub(pel); toCam.y = 0; toCam.normalize();
     let az = Math.atan2(new THREE.Vector3().crossVectors(facing, toCam).y, facing.dot(toCam)) * 180 / Math.PI;   // 0 = front, +90 = her left
     const dist = camera.position.distanceTo(chest) / holder.scale.y;
-    return { frame, camH: +camH.toFixed(2), pitch: Math.round(pitch), az: Math.round(az), dist: +dist.toFixed(2), aspect: +(canvasWrap.clientWidth / Math.max(1, canvasWrap.clientHeight)).toFixed(3), fov: camera.fov, bg: bgOn, pano: panoOn };
+    const lookW = new THREE.Vector3(); camera.getWorldDirection(lookW);
+    return { frame, look: [+lookW.x.toFixed(3), +lookW.z.toFixed(3)], camH: +camH.toFixed(2), pitch: Math.round(pitch), az: Math.round(az), dist: +dist.toFixed(2), aspect: +(canvasWrap.clientWidth / Math.max(1, canvasWrap.clientHeight)).toFixed(3), fov: camera.fov, bg: bgOn, pano: panoOn };
   }
   window.BADDIES_CAMERA = camInfo;
   // the current view, as seen in the viewer (background on), without the height ruler and pose handles

@@ -296,6 +296,23 @@
     if (!(window.BADDIES_3D_UP && window.BADDIES_3D_UP[state.bg]) || !window.BADDIES_CAMERA) return null;
     try { var c = window.BADDIES_CAMERA(); return c && isFinite(c.az) ? c.az : null; } catch (e) { return null; }
   }
+  // where the real landmarks sit in the picture, from the viewer camera's world direction (sigbridge panorama: east = -x, south = -z)
+  function placeSides() {
+    if (state.bg !== "sigbridge" || !window.BADDIES_CAMERA) return "";
+    var c; try { c = window.BADDIES_CAMERA(); } catch (e) { return ""; }
+    if (!c || !c.look) return "";
+    var dx = c.look[0], dz = c.look[1], R = dz, A = -dx, t;
+    if (Math.abs(R) >= Math.abs(A)) {
+      var E = R > 0 ? "right" : "left", W = R > 0 ? "left" : "right";
+      t = ". Far below on the " + E + " side of the picture are the lit lanes of the I-395 highway and the water of Biscayne Bay, running alongside the arch but never under it; far below on the " + W + " side are city streets, parking lots and low buildings; the arch stands over open ground" +
+        (dz < 0 ? ", and downtown Miami's towers rise in the distance ahead" : ", and the Edgewater towers and the bay stretch away in the distance ahead");
+    } else if (A > 0) {
+      t = ". Far ahead and below are Biscayne Bay and the cruise port, with the lit lanes of the I-395 highway curving along the shore far below (never under the arch), and downtown Miami's towers off to the right";
+    } else {
+      t = ". Far ahead and below are city streets, parking lots and low buildings, with downtown Miami's towers off to the left; the arch stands over open ground with no road under it";
+    }
+    return t;
+  }
   function herAway() { var az = camAz(); return !!state["with"] && az !== null && Math.abs(az) >= 112 && (state.duo || "side") !== "back"; }
   function duoWords() {   // only her facing follows the 3D camera; the person with her keeps facing the camera
     var d = fromList(DUO, state.duo || "side")[2], az = camAz(); if (az === null || Math.abs(az) < 22 || (state.duo || "side") === "back") return d;
@@ -1366,7 +1383,7 @@
       "This picture is a rough photo composite: " + (two ? "two real people" : "a real woman") + " placed into a 3D scene. " + (sty ? "Turn it into one seamless picture in that style. " : "Turn it into one seamless real photo. ") +
       "Keep everything exactly where it is: the camera angle, framing, horizon, the background, the structure under their feet, and " + (two ? "each person's" : "her") +
       " position, size, pose, face, hair, body, clothes, tattoos and jewelry" + (sty ? " (their shapes and layout; only the colors, materials and rendering change to the style)" : "") + ". Only fix the lighting so " + (two ? "they" : "she") + " match the scene, add contact shadows under the feet, " +
-      (sty ? "and keep the scene's layout. The place is: " : "and give the scene real photographic detail and texture. The place is: ") + (PLACE_DESC[state.bg] || fromList(BGS, state.bg)[2]) + ". Do not add, remove or move any person or object, and do not add any city, buildings, water, land or structures that are not already in the picture; keep the background exactly as it is. " +
+      (sty ? "and keep the scene's layout. The place is: " : "and give the scene real photographic detail and texture. The place is: ") + (PLACE_DESC[state.bg] || fromList(BGS, state.bg)[2]) + placeSides() + ". Do not add, remove or move any person or object, and do not add any city, buildings, water, land or structures that are not already in the picture; keep the background exactly as it is. " +
       (two ? neckFix() : "") +
       (state.style === "photo" ? "Make it look like a real photograph, not a 3D render: replace every smooth CGI or video-game look with real photographic texture (real skin with pores and natural shine, real fabric folds, real metal, real painted aircraft aluminium with fine wear, real clouds and sky), natural sunlight with real depth of field and film grain. " : "") +
       fromList(STYLES, state.style)[2] + ".";
