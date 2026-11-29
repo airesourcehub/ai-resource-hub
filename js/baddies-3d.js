@@ -533,7 +533,7 @@ function init() {
     else { if (!skyG) { skyG = new GroundedSkybox(t, PANO_H, PANO_R, 96); skyG.position.y = PANO_H - 0.005; skyG.material.toneMapped = false; skyG.renderOrder = -20; scene.add(skyG); } sky = skyG; }
     if (sky.material.map !== t) { sky.material.map = t; sky.material.needsUpdate = true; }
     sky.rotation.y = PANO_BASE + ((PANO_HERO[panoId] ?? 0.5) - 0.5) * Math.PI * 2;
-    const far = up ? (panoId === "sigbridge" ? 40000 : UP_GROUND[panoId] ? 1500 : 160) : 50;   // the real aerial ground runs to Broward if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); }
+    const far = up ? (panoId === "sigbridge" ? 40000 : UP_GROUND[panoId] ? 1500 : 160) : 50; if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); }
     if (up) {   // the platform reflects this scene's own sky
       const env = upEnv[panoId] || (upEnv[panoId] = pmrem.fromEquirectangular(t).texture);
       props[up].traverse((o) => { if (o.isMesh && o.material.isMeshStandardMaterial) { o.material.envMap = env; o.material.envMapIntensity = 1; o.material.envMapRotation.set(0, sky.rotation.y, 0); o.material.needsUpdate = true; } });
