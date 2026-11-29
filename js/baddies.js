@@ -304,8 +304,8 @@
     if (!c) return "";
     var sky = isFinite(c.pitch) && c.pitch > -13;
     return ". The ground far below is a real aerial photo of downtown Miami: keep every street, highway, parking lot, building and patch of water exactly where it is in the picture, with the same layout, " +
-      "only make it look like real 3D city streets and rooftops seen from high above at dusk with street lights coming on. " +
-      (sky ? "Keep the horizon and the dusk sky exactly where they are in the picture" : "The camera looks down: there is no sky or horizon in this picture, do not add any");
+      "only make it look like real 3D city streets and rooftops seen from high above " + (timeOn() ? timeOn()[2] : "at dusk with street lights coming on") + ". " +
+      (sky ? (timeOn() ? "Keep the horizon exactly where it is in the picture, with the sky " + timeOn()[2] : "Keep the horizon and the dusk sky exactly where they are in the picture") : "The camera looks down: there is no sky or horizon in this picture, do not add any");
   }
   function herAway() { var az = camAz(); return !!state["with"] && az !== null && Math.abs(az) >= 112 && (state.duo || "side") !== "back"; }
   function duoWords() {   // only her facing follows the 3D camera; the person with her keeps facing the camera
@@ -372,6 +372,27 @@
     ["side", "At her side", "holding it relaxed down at her side"]
   ];
 
+
+  // Time of day: Scene keeps each scene's own light; the others relight every picture (the prompt, the 3D plate's color grade, and the final relight pass)
+  var TIMES = [["auto", "Scene", "", ""],
+    ["dawn", "Dawn", "at dawn", "at dawn, just before sunrise: a soft pale pink, peach and lavender sky with the first glow on the horizon, cool soft light, gentle low-contrast shadows"],
+    ["morning", "Morning", "in the morning", "in the bright fresh morning: a clear light-blue sky, clean soft sunlight from a low angle, crisp air, gentle long shadows"],
+    ["noon", "Noon", "at midday", "at midday under a bright high sun: a deep clear blue sky, strong bright daylight, short crisp shadows straight below"],
+    ["golden", "Golden hour", "at golden hour", "at golden hour: warm low golden sunlight, a glowing amber sky, long soft shadows, golden rim light on everything"],
+    ["sunset", "Sunset", "at sunset", "at sunset: the sun sinking at the horizon, a blazing orange, pink and purple sky, warm orange light and long shadows"],
+    ["dusk", "Dusk", "at dusk", "at dusk in the blue hour: a deep blue sky with the last orange glow on the horizon, the lights of the city and the streets coming on"],
+    ["night", "Night", "at night", "at night: a dark night sky, the scene lit only by artificial light: street lamps, glowing windows, neon and city lights, deep shadows and bright highlights"]];
+  function timeOn() { return state.time && state.time !== "auto" && state.bg && state.bg !== "white" ? fromList(TIMES, state.time) : null; }
+  var TIME_WORDS = /\b(in the soft golden early morning|on a bright sunny afternoon|on a snowy winter night|at golden hour|at sunset|at sunrise|at dusk|at dawn|at night|at midday|at noon|in the morning|on a sunny day)\b/gi;
+  function withTime(t) {   // swap the scene's own time of day for the picked one
+    var T = timeOn(); if (!T || !t) return t;
+    var first = true;
+    t = t.replace(TIME_WORDS, function (m) { var w = /snowy winter/i.test(m) ? "in the snowy winter " + T[2] : T[2]; if (first) { first = false; return w; } return /snowy winter/i.test(m) ? "in the snowy winter" : ""; })
+      .replace(/\b(dusk|sunset|golden-hour|night) sky\b/gi, "sky").replace(/\s+,/g, ",").replace(/\s{2,}/g, " ");
+    if (first) t += ", " + T[2];
+    return t + ". LIGHTING, most important: the time of day is " + T[3];
+  }
+  function bgText() { return withTime(fromList(BGS, state.bg)[2]); }
   // Picture size: Auto keeps each shot's own size; the others force the aspect ratio of every generated picture
   var ASPECTS = [["auto", "Auto", 0, 0], ["9x16", "9:16", 768, 1344], ["2x3", "2:3", 832, 1216], ["4x5", "4:5", 896, 1120],
     ["1x1", "1:1", 1024, 1024], ["3x2", "3:2", 1216, 832], ["16x9", "16:9", 1344, 768]];
@@ -418,7 +439,7 @@
     return "Picture 1 is a 3D preview taken from the exact camera position to use. Picture 2 shows the real woman. Make a real photo of the woman from Picture 2 seen from exactly the camera angle, camera height, distance, lens and framing of Picture 1: " +
       V.tail + ". Her pose, body angle, arms, legs and head match the 3D figure in Picture 1, and the background scene sits the same way it does in Picture 1. " +
       "Copy her exact appearance from Picture 2: same face, age, skin color, hair, body proportions, outfit, tattoos, jewelry, boots and weapon. Rendered with full real detail (real skin, fabric and metal), not a 3D preview. " +
-      fromList(BGS, state.bg)[2] + ". " + fromList(STYLES, state.style)[2] + ".";
+      bgText() + ". " + fromList(STYLES, state.style)[2] + ".";
   }
   // Looks: drive both the AI render style and the live 3D preview (js/baddies-3d.js LOOKS uses the same ids).
   var STYLES = [
@@ -593,6 +614,7 @@
       b.classList.toggle("is-on", !!ap && ap.id === b.getAttribute("data-bp"));
     });
     each($("bdAspect").children, function (b) { b.classList.toggle("is-on", b.getAttribute("data-v") === (state.aspect || "auto")); });
+    if ($("bdTime")) each($("bdTime").children, function (b) { b.classList.toggle("is-on", b.getAttribute("data-v") === (state.time || "auto")); });
     each($("bdEngine").children, function (b) { b.classList.toggle("is-on", b.getAttribute("data-v") === state.engine); });
     each($("bdEdit").children, function (b) { b.classList.toggle("is-on", b.getAttribute("data-v") === state.editEngine); });
     $("bdBatch").textContent = state.batch;
@@ -885,6 +907,7 @@
     });
     $("bdExtra").addEventListener("input", sync);
     $("bdAspect").addEventListener("click", function (e) { var b = e.target.closest("[data-v]"); if (b) { state.aspect = b.getAttribute("data-v"); sync(); } });
+    if ($("bdTime")) $("bdTime").addEventListener("click", function (e) { var b = e.target.closest("[data-v]"); if (b) { state.time = b.getAttribute("data-v"); sync(); } });
     $("bdEngine").addEventListener("click", function (e) { var b = e.target.closest("[data-v]"); if (b) { state.engine = b.getAttribute("data-v"); sync(); } });
     $("bdEdit").addEventListener("click", function (e) { var b = e.target.closest("[data-v]"); if (b) { state.editEngine = b.getAttribute("data-v"); sync(); } });
     $("bdBatchDn").addEventListener("click", function () { state.batch = Math.max(1, state.batch - 1); sync(); });
@@ -1038,7 +1061,7 @@
       action: "Show this exact character in a dynamic full-body combat action pose, whole body in frame. " + keep,
       portrait: "Show this exact character in a waist-up portrait looking into the camera. " + keep
     }[state.view] || "";
-    return lead + ". " + fromList(BGS, state.bg)[2] + ". " + fromList(STYLES, state.style)[2] + ".";
+    return lead + ". " + bgText() + ". " + fromList(STYLES, state.style)[2] + ".";
   }
 
   function buildPrompt(o) {
@@ -1093,7 +1116,7 @@
     var extra = $("bdExtra").value.trim(); if (extra) parts.push(extra);
     var azT = camAz(); parts.push(o.duo ? (herAway() ? "both of them fully in frame, exactly two people, only the man's face is visible" : "both of them fully in frame and clearly recognizable, exactly two people") : azT !== null && Math.abs(azT) >= 22 ? V.tail.replace(/,? ?(standing )?facing the camera,?/, "") : V.tail);
     if (C) parts.push("Most important: the face in every view is clearly the same person as in the photo, same age and same skin color");
-    parts.push(fromList(BGS, state.bg)[2]);
+    parts.push(bgText());
     parts.push(fromList(STYLES, state.style)[2]);
     return realPhoto(parts.join(". ").replace(/\s+/g, " ").replace(/\.\./g, ".") + ".");
   }
@@ -1376,8 +1399,10 @@
     return (sty ? "STYLE, most important: " + sty + " " : "") +
       "This picture is a rough photo composite: " + (two ? "two real people" : "a real woman") + " placed into a 3D scene. " + (sty ? "Turn it into one seamless picture in that style. " : "Turn it into one seamless real photo. ") +
       "Keep everything exactly where it is: the camera angle, framing, horizon, the background, the structure under their feet, and " + (two ? "each person's" : "her") +
-      " position, size, pose, face, hair, body, clothes, tattoos and jewelry" + (sty ? " (their shapes and layout; only the colors, materials and rendering change to the style)" : "") + ". Only fix the lighting so " + (two ? "they" : "she") + " match the scene, add contact shadows under the feet, " +
-      (sty ? "and keep the scene's layout. The place is: " : "and give the scene real photographic detail and texture. The place is: ") + (PLACE_DESC[state.bg] || fromList(BGS, state.bg)[2]) + placeSides() + ". Do not add, remove or move any person or object, and do not add any city, buildings, water, land or structures that are not already in the picture; keep the background exactly as it is. " +
+      " position, size, pose, face, hair, body, clothes, tattoos and jewelry" + (sty ? " (their shapes and layout; only the colors, materials and rendering change to the style)" : "") + ". " +
+      (timeOn() ? "RELIGHT the whole picture " + timeOn()[3] + ": repaint the sky and the light, colors and shadows on everything (the ground, the structure and " + (two ? "both people" : "her") + ") for that time of day, without moving or reshaping anything; add contact shadows under the feet, "
+        : "Only fix the lighting so " + (two ? "they" : "she") + " match the scene, add contact shadows under the feet, ") +
+      (sty ? "and keep the scene's layout. The place is: " : "and give the scene real photographic detail and texture. The place is: ") + withTime(PLACE_DESC[state.bg] || fromList(BGS, state.bg)[2]) + placeSides() + ". Do not add, remove or move any person or object, and do not add any city, buildings, water, land or structures that are not already in the picture; " + (timeOn() ? "keep the layout of the background exactly as it is (only its light and sky change). " : "keep the background exactly as it is. ") +
       (two ? neckFix() : "") +
       (state.style === "photo" ? "Make it look like a real photograph, not a 3D render: replace every smooth CGI or video-game look with real photographic texture (real skin with pores and natural shine, real fabric folds, real metal, real painted aircraft aluminium with fine wear, real clouds and sky), natural sunlight with real depth of field and film grain. " : "") +
       fromList(STYLES, state.style)[2] + ".";
@@ -1487,10 +1512,10 @@
     var hair = hd.own ? "her own hair exactly as in Picture 1" : "exactly this hairstyle: " + hd.text + ", same cut, length and bangs";
     return "Make the woman in Picture 1 strike exactly the pose shown by the pose skeleton in Picture 2 (an OpenPose keypoint map). Match every joint of the skeleton precisely: head and face direction, shoulders, elbows, wrists, hips, knees and ankles, at the same positions and camera angle. Pose details: " +
       poseDesc() + ". Keep her exact face, identity, age, skin color, " + hair + ", body proportions, outfit, tattoos, jewelry, boots and weapon. One person only, full body in frame from head to feet, nothing cropped" +
-      (extra ? ". Also: " + extra : "") + ". " + fromList(BGS, state.bg)[2] + ". " + fromList(STYLES, state.style)[2] + ". No skeleton lines or dots in the photo.";
+      (extra ? ". Also: " + extra : "") + ". " + bgText() + ". " + fromList(STYLES, state.style)[2] + ". No skeleton lines or dots in the photo.";
   }
   function posePrompt(fromLeft) {
-    var look = fromList(STYLES, state.style)[2], bg = fromList(BGS, state.bg)[2];
+    var look = fromList(STYLES, state.style)[2], bg = bgText();
     if (fromLeft) return "This picture has two panels. Show the woman from the LEFT panel, alone, in exactly the pose, body angle, arm, hand, leg and head positions and camera angle of the 3D figure in the RIGHT panel. Keep her face, age, skin color, hair, body proportions, outfit, tattoos, jewelry, boots and weapon exactly the same. Full body head to toe, one person only, the 3D figure itself must not appear. " + bg + ". " + look + ".";
     return "Use the 3D figure in this picture as the pose and camera reference: create the following character with exactly the same pose, body angle, arm, hand, leg and head positions and the same camera angle and framing, rendered with full real detail (real skin, fabric and metal), not a plain 3D preview. Pose: " + poseDesc() + ". " + promptAs("full");
   }
@@ -1536,7 +1561,7 @@
   function duoPrompt() {
     var d = duoWords();
     return "This picture shows two people side by side. Make one new photo of both of them together in the same scene: on the LEFT the woman soldier (keep her exact face, age, skin color, hair, body proportions, outfit, tattoos, jewelry, boots and weapon); on the RIGHT the other person" + withWho(state["with"]) + " (keep their exact face, age, skin color, hair, body and clothes)." + withNote(state["with"]) + " They are " + d +
-      ", both full body head to toe and both clearly recognizable, exactly two people. " + fromList(BGS, state.bg)[2] + ". " + fromList(STYLES, state.style)[2] + ".";
+      ", both full body head to toe and both clearly recognizable, exactly two people. " + bgText() + ". " + fromList(STYLES, state.style)[2] + ".";
   }
   async function composite(blobs) {
     var imgs = await Promise.all(blobs.map(function (b) { return createImageBitmap(b); }));
@@ -1799,14 +1824,14 @@
   // ------------------------------------------------------------ settings in/out
   function snapshot() {
     return { skin: state.skin, height: state.height, exag: state.exag, shape: clone(state.shape), pick: clone(state.pick),
-      weapon: state.weapon, hold: state.hold, view: state.view, aspect: state.aspect || "auto", camlock: state.camlock || "on", loraMode: loraMode(), gender: state.gender || "female", style: state.style, bg: state.bg, extra: $("bdExtra") ? $("bdExtra").value.trim() : "",
+      weapon: state.weapon, hold: state.hold, view: state.view, aspect: state.aspect || "auto", time: state.time || "auto", camlock: state.camlock || "on", loraMode: loraMode(), gender: state.gender || "female", style: state.style, bg: state.bg, extra: $("bdExtra") ? $("bdExtra").value.trim() : "",
       hairTouched: !!state.hairTouched, pose: clone(state.pose || DEFAULTS.pose), duo: state.duo || "side", withOpts: clone(state.withOpts || {}),
       "with": state["with"] ? { key: state["with"].key, name: state["with"].name, handle: state["with"].handle, kind: state["with"].kind, thumb: state["with"].thumb, url: state["with"].url } : null,
       char: state.char ? { key: state.char.key, name: state.char.name, handle: state.char.handle, kind: state.char.kind, thumb: state.char.thumb, url: state.char.url } : null };
   }
   function applySettings(s, quiet) {
     if (!s) return;
-    ["skin", "height", "exag", "weapon", "hold", "view", "aspect", "camlock", "loraMode", "gender", "style", "bg"].forEach(function (k) { if (s[k] != null) state[k] = s[k]; });
+    ["skin", "height", "exag", "weapon", "hold", "view", "aspect", "time", "camlock", "loraMode", "gender", "style", "bg"].forEach(function (k) { if (s[k] != null) state[k] = s[k]; });
     if (!VIEWS[state.view]) state.view = "sheet";
     if (s.shape) state.shape = Object.assign(clone(DEFAULTS.shape), s.shape);
     if (s.pick) state.pick = Object.assign(clone(DEFAULTS.pick), clone(s.pick));

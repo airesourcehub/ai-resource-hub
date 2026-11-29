@@ -52,6 +52,23 @@ function init() {
   const rim = new THREE.DirectionalLight(0xffb98a, 1.8); rim.position.set(-2.6, 2.4, -2.8); scene.add(rim);
   const rim2 = new THREE.DirectionalLight(0x9fc2ff, 1.0); rim2.position.set(2.8, 1.8, -2.6); scene.add(rim2);
   const fill = new THREE.DirectionalLight(0xc8d6ff, 0.55); fill.position.set(-3, 1.2, 2.2); scene.add(fill);
+  // time of day: a color grade over the 3D view (CSS filter + tint layer) and baked into the scene plate the final relight starts from
+  const TIME_GRADE = { dawn: ["brightness(0.98) saturate(0.85) contrast(0.95)", "rgba(255,160,200,0.30)"], morning: ["brightness(1.12) saturate(1.05) contrast(1.02)", "rgba(190,220,255,0.22)"],
+    noon: ["brightness(1.22) saturate(1.12) contrast(1.06)", "rgba(255,255,240,0.12)"], golden: ["brightness(1.06) saturate(1.25)", "rgba(255,165,50,0.38)"],
+    sunset: ["brightness(0.95) saturate(1.3)", "rgba(255,100,50,0.38)"], dusk: ["brightness(0.72) saturate(0.95)", "rgba(60,80,175,0.40)"], night: ["brightness(0.42) saturate(0.75) contrast(1.15)", "rgba(30,50,140,0.50)"] };
+  let curTime = "auto", timeLayer = null;
+  function applyTime(t) {
+    curTime = TIME_GRADE[t] ? t : "auto"; const G = TIME_GRADE[curTime];
+    renderer.domElement.style.filter = G ? G[0] : "";
+    if (!timeLayer) { timeLayer = document.createElement("div"); timeLayer.style.cssText = "position:absolute;inset:0;pointer-events:none;mix-blend-mode:soft-light;z-index:1"; const par = renderer.domElement.parentElement; if (par) { if (getComputedStyle(par).position === "static") par.style.position = "relative"; par.appendChild(timeLayer); } }
+    timeLayer.style.background = G ? G[1] : "transparent";
+  }
+  async function gradeBlob(blob, W, H) {   // the same grade, baked into a captured picture
+    const G = TIME_GRADE[curTime]; if (!G || !blob) return blob;
+    const bmp = await createImageBitmap(blob), c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height; const x = c.getContext("2d");
+    x.filter = G[0]; x.drawImage(bmp, 0, 0); x.filter = "none"; x.globalCompositeOperation = "soft-light"; x.fillStyle = G[1]; x.fillRect(0, 0, c.width, c.height);
+    return await new Promise((res) => c.toBlob(res, "image/png"));
+  }
 
   // 3D backdrop: a real-world-sized photo plane ~12 m behind her, always facing the camera, horizon at eye level.
   // With it on, the camera stays put when the height changes, so she visibly grows/shrinks against the scenery.
@@ -1107,7 +1124,7 @@ function init() {
     const MK = { natural: ["#a8625c", 0.3, 0, "#5a3a30", 0], glam: ["#b8475a", 0.72, 0.55, "#6b4636", 0.38], bold: ["#3a0b16", 0.92, 1.0, "#2a1414", 0.5] }[one("makeup") || "glam"] || [0, 0, 0, 0, 0];
     if (s.gender === "male") { U.uLipAmt.value = 0.08; U.uLiner.value = 0; U.uShadowAmt.value = 0; }
     else if (MK[0]) { U.uLip.value.set(MK[0]); U.uLipAmt.value = MK[1]; U.uLiner.value = MK[2]; U.uShadowC.value.set(MK[3]); U.uShadowAmt.value = MK[4]; }
-    curBg = s.bg || "white"; applyBg();
+    curBg = s.bg || "white"; applyBg(); { const tw = bgOn ? (s.time || "auto") : "auto"; if (tw !== curTime) applyTime(tw); }
     const top = one("top") || "puffer", bottom = one("bottom") || "bodysuit", tat = one("tattoos") || "none";
     const sleeves = top === "puffer" || top === "jacket" || top === "hoodie";
     const vest = has("gear", "vest"), gloves = has("gear", "gloves"), pads = has("gear", "pads");
@@ -3724,7 +3741,7 @@ function init() {
       }
       holder.visible = false;
       if (curLook.outline) outline.render(scene, camera); else renderer.render(scene, camera);
-      const blob = await new Promise((res) => dom.toBlob(res, "image/png"));
+      const blob = await gradeBlob(await new Promise((res) => dom.toBlob(res, "image/png")), W, H);
       return { blob, box };
     } finally {
       ruler.visible = vis[0]; handleGroup.visible = vis[1]; holder.visible = vis[2]; controls.autoRotate = ar;
