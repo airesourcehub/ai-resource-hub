@@ -404,11 +404,22 @@ function init() {
         // v2: cyan LED dashes along both top edges of the tallest arch (the edge line is baked into the model: archTop = [x, y, zLeft, zRight])
         let top = null; gltf.scene.traverse((o) => { if (o.userData && o.userData.archTop) top = o.userData.archTop; });
         if (top && top.length > 3) {
+          const tris = [], va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(); gltf.scene.updateMatrixWorld(true); const toLocal = gltf.scene.matrixWorld.clone().invert();   // the model's own frame (the frame archTop is in), not the world
+          gltf.scene.traverse((o) => { if (!o.isMesh) return; const pa = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : pa.count, Mo = toLocal.clone().multiply(o.matrixWorld), at = (i, v) => v.fromBufferAttribute(pa, ix ? ix.getX(i) : i).applyMatrix4(Mo);
+            for (let i = 0; i + 2 < n; i += 3) { at(i, va); at(i + 1, vb); at(i + 2, vc); if (Math.max(va.y, vb.y, vc.y) > -40) tris.push([va.x, va.y, va.z, vb.x, vb.y, vb.z, vc.x, vc.y, vc.z]); } });
+          const surfY = (x, z) => { let best = -1e9; for (const [ax, ay, az, bx, by, bz, cx, cy, cz] of tris) {
+            if (x < Math.min(ax, bx, cx) || x > Math.max(ax, bx, cx) || z < Math.min(az, bz, cz) || z > Math.max(az, bz, cz)) continue;
+            const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (Math.abs(d) < 1e-12) continue;
+            const l1 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, l2 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d, l3 = 1 - l1 - l2;
+            if (l1 < -1e-6 || l2 < -1e-6 || l3 < -1e-6) continue; const y = l1 * ay + l2 * by + l3 * cy; if (y > best) best = y; } return best; };
           const led = new THREE.MeshBasicMaterial({ color: 0x5ff0ff, toneMapped: false }), dash = new THREE.BoxGeometry(0.7, 0.08, 0.12);
           for (const side of [2, 3]) {
-            const cv = new THREE.CatmullRomCurve3(top.map((t) => new THREE.Vector3(t[0], t[1] - 0.16, t[side] + (side === 3 ? 0.05 : -0.05)))), L = cv.getLength(), N = Math.floor(L / 1.7);
-            const im = new THREE.InstancedMesh(dash, led, N + 1), M = new THREE.Matrix4(), q = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0);
-            for (let i = 0; i <= N; i++) { const u = i / N, pt = cv.getPointAt(u), tg = cv.getTangentAt(u); q.setFromUnitVectors(X, tg); M.compose(pt, q, new THREE.Vector3(1, 1, 1)); im.setMatrixAt(i, M); }
+            // v3: the arch leans and its top is banked a few degrees, so one strip hung under the rim hid and the other stuck out into the air; set both strips into the top surface,
+            // the same distance in from each edge, each dash at the surface height found on the mesh right under it
+            const sg = side === 3 ? 1 : -1, cv = new THREE.CatmullRomCurve3(top.map((t) => new THREE.Vector3(t[0], t[1], t[side]))), L = cv.getLength(), N = Math.floor(L / 1.7);
+            const P = []; for (let i = 0; i <= N; i++) { const c = cv.getPointAt(i / N), z = c.z - sg * 0.12, hy = surfY(c.x, z); P.push(new THREE.Vector3(c.x, (hy > c.y - 0.8 && hy < c.y + 0.3 ? hy : c.y - 0.15) + 0.01, z)); }
+            const im = new THREE.InstancedMesh(dash, led, N + 1), M = new THREE.Matrix4(), q = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0), tg = new THREE.Vector3();
+            for (let i = 0; i <= N; i++) { tg.subVectors(P[Math.min(N, i + 1)], P[Math.max(0, i - 1)]).normalize(); q.setFromUnitVectors(X, tg); M.compose(P[i], q, new THREE.Vector3(1, 1, 1)); im.setMatrixAt(i, M); }
             im.frustumCulled = false; g.add(im);
           }
         }
