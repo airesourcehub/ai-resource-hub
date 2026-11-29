@@ -1444,9 +1444,32 @@
       "Copy " + (two ? "each person's" : "her") + " exact appearance from Picture 2: same face, age, skin color, hair, body proportions, clothes, tattoos and jewelry" + (two ? ", each keeping their own clothes and jewelry" : "") + ". " +
       fromList(STYLES, state.style)[2] + ".";
   }
+
+  // Side by side in a 3D-built scene while she is turned away from the camera: one text-to-image picture of the pair always draws her
+  // facing the camera, so they are drawn apart: her exactly as the 3D figure is seen from the viewer camera (the Viewer angle steps),
+  // the other person on their own facing the camera; the server cuts both out and stands them side by side on her 3D spot.
+  function twoApart() { return sceneLock() && !!state["with"] && (state.duo || "side") === "side" && needTurn(); }
+  function herSteps() {
+    var sv = state.view, sw = state["with"], sl = state.camlock, st;
+    state.view = "cam"; state["with"] = null; state.camlock = "on";
+    try { st = planSteps0(); } finally { state.view = sv; state["with"] = sw; state.camlock = sl; }
+    delete st[st.length - 1].batch; st[st.length - 1].keep = "her"; return st;
+  }
+  function himStep() {
+    var w = state["with"], note = withNote(w).split(". These are worn only by")[0].replace(/ \((the woman|she)[^)]*\)/g, "");
+    var p = "Full-body photo, head to toe including the shoes, of " + (w.handle ? "@" + w.handle : "this person") + withWho(w) + ", standing alone and facing the camera in a relaxed, confident stance, arms relaxed at the sides." + note +
+      ". Plain light gray studio background, soft even light, sharp detail, exactly one person in the picture. " + fromList(STYLES, state.style)[2] + ".";
+    if (useLora(w)) return { label: "drawing " + whoName(w), inputs: [], model: loraModel(), lora: loraTag(w), w: 832, h: 1216, prompt: p, keep: "him", noWear: true };
+    return { label: "getting " + whoName(w) + " ready", inputs: ["with"], w: 832, h: 1216, prompt: "Picture 1 shows this person. Keep their exact face, age, skin color, hair and body. " + p, keep: "him", noWear: true };
+  }
   function planSteps() {   // the steps, sized to the chosen picture size
     var plan = planSteps0(), A = aspectDims();
-    if (sceneLock() && !plan.some(function (st) { return st.inputs.indexOf("cam") >= 0 && !st.turn; })) {
+    if (twoApart()) {
+      var CV2 = camShot();
+      plan = herSteps().concat([himStep()]);
+      plan.push({ label: "matching the 3D scene", inputs: ["plate", "res:her", "res:him"], multi: true, place: true, two: true, w: CV2.w, h: CV2.h, prompt: placePrompt(), batch: state.batch });
+    }
+    else if (sceneLock() && !plan.some(function (st) { return st.inputs.indexOf("cam") >= 0 && !st.turn; })) {
       var CVs = camShot(), b0 = plan[plan.length - 1].batch; delete plan[plan.length - 1].batch;
       if (needTurn()) plan.push({ label: "turning her like the 3D view", turn: true, inputs: ["prev", "cam"], multi: true, prompt: turnPrompt() });
       if (state["with"] && plan.some(function (st) { return st.lora; }) && !plan.some(function (st) { return st.inputs.length && !st.turn; }))
@@ -1636,7 +1659,7 @@
       if (pst) {   // the scene plate from the viewer camera, and where she stands in it
         var pr = await window.BADDIES_SCENE_PLATE(pst.w, pst.h, { x: frameOf()[2], duo: !!state["with"] }); if (!pr || !pr.blob) throw new Error("Couldn't capture the 3D scene.");
         if (!pr.box || pr.box.x1 < 0 || pr.box.x0 > pst.w || pr.box.y1 < 0 || pr.box.y0 > pst.h) throw new Error("She is out of the 3D view. Frame her in the 3D preview first, then Generate.");
-        blobs.plate = new File([pr.blob], "scene-plate.png", { type: "image/png" }); pst.placeBox = Object.assign({ duo: !!state["with"] }, pr.box);
+        blobs.plate = new File([pr.blob], "scene-plate.png", { type: "image/png" }); pst.placeBox = Object.assign({ duo: !!state["with"] }, pr.box); if (pst.two) pst.placeBox.him = withIsMale(state["with"]) ? 1.06 : 1.0;
       }
       if (poseMatch() && state.view !== "cam") {
         if (!window.BADDIES_POSE_SNAPSHOT) throw new Error("The 3D preview isn't ready yet, so the pose can't be captured. Wait a moment and try again.");
@@ -1668,7 +1691,7 @@
     var ins = [];
     for (var k = 0; k < st.inputs.length; k++) {
       var key = st.inputs[k];
-      ins.push(key === "prev" ? await urlBlob(card.urls[0], "prev.png") : card.blobs[key]);
+      ins.push(key === "prev" ? await urlBlob(card.urls[0], "prev.png") : key.indexOf("res:") === 0 ? await urlBlob((card.res || {})[key.slice(4)], key.slice(4) + ".png") : card.blobs[key]);
     }
     var img = ins.length > 1 && !st.multi ? await composite(ins) : ins[0];
     var fd = new FormData();
@@ -1677,7 +1700,7 @@
     fd.append("mode", img ? "edit" : "create");
     // FLUX.2 Klein: naming the trained @character loads their FLUX.2 LoRA on the server (when they have one)
     fd.append("prompt", genderize((mdl === "klein9b_edit" && card.who && st.who ? card.who + " is the woman in Picture 1. " : "") + st.prompt +
-      (mdl !== "qwen_edit2509" && card.wearing && !/^(adding|matching the 3D)/.test(st.label || "") ? card.wearing : "")));
+      (mdl !== "qwen_edit2509" && card.wearing && !st.noWear && !/^(adding|matching the 3D)/.test(st.label || "") ? card.wearing : "")));
     fd.append("negative", NEGATIVE + (st.place && state.bg === "sigbridge" ? ", railings, guard rail, bridge deck, road under their feet, highway under them, rails" : "") + (img && i > 0 ? ", different person, extra people, mannequin" : "") + (!img && herAway() ? ", her face, the woman facing the camera, the woman looking at the camera" : ""));
     fd.append("batch", String(st.batch || 1));
     if (st.w) { fd.append("width", String(st.w)); fd.append("height", String(st.h)); if (img) fd.append("size", "custom"); }
@@ -1715,6 +1738,7 @@
         if (!r.ok) throw new Error("HTTP " + r.status);
         var j = await r.json();
         if (j.status === "done") {
+          if (card.plan && card.plan[card.si] && card.plan[card.si].keep && (j.urls || []).length) { card.res = card.res || {}; card.res[card.plan[card.si].keep] = j.urls[0]; }
           if (card.plan && card.si < card.plan.length - 1 && (j.urls || []).length) {
             card.urls = [j.urls[0]];
             try { await runStep(card, card.si + 1, token); }
