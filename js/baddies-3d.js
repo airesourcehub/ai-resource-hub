@@ -3749,7 +3749,9 @@ function init() {
     const pel = B.pelvis ? holder.localToWorld(bonePos("pelvis")) : new THREE.Vector3();
     const toCam = camera.position.clone().sub(pel); toCam.y = 0; toCam.normalize();
     const azb = Math.atan2(new THREE.Vector3().crossVectors(fwd, toCam).y, fwd.dot(toCam)) * 180 / Math.PI;
-    return { joints, azb: Math.round(azb * 10) / 10 };
+    let print = null;
+    try { const im = U.uCamo && U.uCamo.value && U.uCamo.value.image; if (im && im.toDataURL) print = im.toDataURL("image/jpeg", 0.9); } catch (e) {}
+    return { joints, azb: Math.round(azb * 10) / 10, print };
   };
   // the current view, as seen in the viewer (background on), without the height ruler and pose handles
   // The 3D scene from the viewer camera WITHOUT her (a clean plate), plus where she stands in it (pixel box of her body).
