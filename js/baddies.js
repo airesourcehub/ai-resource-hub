@@ -1959,6 +1959,54 @@
   }
   function paintGpu(kind, text) { $("bdGpuDot").className = "gpu-dot " + (kind === "up" ? "is-up" : kind === "busy" ? "is-busy" : "is-down"); $("bdGpuText").textContent = text; }
 
+
+  // ------------------------------------------------------------ HQ Preview: a MetaHuman still from Unreal on the hub GPU, from the viewer camera
+  (function () {
+    var btn = $("bdHQ"), box = $("bdHQBox"); if (!btn || !box) return;
+    var busy = false;
+    function msg(t) { $("bdHQMsg").textContent = t || ""; }
+    function close() { box.hidden = true; }
+    $("bdHQX").addEventListener("click", close);
+    async function go() {
+      if (busy) return;
+      var cam = window.BADDIES_CAMERA ? window.BADDIES_CAMERA() : null;
+      box.hidden = false; $("bdHQImg").hidden = true; $("bdHQActs").hidden = true;
+      if (!cam) { msg("The 3D preview is still loading. Try again in a moment."); return; }
+      var token = await freshToken();
+      if (!token) { msg("Log in to use HQ Preview."); return; }
+      busy = true; btn.classList.add("is-busy");
+      msg(state.bg && state.bg !== "sigbridge" ? "HQ Preview shows the Signature Bridge scene for now. Starting…" : "Sending the camera to Unreal…");
+      try {
+        var fd = new FormData();
+        fd.append("az", cam.az); fd.append("camH", cam.camH); fd.append("pitch", cam.pitch); fd.append("dist", cam.dist);
+        fd.append("look", (cam.look || [0, -1]).join(",")); fd.append("fov", cam.fov || 28); fd.append("aspect", cam.aspect || 0.5625); fd.append("scene", state.bg || "sigbridge");
+        var r = await fetch(RENDER() + "/hq-jobs", { method: "POST", headers: { Authorization: "Bearer " + token }, body: fd });
+        var d = await r.json().catch(function () { return {}; });
+        if (!r.ok) throw new Error(d.detail || ("HQ request failed (" + r.status + ")"));
+        if (d.worker !== "ready") msg("Starting Unreal on the GPU. The first HQ still takes about 2 minutes, then a few seconds each.");
+        var id = d.job_id, t0 = Date.now();
+        while (true) {
+          await new Promise(function (res) { setTimeout(res, 1500); });
+          var rr = await fetch(RENDER() + "/jobs/" + id, { headers: { Authorization: "Bearer " + (await freshToken()) } });
+          var j = await rr.json().catch(function () { return {}; });
+          if (j.status === "done" && j.result_url) {
+            var url = RENDER() + j.result_url;
+            $("bdHQImg").src = url; $("bdHQImg").hidden = false; $("bdHQOpen").href = url; $("bdHQActs").hidden = false;
+            msg("HQ still (Unreal MetaHuman). Body, outfit and pose are a preview of the HQ look.");
+            break;
+          }
+          if (j.status === "error" || j.status === "cancelled") throw new Error(j.error || "HQ render failed");
+          var sec = Math.round((Date.now() - t0) / 1000);
+          msg((j.stage || "Working…") + " " + sec + "s");
+          if (Date.now() - t0 > 9 * 60 * 1000) throw new Error("HQ render took too long. Please try again.");
+        }
+      } catch (e) { msg(String(e && e.message || e)); }
+      finally { busy = false; btn.classList.remove("is-busy"); }
+    }
+    btn.addEventListener("click", go);
+    $("bdHQAgain").addEventListener("click", go);
+  })();
+
   // ------------------------------------------------------------ helpers
   async function freshToken() {
     if (!client) return null;

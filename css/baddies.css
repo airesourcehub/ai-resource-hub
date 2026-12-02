@@ -228,3 +228,15 @@
 .bd-char.is-off { opacity: 0.32; filter: grayscale(1); cursor: not-allowed; }
 .bd-char.is-off:hover { border-color: var(--color-border); }
 .bd-presets button[hidden] { display: none !important; }
+
+/* HQ Preview (Unreal MetaHuman still) */
+.bd-preview { position: relative; }
+.bd-preview-btns .bd-hq-btn { font-weight: 700; letter-spacing: .04em; color: var(--color-accent); border-color: var(--color-accent); }
+.bd-preview-btns .bd-hq-btn.is-busy { opacity: .6; cursor: progress; }
+.bd-hq { position: absolute; inset: 44px 10px 30px; z-index: 6; border-radius: 14px; background: rgba(8,8,12,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px; }
+.bd-hq[hidden] { display: none; }
+.bd-hq img { max-width: 100%; max-height: calc(100% - 64px); object-fit: contain; border-radius: 10px; }
+.bd-hq-msg { color: #e8e8ee; font-size: 0.82rem; text-align: center; max-width: 34ch; }
+.bd-hq-acts { display: flex; gap: 8px; }
+.bd-hq-acts .btn { padding: 6px 12px; font-size: 0.78rem; }
+.bd-hq-x { position: absolute; top: 6px; right: 8px; border: 0; background: transparent; color: #fff; font-size: 1.4rem; cursor: pointer; line-height: 1; }

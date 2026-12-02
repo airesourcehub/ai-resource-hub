@@ -22,7 +22,7 @@
 <meta name="description" content="Design your own Baddie character on your GPU: pick skin tone, height, body shape and how exaggerated the curves are, then outfit, tattoos and a real-world weapon. Turnaround sheets in one click." />
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/video.css" />
-<link rel="stylesheet" href="css/baddies.css?v=20261127a" />
+<link rel="stylesheet" href="css/baddies.css?v=20261202hq" />
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
@@ -214,11 +214,18 @@
           <button type="button" data-pv="high" title="Camera up high, looking down at her">High</button>
           <button type="button" data-pv="low" title="Camera near the ground, looking up at her">Low</button>
           <button type="button" data-pv="close" title="Close-up">Close</button>
+          <button type="button" id="bdHQ" class="bd-hq-btn" title="HQ Preview: a MetaHuman still rendered in Unreal from this exact camera (Signature Bridge scene)">HQ</button>
           <button type="button" data-pv="spin" id="bdSpin" title="Auto-rotate" aria-label="Auto-rotate" aria-pressed="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
         </div>
       </div>
       <div class="bd-looks" id="bdLooks" role="group" aria-label="Look"></div>
       <div class="bd-face-tag" id="bdFaceTag" hidden></div>
+      <div class="bd-hq" id="bdHQBox" hidden>
+        <button type="button" class="bd-hq-x" id="bdHQX" aria-label="Close HQ preview">&times;</button>
+        <img id="bdHQImg" alt="HQ preview" hidden />
+        <div class="bd-hq-msg" id="bdHQMsg" aria-live="polite"></div>
+        <div class="bd-hq-acts" id="bdHQActs" hidden><a class="btn btn-secondary" id="bdHQOpen" target="_blank" rel="noopener">Open full size</a><button type="button" class="btn btn-primary" id="bdHQAgain">Render again</button></div>
+      </div>
       <div class="bd-preview-canvas" id="bdPreviewCanvas"><div class="bd-preview-load">Loading 3D preview…</div></div>
       <p class="bd-preview-note">Drag to turn, scroll to zoom. Pick a look above: the AI render uses the same look. The preview is a guide; the render adds the real detail.</p>
     </div>
@@ -284,7 +291,7 @@
 <script src="js/render-status.js"></script>
 <script src="js/baddies-thumbs.js?v=20261129m"></script>
 <script src="js/influencer-presets.js?v=20261127a"></script>
-<script src="js/baddies.js?v=20261129f7"></script>
+<script src="js/baddies.js?v=20261202hq"></script>
 <script type="module" src="js/baddies-3d.js?v=20261129f6"></script>
 </body>
 </html>
