@@ -3737,6 +3737,19 @@ function init() {
     return { frame, look: [+lookW.x.toFixed(3), +lookW.z.toFixed(3)], camH: +camH.toFixed(2), pitch: Math.round(pitch), az: Math.round(az), dist: +dist.toFixed(2), aspect: +(canvasWrap.clientWidth / Math.max(1, canvasWrap.clientHeight)).toFixed(3), fov: camera.fov, bg: bgOn, pano: panoOn, spin: !!controls.autoRotate };
   }
   window.BADDIES_CAMERA = camInfo;
+  // HQ Preview (Unreal): her pose as joint positions in her own space (she faces +z, her left +x) + where the camera is around her body
+  window.BADDIES_POSE_JOINTS = function () {
+    holder.updateMatrixWorld(true); camera.updateMatrixWorld();
+    const names = ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head", "clavicle_l", "clavicle_r", "upperarm_l", "upperarm_r",
+      "lowerarm_l", "lowerarm_r", "hand_l", "hand_r", "middle_01_l", "middle_01_r", "thigh_l", "thigh_r", "calf_l", "calf_r", "foot_l", "foot_r", "ball_l", "ball_r"];
+    const joints = {};
+    for (const n of names) if (B[n]) { const p = bonePos(n); joints[n] = [+p.x.toFixed(4), +p.y.toFixed(4), +p.z.toFixed(4)]; }
+    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(holder.getWorldQuaternion(new THREE.Quaternion())); fwd.y = 0; fwd.normalize();
+    const pel = B.pelvis ? holder.localToWorld(bonePos("pelvis")) : new THREE.Vector3();
+    const toCam = camera.position.clone().sub(pel); toCam.y = 0; toCam.normalize();
+    const azb = Math.atan2(new THREE.Vector3().crossVectors(fwd, toCam).y, fwd.dot(toCam)) * 180 / Math.PI;
+    return { joints, azb: Math.round(azb * 10) / 10 };
+  };
   // the current view, as seen in the viewer (background on), without the height ruler and pose handles
   // The 3D scene from the viewer camera WITHOUT her (a clean plate), plus where she stands in it (pixel box of her body).
   window.BADDIES_SCENE_PLATE = async function (W, H, opt) {
