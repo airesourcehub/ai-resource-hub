@@ -3742,6 +3742,7 @@ function init() {
     holder.updateMatrixWorld(true); camera.updateMatrixWorld();
     const names = ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head", "clavicle_l", "clavicle_r", "upperarm_l", "upperarm_r",
       "lowerarm_l", "lowerarm_r", "hand_l", "hand_r", "middle_01_l", "middle_01_r", "thigh_l", "thigh_r", "calf_l", "calf_r", "foot_l", "foot_r", "ball_l", "ball_r"];
+    for (const f of ["thumb", "index", "middle", "ring", "pinky"]) for (const k of ["01", "02", "03"]) for (const sd of ["l", "r"]) names.push(f + "_" + k + "_" + sd);
     const joints = {};
     for (const n of names) if (B[n]) { const p = bonePos(n); joints[n] = [+p.x.toFixed(4), +p.y.toFixed(4), +p.z.toFixed(4)]; }
     const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(holder.getWorldQuaternion(new THREE.Quaternion())); fwd.y = 0; fwd.normalize();
