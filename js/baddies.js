@@ -1980,7 +1980,7 @@
         var fd = new FormData();
         fd.append("az", cam.az); fd.append("camH", cam.camH); fd.append("pitch", cam.pitch); fd.append("dist", cam.dist);
         fd.append("look", (cam.look || [0, -1]).join(",")); fd.append("fov", cam.fov || 28); fd.append("aspect", cam.aspect || 0.5625); fd.append("scene", state.bg || "sigbridge");
-        fd.append("hqlook", JSON.stringify({ skin: (fromList(SKIN, state.skin) || [])[2] || "", hair: ((state.pick && state.pick.hair) || [])[0] || "", haircolor: ((state.pick && state.pick.haircolor) || [])[0] || "", shape: state.shape || {}, height: +state.height || 67 }));
+        fd.append("hqlook", JSON.stringify({ skin: (fromList(SKIN, state.skin) || [])[2] || "", hair: ((state.pick && state.pick.hair) || [])[0] || "", haircolor: ((state.pick && state.pick.haircolor) || [])[0] || "", shape: state.shape || {}, height: +state.height || 67, top: ((state.pick && state.pick.top) || [])[0] || "", bottom: ((state.pick && state.pick.bottom) || [])[0] || "" }));
         try { var pj = window.BADDIES_POSE_JOINTS && window.BADDIES_POSE_JOINTS(); if (pj) { fd.append("azb", pj.azb); fd.append("pose", JSON.stringify(pj.joints)); if (pj.print) fd.append("print", pj.print); } } catch (e) {}
         var r = await fetch(RENDER() + "/hq-jobs", { method: "POST", headers: { Authorization: "Bearer " + token }, body: fd });
         var d = await r.json().catch(function () { return {}; });
@@ -1994,7 +1994,7 @@
           if (j.status === "done" && j.result_url) {
             var url = RENDER() + j.result_url;
             $("bdHQImg").src = url; $("bdHQImg").hidden = false; $("bdHQOpen").href = url; $("bdHQActs").hidden = false;
-            msg("HQ still (Unreal MetaHuman). Pose, camera, body shape, height, skin tone, hair colour and outfit print come from your settings; hair style and outfit cut are the HQ test look for now. A new body shape takes about 30 seconds the first time.");
+            msg("HQ still (Unreal MetaHuman). Pose, camera, body, skin, hair colour, top, bottom and print come from your settings. A new body or outfit takes about 30 seconds the first time.");
             break;
           }
           if (j.status === "error" || j.status === "cancelled") throw new Error(j.error || "HQ render failed");
