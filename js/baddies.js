@@ -317,19 +317,22 @@
     if (c.pitch <= -55) return "CAMERA ANGLE, most important: this is a top-down bird's-eye photo taken by a drone hovering high above " + who + ", the camera pointing almost straight down, about " + deg + " degrees below the horizon. " +
       "Keep exactly this straight-down view and this framing: do not tilt the camera up, do not show any sky, horizon or distant skyline, and do not turn it into a side view or a 45-degree view. " +
       "Seen from straight above, " + are + " small in the frame and strongly foreshortened (you see the tops of the heads and shoulders most), standing on the surface under their feet, and everything that fills the picture around " + who + " is the structure and the ground far below, exactly as laid out in the picture. ";
-    if (c.pitch <= -25) return "CAMERA ANGLE, most important: a high-angle photo looking down at " + who + " from above, about " + deg + " degrees below the horizon. Keep exactly this downward angle and framing" +
-      (c.pitch <= -13 ? ": do not tilt the camera up and do not add any sky or horizon. " : ". ");
+    if (c.pitch <= -13) return "CAMERA ANGLE, most important: a high-angle drone photo looking down at " + who + " from above, about " + deg + " degrees below the horizon. Keep exactly this downward angle and this framing: do not tilt the camera up. " +
+      "The top edge of the picture is still the ground far below (city streets, highways and rooftops seen from above), not sky: there is no sky and no horizon anywhere in this picture, do not add any. ";
+    if (c.pitch <= -5) return "CAMERA ANGLE, most important: a slightly high-angle photo looking down at " + who + ", about " + deg + " degrees below the horizon. Keep exactly this angle, this framing and the horizon exactly where it is in the picture. ";
     return "";
   }
-  function topDown() { try { var c = window.BADDIES_CAMERA && window.BADDIES_CAMERA(); return !!c && isFinite(c.pitch) && c.pitch <= -55; } catch (e) { return false; } }
-  // seen from straight above, naming the arch/bridge made the edit model re-frame it as a view along the arch with sky (about half the time);
-  // describing the picture band by band kept the top-down view in 4 of 4 tests
+  function camPitch() { try { var c = window.BADDIES_CAMERA && window.BADDIES_CAMERA(); return c && isFinite(c.pitch) ? c.pitch : null; } catch (e) { return null; } }
+  // looking down on the Signature Bridge, naming the arch/bridge made the edit model re-frame it as a view along the arch with sky;
+  // describing the picture part by part kept the angle in 4 of 4 tests, both straight down and at ~35 degrees
   function topDownPlace() {
-    if (state.bg !== "sigbridge" || !topDown()) return "";
+    var p = camPitch();
+    if (state.bg !== "sigbridge" || p === null || p > -13) return "";
     var two = !!state["with"];
-    return "What the picture shows, seen from straight above: the wide white band, with a thin glowing cyan LED line along each edge, is the smooth white concrete top of a bridge arch high in the air, where " + (two ? "they stand" : "she stands") +
-      "; keep it one plain white surface exactly the shape, size and direction it is in the picture. Any grey band with white lane markings is a highway deck: keep it exactly where it is. The thin white lines crossing the picture are steel stay cables: keep them exactly where they are. " +
-      "Everything else in the picture is the ground of downtown Miami far below: keep every street, highway, parking lot, building and patch of water exactly where it is, with the same layout, only make it look like real streets and rooftops seen from high above. There is no sky or horizon anywhere in this picture";
+    return "What the picture shows" + (p <= -55 ? ", seen from straight above" : "") + ": the white band with a thin glowing cyan LED line along each edge is the smooth white concrete top of a bridge arch high in the air, where " + (two ? "they stand" : "she stands") +
+      "; keep it one plain white surface exactly the shape, size and direction it is in the picture. The other white arches with cyan edges and their fans of thin white steel cables are exactly where they are in the picture, the same size: keep each one and do not add any. " +
+      "Any grey band with white lane markings is a highway deck far below: keep it exactly where it is. Everything else is the ground of downtown Miami far below: keep every street, highway, parking lot, building and patch of water exactly where it is in the picture, with the same layout, only make it look like real streets and rooftops seen from high above. " +
+      "The top edge of the picture is still the ground far below, not sky: there is no sky or horizon anywhere in this picture";
   }
   function roleWords() { return state.weapon === "none" ? "a glamorous" : "a female soldier"; }   // "soldier" alone made the models add a rifle
   function unarmedWords() { return state.weapon === "none" ? "she is unarmed: her hands are empty and there is no gun, rifle or pistol on her, in her hands, slung on her back or anywhere near her; remove any weapon from her" : ""; }
