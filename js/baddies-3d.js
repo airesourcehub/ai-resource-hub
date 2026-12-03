@@ -3088,7 +3088,7 @@ function init() {
     });
   }
   function weapon(w, hold, pistol, black) {
-    const g = new THREE.Group();
+    const g = new THREE.Group(); g.userData.weapon = w;   // HQ Preview reads its pose back (BADDIES_POSE_JOINTS)
     if (WEAPON_GLB[w]) loadWeapon(w);
     if (weaponCache[w]) {
       g.add(weaponCache[w].clone());
@@ -3751,7 +3751,18 @@ function init() {
     const azb = Math.atan2(new THREE.Vector3().crossVectors(fwd, toCam).y, fwd.dot(toCam)) * 180 / Math.PI;
     let print = null;
     try { const im = U.uCamo && U.uCamo.value && U.uCamo.value.image; if (im && im.toDataURL) print = im.toDataURL("image/jpeg", 0.9); } catch (e) {}
-    return { joints, azb: Math.round(azb * 10) / 10, print };
+    // the weapon in her holder space (same space as the joints): model id, grip position, rotation, scale
+    let weapon = null;
+    try {
+      const g = extras && extras.children.find((c) => c.userData && c.userData.weapon);
+      if (g && g.children.length) {
+        g.updateMatrixWorld(true);
+        const m = new THREE.Matrix4().copy(holder.matrixWorld).invert().multiply(g.matrixWorld), p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+        m.decompose(p, q, sc);
+        weapon = { id: g.userData.weapon, p: [+p.x.toFixed(4), +p.y.toFixed(4), +p.z.toFixed(4)], q: [+q.x.toFixed(5), +q.y.toFixed(5), +q.z.toFixed(5), +q.w.toFixed(5)], s: +sc.x.toFixed(4), real: !!weaponCache[g.userData.weapon] };
+      }
+    } catch (e) {}
+    return { joints, azb: Math.round(azb * 10) / 10, print, weapon };
   };
   // the current view, as seen in the viewer (background on), without the height ruler and pose handles
   // The 3D scene from the viewer camera WITHOUT her (a clean plate), plus where she stands in it (pixel box of her body).
