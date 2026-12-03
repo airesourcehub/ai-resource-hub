@@ -3759,7 +3759,7 @@ function init() {
         g.updateMatrixWorld(true);
         const m = new THREE.Matrix4().copy(holder.matrixWorld).invert().multiply(g.matrixWorld), p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
         m.decompose(p, q, sc);
-        weapon = { id: g.userData.weapon, p: [+p.x.toFixed(4), +p.y.toFixed(4), +p.z.toFixed(4)], q: [+q.x.toFixed(5), +q.y.toFixed(5), +q.z.toFixed(5), +q.w.toFixed(5)], s: +sc.x.toFixed(4), real: !!weaponCache[g.userData.weapon] };
+        weapon = { id: g.userData.weapon, p: [+p.x.toFixed(4), +p.y.toFixed(4), +p.z.toFixed(4)], q: [+q.x.toFixed(5), +q.y.toFixed(5), +q.z.toFixed(5), +q.w.toFixed(5)], s: +sc.x.toFixed(4), real: !!weaponCache[g.userData.weapon], held: curHold !== "sling" };
       }
     } catch (e) {}
     return { joints, azb: Math.round(azb * 10) / 10, print, weapon };
