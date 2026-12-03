@@ -1010,8 +1010,9 @@ function init() {
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uTint = m.userData.uTint; sh.uniforms.uWave = m.userData.uWave; sh.uniforms.uHoodK = m.userData.uHoodK; Object.assign(sh.uniforms, HAIRU);
       // body-wave: ripple long hair below the ears (rest-space y; eyes sit at ~1.5 m)
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uWave; uniform vec4 uPlate; uniform float uPlateS; uniform vec4 uEarL; uniform vec4 uEarR; uniform mat4 uHangM; uniform float uHangOn; uniform float uHangY; uniform float uHoodK;\n" + HOOD_GLSL)
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vHairP;\nuniform float uWave; uniform vec4 uPlate; uniform float uPlateS; uniform vec4 uEarL; uniform vec4 uEarR; uniform mat4 uHangM; uniform float uHangOn; uniform float uHangY; uniform float uHoodK;\n" + HOOD_GLSL)
         .replace("#include <begin_vertex>", `#include <begin_vertex>
+          vHairP = position;
           // the whole sheet moves together (offsets depend on height, plus a smooth outward swell), so the hair
           // cards never tear apart into steps and the inner layer never pokes through the outer one
           float wv = smoothstep(1.47, 1.36, position.y) * uWave * (1.0 + clamp((1.36 - position.y) * 2.0, 0.0, 0.4));
@@ -1042,17 +1043,23 @@ function init() {
             float hw = uHangOn * smoothstep(uHangY, uHangY - 0.1, position.y);
             transformed = mix(transformed, (uHangM * vec4(restT, 1.0)).xyz, hw);
           }`);
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uTint;")
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uTint;\nvarying vec3 vHairP;")
         .replace("#include <map_fragment>", `#include <map_fragment>
           float lum = clamp(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)) * ${gain.toFixed(2)}, 0.0, 1.0);
-          diffuseColor.rgb = uTint * (${base.toFixed(2)} + ${amt.toFixed(2)} * lum);`);
+          diffuseColor.rgb = uTint * (${base.toFixed(2)} + ${amt.toFixed(2)} * lum);` + (opts.strands ? `
+          {   // fine strands: thin streaks running down from the crown, two sizes, each strand a slightly different shade
+            float ang = atan(vHairP.x, vHairP.z + 0.02);
+            float h1 = fract(sin(floor(ang * 280.0) * 12.9898) * 43758.5453), h2 = fract(sin(floor(ang * 95.0) * 78.233) * 12345.678);
+            float br = 0.97 + 0.04 * sin(vHairP.y * 70.0 + h1 * 6.28);
+            diffuseColor.rgb *= (0.8 + 0.28 * h1 + 0.14 * h2) * br;
+          }` : ""));
     };
     return m;
   }
   function setupAssetMaterials() {
     for (const k in M) {
       const o = M[k], src = o.material;
-      if (/^hair_/.test(k)) { o.material = tintMat(src, 1.6, 0.35, 1.0, { alpha: true, roughness: 0.42 }); if (k !== "hair_long") o.material.userData.uHoodK.value = 0; }   // short styles end above the hood: pushing them flared the ends
+      if (/^hair_/.test(k)) { o.material = tintMat(src, 1.6, 0.35, 1.0, { alpha: true, roughness: 0.42, strands: true }); if (k !== "hair_long") o.material.userData.uHoodK.value = 0; }   // short styles end above the hood: pushing them flared the ends
       else if (k === "brows") o.material = tintMat(src, 1.2, 0.4, 0.8, { alpha: true });
       else if (k === "lashes") { o.material = tintMat(src, 1.0, 0.0, 0.25, { alpha: true }); o.material.userData.uTint.value.set(0x111111); }
       else if (k === "cl_boots") o.material = tintMat(src, 3.2, 0.5, 0.6, { roughness: 0.4 });
@@ -2330,6 +2337,11 @@ function init() {
       thick: (i) => { const B2 = G.knee, d = Math.hypot((axOf(i) - B2.x) / 0.05, (yOf(i) - B2.y) / 0.066); return (bottom === "pants" || bottom === "leggings" ? botT(i) : 0) + 0.004 + 0.014 * Math.max(0, 1 - d * d); } });
     const band = (name, bd, thick, col, o = {}) => mk(Object.assign({ name, which: 4, band: bd, mask: (i) => bandJ(i, bd), thick, col, rough: 0.6, sheen: 0.2 }, o));
     const leather = new THREE.Vector4(0.07, 0.065, 0.06, 0);
+    if (M.cl_boots && !sneakers && U.uGearA.value.z > 0.1) {   // combat boot shaft from the ankle to the boot top, over the shoe's collar, with a padded cuff
+      const bTop = U.uGearA.value.z, bc = new THREE.Color(BOOTS[one("boots")] || BOOTS.white), dk = bc.clone().multiplyScalar(0.8);
+      band("bootShaft", new THREE.Vector4(0.045, bTop, 0, 1), () => 0.0065, new THREE.Vector4(bc.r, bc.g, bc.b, 0), { rough: 0.42, sheen: 0.12, min: 0.004 });
+      band("bootCuff", new THREE.Vector4(bTop - 0.016, bTop + 0.003, 0, 1), () => 0.0095, new THREE.Vector4(dk.r, dk.g, dk.b, 0), { rough: 0.55, sheen: 0.1, min: 0.007 });
+    }
     if (U.uGearA.value.y) {   // knee pads: elastic straps around the leg just above and below the hard cap
       const ky = G.knee.y, legOver = (i) => (bottom === "pants" || bottom === "leggings" ? botT(i) : 0) + 0.0035;
       for (const [a0, a1] of [[ky + 0.068, ky + 0.088], [ky - 0.088, ky - 0.068]]) band("padStrap" + a0.toFixed(3), new THREE.Vector4(a0, a1, 0, 1), legOver, new THREE.Vector4(0.045, 0.045, 0.05, 0), { rough: 0.85, min: 0.002 });

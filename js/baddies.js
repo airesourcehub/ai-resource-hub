@@ -168,7 +168,7 @@
       ["custom", "Custom colors", "custom colors"]] },
     { id: "top", label: "Top", opts: [
       ["puffer", "Cropped puffer + fur hood", "a cropped puffer jacket with a fur-trimmed hood"],
-      ["crop", "Tactical crop top", "a fitted tactical crop top"],
+      ["crop", "Tactical crop top", "a fitted strapless crop top"],
       ["jacket", "Cropped field jacket", "a cropped military field jacket"],
       ["hoodie", "Cropped hoodie", "a cropped hoodie"],
       ["tank", "Fitted tank", "a fitted ribbed tank top"]] },
@@ -218,7 +218,7 @@
     { id: "jewelry", label: "Jewelry", multi: 3, opts: [
       ["hoops", "Gold hoops", "gold hoop earrings"], ["studs", "Diamond studs", "diamond stud earrings"],
       ["chain", "Gold chain", "a gold chain necklace"], ["tennis", "Tennis necklace", "a diamond tennis necklace"],
-      ["dogtags", "Dog tags", "silver dog tags"], ["crystalband", "Crystal headband", "a sparkling crystal rhinestone headband across the top of her head"], ["nails", "Long nails", "long glossy nails"]] }
+      ["dogtags", "Dog tags", "silver dog tags on a ball chain, the tags hanging on the front of her chest"], ["crystalband", "Crystal headband", "a sparkling crystal rhinestone headband across the top of her head"], ["nails", "Long nails", "long glossy nails"]] }
   ];
 
   var WEAPONS = [
@@ -306,6 +306,13 @@
     return ". The ground far below is a real aerial photo of downtown Miami: keep every street, highway, parking lot, building and patch of water exactly where it is in the picture, with the same layout, " +
       "only make it look like real 3D city streets and rooftops seen from high above " + (timeOn() ? timeOn()[2] : "at dusk with street lights coming on") + ". " +
       (sky ? (timeOn() ? "Keep the horizon exactly where it is in the picture, with the sky " + timeOn()[2] : "Keep the horizon and the dusk sky exactly where they are in the picture") : "The camera looks down: there is no sky or horizon in this picture, do not add any");
+  }
+  function fromBehind() { var az = camAz(); return herAway() || (az !== null && Math.abs(az) >= 100); }
+  function noVestWords() {   // no vest / chest rig picked: say so, the soldier wording alone made the models add one
+    var g = state.pick.gear || []; return g.indexOf("vest") < 0 && g.indexOf("chest") < 0 ? "no vest, no plate carrier, no chest rig over her top" : "";
+  }
+  function tagsWords() {   // seen from behind, the models hung the dog tags on her back
+    return (state.pick.jewelry || []).indexOf("dogtags") >= 0 && fromBehind() ? "seen from behind, only the thin chain of her dog tags shows at the back of her neck; the tags themselves hang on the front of her chest, out of view" : "";
   }
   function herAway() { var az = camAz(); return !!state["with"] && az !== null && Math.abs(az) >= 112 && (state.duo || "side") !== "back"; }
   function duoWords() {   // only her facing follows the 3D camera; the person with her keeps facing the camera
@@ -1062,11 +1069,12 @@
     var camo = fabricWords();
     var outfit = "remove all of her original clothes and dress her in " + [opt("top"), opt("bottom")].filter(Boolean).join(" and ") + " in " + camo;
     var gear = opts("gear"); if (gear.length) outfit += ", with " + gear.join(", ");
+    if (noVestWords()) outfit += ", " + noVestWords();
     if (opt("eyewear")) outfit += ", wearing " + opt("eyewear");
     if (opt("boots")) outfit += ", " + opt("boots");
     ch.push(outfit);
     var tat = opt("tattoos"); if (tat) ch.push("add " + tat + " in " + (opt("inkstyle") || "full color") + " style, rich saturated colors, no white ink");
-    var jew = opts("jewelry"); if (jew.length) ch.push("add " + jew.join(", "));
+    var jew = opts("jewelry"); if (jew.length) ch.push("add " + jew.join(", ") + (tagsWords() ? "; " + tagsWords() : ""));
     var mk = [opt("makeup"), opt("expr")].filter(Boolean); if (mk.length) ch.push("give her " + mk.join(" and "));
     var w = fromList(WEAPONS, state.weapon);
     if (w[0] !== "none") {
@@ -1128,18 +1136,19 @@
     var camo = fabricWords();
     var outfit = "wearing " + [opt("top"), opt("bottom")].filter(Boolean).join(" and ") + " in " + camo + ", a stylish streetwear outfit with a military touch";
     var gear = opts("gear"); if (gear.length) outfit += ", with " + gear.join(", ");
+    if (noVestWords()) outfit += ", " + noVestWords();
     if (opt("eyewear")) outfit += ", wearing " + opt("eyewear");
     if (opt("boots")) outfit += ", " + opt("boots");
     if (C) outfit = "OUTFIT: completely replace their original clothes with this outfit, none of their original clothing, swimwear or accessories anywhere: " + outfit.replace(/^wearing /, "");
     parts.push(outfit);
     var tat = opt("tattoos");
     if (tat) parts.push(tat + " in " + (opt("inkstyle") || "full color") + " style, rich saturated ink colors, no white ink");
-    var jew = opts("jewelry"); if (jew.length) parts.push("accessorized with " + jew.join(", "));
+    var jew = opts("jewelry"); if (jew.length) parts.push("accessorized with " + jew.join(", ") + (tagsWords() ? "; " + tagsWords() : ""));
     var w = fromList(WEAPONS, state.weapon);
     if (w[0] !== "none") {
       var hold = holdExact(w);
       parts.push("armed with " + w[2] + ", " + hold + ", an accurate, true-to-life model of the real firearm with correct details and proportions");
-    } else parts.push("her hands are empty and nothing is strapped to her thighs");
+    } else parts.push((state.pick.gear || []).indexOf("holster") >= 0 ? "she is unarmed: her hands are empty, no gun, rifle or pistol anywhere, and her thigh holster is empty" : "she is unarmed: no gun, rifle, pistol, holster or weapon anywhere on her or in her hands, and nothing is strapped to her thighs");
     if (poseWords()) parts.push("POSE: " + poseWords());
     var extra = $("bdExtra").value.trim(); if (extra) parts.push(extra);
     var azT = camAz(); parts.push(o.duo ? (herAway() ? "both of them fully in frame, exactly two people, only the man's face is visible" : "both of them fully in frame and clearly recognizable, exactly two people") : azT !== null && Math.abs(azT) >= 22 ? V.tail.replace(/,? ?(standing )?facing the camera,?/, "") : V.tail);
@@ -1375,10 +1384,11 @@
   function wearingLine() {
     var camo = fabricWords(), bits = [[opt("top"), opt("bottom")].filter(Boolean).join(" and ") + (camo ? " in " + camo : "")];
     var gear = opts("gear"); if (gear.length) bits.push(gear.join(", "));
+    if (noVestWords()) bits.push(noVestWords());
     if (opt("eyewear")) bits.push(opt("eyewear"));
     if (opt("boots")) bits.push(opt("boots"));
     var tat = opt("tattoos"); if (tat) bits.push(tat + " (" + (opt("inkstyle") || "full color") + ")");
-    var jew = opts("jewelry"); if (jew.length) bits.push(jew.join(", "));
+    var jew = opts("jewelry"); if (jew.length) bits.push(jew.join(", ") + (tagsWords() ? " (" + tagsWords() + ")" : ""));
     return " She stays fully dressed in exactly this outfit, same colors and pattern as in Picture 1: " + bits.join("; ") +
       ". Her bottoms stay fully on, covering her hips and crotch. Fully clothed, tasteful, no nudity.";
   }
@@ -1389,7 +1399,7 @@
   function promptAs(view) { var v = state.view; state.view = view; try { return buildPrompt(); } finally { state.view = v; } }
   function sceneLock() { return !!(window.BADDIES_3D_UP && window.BADDIES_3D_UP[state.bg]) && !!window.BADDIES_SCENE_PLATE; }
   function neckFix() {   // text-to-image copies his chain onto her: the final edit puts back exactly her own necklaces, his stays
-    var N = { chain: "a gold chain necklace", tennis: "a diamond tennis necklace", dogtags: "silver dog tags on a thin silver ball chain" };
+    var N = { chain: "a gold chain necklace", tennis: "a diamond tennis necklace", dogtags: "silver dog tags on a thin silver ball chain, the tags hanging on the front of her chest" };
     var mine = (state.pick.jewelry || []).filter(function (k) { return N[k]; }).map(function (k) { return N[k]; });
     var h = String((state["with"] || {}).handle || "").toLowerCase(), his = withOpt("jewel") === "on";
     var hisChain = JEWEL[h] ? "his " + JEWEL[h].replace(/^his /, "") : "his own necklace";
@@ -1722,7 +1732,7 @@
     // FLUX.2 Klein: naming the trained @character loads their FLUX.2 LoRA on the server (when they have one)
     fd.append("prompt", genderize((mdl === "klein9b_edit" && card.who && st.who ? card.who + " is the woman in Picture 1. " : "") + st.prompt +
       (mdl !== "qwen_edit2509" && card.wearing && !st.noWear && !/^(adding|matching the 3D)/.test(st.label || "") ? card.wearing : "")));
-    fd.append("negative", NEGATIVE + (state.weapon === "none" && !st.noWear ? ", gun, rifle, pistol, holster, weapon in her hands" : "") + (st.place && state.bg === "sigbridge" ? ", railings, guard rail, bridge deck, road under their feet, highway under them, rails" : "") + (img && i > 0 ? ", different person, extra people, mannequin" : "") + (!img && herAway() ? ", her face, the woman facing the camera, the woman looking at the camera" : ""));
+    fd.append("negative", NEGATIVE + (state.weapon === "none" && !st.noWear ? ", gun, rifle, pistol, holster, weapon in her hands" : "") + (noVestWords() && !st.noWear ? ", plate carrier, tactical vest, bulletproof vest, chest rig" : "") + (tagsWords() ? ", dog tags on her back" : "") + (st.place && state.bg === "sigbridge" ? ", railings, guard rail, bridge deck, road under their feet, highway under them, rails" : "") + (img && i > 0 ? ", different person, extra people, mannequin" : "") + (!img && herAway() ? ", her face, the woman facing the camera, the woman looking at the camera" : ""));
     fd.append("batch", String(st.batch || 1));
     if (st.w) { fd.append("width", String(st.w)); fd.append("height", String(st.h)); if (img) fd.append("size", "custom"); }
     if (img) fd.append("image", img, img.name || "input.png");
