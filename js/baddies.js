@@ -321,6 +321,16 @@
       (c.pitch <= -13 ? ": do not tilt the camera up and do not add any sky or horizon. " : ". ");
     return "";
   }
+  function topDown() { try { var c = window.BADDIES_CAMERA && window.BADDIES_CAMERA(); return !!c && isFinite(c.pitch) && c.pitch <= -55; } catch (e) { return false; } }
+  // seen from straight above, naming the arch/bridge made the edit model re-frame it as a view along the arch with sky (about half the time);
+  // describing the picture band by band kept the top-down view in 4 of 4 tests
+  function topDownPlace() {
+    if (state.bg !== "sigbridge" || !topDown()) return "";
+    var two = !!state["with"];
+    return "What the picture shows, seen from straight above: the wide white band, with a thin glowing cyan LED line along each edge, is the smooth white concrete top of a bridge arch high in the air, where " + (two ? "they stand" : "she stands") +
+      "; keep it one plain white surface exactly the shape, size and direction it is in the picture. Any grey band with white lane markings is a highway deck: keep it exactly where it is. The thin white lines crossing the picture are steel stay cables: keep them exactly where they are. " +
+      "Everything else in the picture is the ground of downtown Miami far below: keep every street, highway, parking lot, building and patch of water exactly where it is, with the same layout, only make it look like real streets and rooftops seen from high above. There is no sky or horizon anywhere in this picture";
+  }
   function roleWords() { return state.weapon === "none" ? "a glamorous" : "a female soldier"; }   // "soldier" alone made the models add a rifle
   function unarmedWords() { return state.weapon === "none" ? "she is unarmed: her hands are empty and there is no gun, rifle or pistol on her, in her hands, slung on her back or anywhere near her; remove any weapon from her" : ""; }
   function fromBehind() { var az = camAz(); return herAway() || (az !== null && Math.abs(az) >= 100); }
@@ -1456,11 +1466,11 @@
     var two = !!state["with"], sty = STYLE_PLACE[state.style];
     return placeCamWords() + (sty ? "STYLE, most important: " + sty + " " : "") +
       "This picture is a rough photo composite: " + (two ? "two real people" : "a real woman") + " placed into a 3D scene. " + (sty ? "Turn it into one seamless picture in that style. " : "Turn it into one seamless real photo. ") +
-      "Keep everything exactly where it is: the camera angle, framing, horizon, the background, the structure under their feet, and " + (two ? "each person's" : "her") +
+      "Keep everything exactly where it is: " + (topDownPlace() ? "the camera angle, the framing, every band and line of the picture" : "the camera angle, framing, horizon, the background, the structure under their feet") + ", and " + (two ? "each person's" : "her") +
       " position, size, pose, face, hair, body, clothes, tattoos and jewelry" + (sty ? " (their shapes and layout; only the colors, materials and rendering change to the style)" : "") + ". " +
       (timeOn() ? "RELIGHT the whole picture " + timeOn()[3] + ": repaint the sky and the light, colors and shadows on everything (the ground, the structure and " + (two ? "both people" : "her") + ") for that time of day, without moving or reshaping anything; add contact shadows under the feet, "
         : "Only fix the lighting so " + (two ? "they" : "she") + " match the scene, add contact shadows under the feet, ") +
-      (sty ? "and keep the scene's layout. The place is: " : "and give the scene real photographic detail and texture. The place is: ") + withTime(PLACE_DESC[state.bg] || fromList(BGS, state.bg)[2]) + placeSides() + ". Do not add, remove or move any person or object, and do not add any city, buildings, water, land or structures that are not already in the picture; " + (timeOn() ? "keep the layout of the background exactly as it is (only its light and sky change). " : "keep the background exactly as it is. ") +
+      (sty ? "and keep the scene's layout. The place is: " : "and give the scene real photographic detail and texture. The place is: ") + (topDownPlace() || (withTime(PLACE_DESC[state.bg] || fromList(BGS, state.bg)[2]) + placeSides())) + ". Do not add, remove or move any person or object, and do not add any city, buildings, water, land or structures that are not already in the picture; " + (timeOn() ? "keep the layout of the background exactly as it is (only its light and sky change). " : "keep the background exactly as it is. ") +
       (two ? neckFix() : "") +
       (unarmedWords() ? (two ? "The woman: " : "") + unarmedWords() + ". " : "") +
       (state.style === "photo" ? "Make it look like a real photograph, not a 3D render: replace every smooth CGI or video-game look with real photographic texture (real skin with pores and natural shine, real fabric folds, real metal, real painted aircraft aluminium with fine wear, real clouds and sky), natural sunlight with real depth of field and film grain. " : "") +
