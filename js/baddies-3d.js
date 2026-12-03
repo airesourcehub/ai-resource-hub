@@ -1007,6 +1007,9 @@ function init() {
       alphaTest: opts.alpha ? 0.35 : 0, transparent: false, side: opts.alpha ? THREE.DoubleSide : THREE.FrontSide });
     m.userData.uTint = { value: new THREE.Color(1, 1, 1) };
     m.userData.uWave = { value: 0 }; m.userData.uHoodK = { value: 1 };
+    // every tintMat has the same onBeforeCompile source, so three.js shared one compiled program between hair, brows,
+    // lashes and boots (the first one compiled won): key the program on what actually differs
+    m.customProgramCacheKey = () => ["tint", gain, base, amt, opts.strands ? 1 : 0, opts.clipY || 0].join("|");
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uTint = m.userData.uTint; sh.uniforms.uWave = m.userData.uWave; sh.uniforms.uHoodK = m.userData.uHoodK; Object.assign(sh.uniforms, HAIRU);
       // body-wave: ripple long hair below the ears (rest-space y; eyes sit at ~1.5 m)
@@ -1046,10 +1049,11 @@ function init() {
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uTint;\nvarying vec3 vHairP;")
         .replace("#include <map_fragment>", `#include <map_fragment>
           float lum = clamp(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)) * ${gain.toFixed(2)}, 0.0, 1.0);
-          diffuseColor.rgb = uTint * (${base.toFixed(2)} + ${amt.toFixed(2)} * lum);` + (opts.strands ? `
+          diffuseColor.rgb = uTint * (${base.toFixed(2)} + ${amt.toFixed(2)} * lum);` + (opts.clipY ? `
+          if (vHairP.y > ${opts.clipY.toFixed(3)}) discard;   // the shoe's upper: the boot shaft shell covers the leg above` : "") + (opts.strands ? `
           {   // fine strands: thin streaks running down from the crown, two sizes, each strand a slightly different shade
             float ang = atan(vHairP.x, vHairP.z + 0.02);
-            float h1 = fract(sin(floor(ang * 280.0) * 12.9898) * 43758.5453), h2 = fract(sin(floor(ang * 95.0) * 78.233) * 12345.678);
+            float h1 = fract(sin(floor(ang * 45.0) * 12.9898) * 43758.5453), h2 = fract(sin(floor(ang * 14.0) * 78.233) * 12345.678);   // ~280 / ~90 strands round the head
             float br = 0.97 + 0.04 * sin(vHairP.y * 70.0 + h1 * 6.28);
             diffuseColor.rgb *= (0.8 + 0.28 * h1 + 0.14 * h2) * br;
           }` : ""));
@@ -1062,7 +1066,7 @@ function init() {
       if (/^hair_/.test(k)) { o.material = tintMat(src, 1.6, 0.35, 1.0, { alpha: true, roughness: 0.42, strands: true }); if (k !== "hair_long") o.material.userData.uHoodK.value = 0; }   // short styles end above the hood: pushing them flared the ends
       else if (k === "brows") o.material = tintMat(src, 1.2, 0.4, 0.8, { alpha: true });
       else if (k === "lashes") { o.material = tintMat(src, 1.0, 0.0, 0.25, { alpha: true }); o.material.userData.uTint.value.set(0x111111); }
-      else if (k === "cl_boots") o.material = tintMat(src, 3.2, 0.5, 0.6, { roughness: 0.4 });
+      else if (k === "cl_boots") o.material = tintMat(src, 3.2, 0.5, 0.6, { roughness: 0.4, clipY: 0.11 });
       else if (k === "cl_sneakers") o.material = new THREE.MeshStandardMaterial({ map: src.map, roughness: 0.6 });
       else if (/^cl_/.test(k)) o.material = new THREE.MeshStandardMaterial({ map: camoTex("snow"), roughness: 0.85, side: THREE.DoubleSide });
       else if (k === "eyes_hp") { o.material = new THREE.MeshStandardMaterial({ color: 0xece8e2, roughness: 0.4 }); o.material.envMapIntensity = 0.35; }
