@@ -1089,8 +1089,31 @@
   // ---- character mode: two steps keep the person recognisable.
   // Step 1 edits their own photo in place (same face, camera and framing): new hair, body, outfit, ink, gun.
   // Step 2 turns that picture into the chosen shot (turnaround / rear / action / portrait); "Full body" stops at step 1.
+  // a Baddie saved from one of her own pictures: everything about her stays (face, hair, body, skin, every tattoo); only what's picked now changes
+  function buildBaddieEdit(C, hd) {
+    var parts = [], ch = [];
+    parts.push("Edit this photo of her. " + (C.duoPic ? "The photo shows her next to another person: use only the woman, remove the other person completely, so she is alone. " : "") +
+      "She must stay unmistakably the same woman: keep her exact face, head shape, age, skin color, eyes, eyebrows, nose, lips, makeup, body shape and proportions, and every one of her tattoos exactly as they are in the photo (the same designs, the same colors, in the same places on her arms, legs and body; do not add, remove, change or move any tattoo). " +
+      "Show her alone, full body from head to toe, standing on a plain light gray studio background in soft even daylight");
+    ch.push(hd.own ? "keep her own hair exactly as it is" : "replace her hair with " + hd.text);
+    var outfit = "dress her in " + [opt("top"), opt("bottom")].filter(Boolean).join(" and ") + " in " + fabricWords();
+    var gear = opts("gear"); if (gear.length) outfit += ", with " + gear.join(", ");
+    if (noVestWords()) outfit += ", " + noVestWords();
+    if (opt("eyewear")) outfit += ", wearing " + opt("eyewear");
+    if (opt("boots")) outfit += ", " + opt("boots");
+    ch.push(outfit);
+    var jew = opts("jewelry"); if (jew.length) ch.push("she wears " + jew.join(", ") + (tagsWords() ? "; " + tagsWords() : "")); else ch.push("she wears no necklace");
+    var w = fromList(WEAPONS, state.weapon);
+    if (w[0] !== "none") ch.push("she is armed with " + w[2] + ", " + holdExact(w) + ", an accurate, true-to-life model of the real firearm");
+    else if (unarmedWords()) ch.push(unarmedWords());
+    if (poseWords()) ch.push("pose her " + poseWords());
+    var extra = $("bdExtra").value.trim(); if (extra) ch.push(extra);
+    parts.push("Change only: " + ch.join("; "));
+    return parts.join(". ") + ". " + fromList(STYLES, state.style)[2] + ".";
+  }
   function buildCharEdit() {
     var C = state.char, hd = hairDesc(), parts = [];
+    if (C.baddie) return buildBaddieEdit(C, hd);
     parts.push("Edit this photo. Keep this person's face, head shape, age, skin color, eyes, eyebrows, nose, lips, neck, any glasses and every distinctive feature exactly the same, so she is unmistakably the same person, and keep the same camera angle, lighting and plain background" +
       (C.kind === "Yours" ? ". Zoom out if needed so her whole body shows head to toe, and if the photo has more than one panel, show only one full-body view of her" : ""));
     var ch = [];
@@ -1264,7 +1287,9 @@
           rows.sort(function (a, b) { return (b.handle ? 2 : 0) + (b.favorite ? 1 : 0) - (a.handle ? 2 : 0) - (a.favorite ? 1 : 0); });
           rows.forEach(function (x) {
             if (!urls[x.job_id]) return;
-            list.push({ key: "i:" + x.id, name: x.name || "Influencer", handle: x.handle || "", kind: "Yours", thumb: urls[x.job_id], url: urls[x.job_id], gender: traitGender(x.traits), desc: traitLook(x.traits) });
+            var tb = x.traits && typeof x.traits === "object" && x.traits.baddie;
+            list.push({ key: "i:" + x.id, name: x.name || "Influencer", handle: x.handle || "", kind: tb ? "Baddie" : "Yours", thumb: urls[x.job_id], url: urls[x.job_id], gender: traitGender(x.traits), desc: traitLook(x.traits),
+              baddie: !!tb, duoPic: !!(tb && x.traits.duo) });
           });
         } catch (e) {}
       }
@@ -1289,7 +1314,7 @@
     return out.length ? out.join(" · ") : "Photo only";
   }
   function charCard(c, kind, cur) {
-    var off = loraMode() !== "photo" && !hasLora(c);
+    var off = loraMode() !== "photo" && !hasLora(c) && !(kind === "char" && c.baddie);
     return '<button type="button" class="bd-char' + (c.key === cur ? " is-on" : "") + (off ? " is-off" : "") + '" data-' + kind + '="' + esc(c.key) + '" role="radio" aria-checked="' + (c.key === cur) + '"' +
       (off ? ' aria-disabled="true"' : "") + ' title="' + esc(c.name + " · " + c.kind + (off ? " · no " + (loraMode() === "zimage" ? "Z-Image" : "FLUX") + " LoRA yet" : "")) + '">' +
       '<img src="' + esc(c.thumb) + '" alt="" loading="lazy" /><b>' + (c.handle ? "@" + esc(c.handle) : esc(c.name)) + '</b><small>' + esc(famLabel(c)) + "</small></button>";
@@ -1298,7 +1323,7 @@
     state.loraMode = m;
     var lbl = m === "zimage" ? "Z-Image" : "FLUX", gone = [];
     if (m !== "photo") {
-      if (state.char && !hasLora(state.char)) { gone.push(whoName(state.char)); state.char = null; onCharChange(true); }
+      if (state.char && !hasLora(state.char) && !state.char.baddie) { gone.push(whoName(state.char)); state.char = null; onCharChange(true); }
       if (state["with"] && !hasLora(state["with"])) { gone.push(whoName(state["with"])); state["with"] = null; }
     }
     renderChars(); sync();
@@ -1898,7 +1923,26 @@
     document.querySelector('[data-va="spin"]').href = "spin-360.html?image=" + q;
     document.querySelector('[data-va="motion"]').href = "motion-transfer.html?ref=" + q;
     document.querySelector('[data-va="edit"]').href = "image-studio.html?model=qwen_edit2509&ref=" + q;
+    var sb = document.querySelector('[data-va="savechar"]'); if (sb) { sb.disabled = false; sb.textContent = "Save her as a character"; sb.hidden = !state.user || !c.job_id; }
     $("bdViewer").hidden = false; document.body.style.overflow = "hidden";
+  }
+  async function saveAsChar(c, btn) {
+    if (!client || !state.user) { btn.textContent = "Log in to save her"; return; }
+    if (!c.job_id) { btn.textContent = "This one can't be saved"; return; }
+    var name = window.prompt("Name for this character:", c.name || "Baddie"); if (name === null) return;
+    name = String(name).trim().slice(0, 60) || c.name || "Baddie";
+    btn.disabled = true; btn.textContent = "Saving…";
+    try {
+      var s = c.settings || {};
+      var r = await client.from("influencers").insert({ user_id: state.user.id, name: name, tier: "normal", view: c.view || "full", model: c.model || "zimage", prompt: c.prompt || "", job_id: c.job_id, from_photo: true,
+        traits: { gender: "female", baddie: true, duo: !!s["with"], from_baddie: c.id, description: "a woman, " + fromList(SKIN, s.skin)[1].toLowerCase() + " skin" } }).select("id").single();
+      if (r.error) throw r.error;
+      await loadChars();
+      var mine = state.chars.filter(function (x) { return x.key === "i:" + r.data.id; })[0];
+      if (mine) { var had = !!state.char; state.char = mine; onCharChange(had); }
+      renderChars(); sync();
+      btn.textContent = "Saved: she's picked under Character";
+    } catch (e) { btn.disabled = false; btn.textContent = "Couldn't save, try again"; }
   }
   function closeViewer() { $("bdViewer").hidden = true; document.body.style.overflow = ""; vCard = null; }
   document.addEventListener("click", function (e) {
@@ -1907,6 +1951,7 @@
     if (act === "recreate") { var c = vCard; closeViewer(); recreate(c); }
     else if (act === "dl") downloadImg(absUrl(vUrl), vCard.name);
     else if (act === "del") delCard(vCard);
+    else if (act === "savechar") saveAsChar(vCard, a);
   });
   var MODEL_NAMES = { flux3: "FLUX 3 Klein", zimage: "Z-Image Turbo", flux2: "FLUX.2 Dev", klein9b_edit: "FLUX.2 Klein 9B (edit)", flux2_edit: "FLUX.2 Dev (edit)", qwen_edit2509: "Qwen Image Edit 2509" };
   function modelsLabel(c) {
