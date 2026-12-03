@@ -1051,11 +1051,15 @@ function init() {
           float lum = clamp(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)) * ${gain.toFixed(2)}, 0.0, 1.0);
           diffuseColor.rgb = uTint * (${base.toFixed(2)} + ${amt.toFixed(2)} * lum);` + (opts.clipY ? `
           if (vHairP.y > ${opts.clipY.toFixed(3)}) discard;   // the shoe's upper: the boot shaft shell covers the leg above` : "") + (opts.strands ? `
-          {   // fine strands: thin streaks running down from the crown, two sizes, each strand a slightly different shade
+          {   // fine strands, part 1: a slightly different base shade per strand (dark hair gets most of its look from the shine, see part 2)
             float ang = atan(vHairP.x, vHairP.z + 0.02);
-            float h1 = fract(sin(floor(ang * 45.0) * 12.9898) * 43758.5453), h2 = fract(sin(floor(ang * 14.0) * 78.233) * 12345.678);   // ~280 / ~90 strands round the head
-            float br = 0.97 + 0.04 * sin(vHairP.y * 70.0 + h1 * 6.28);
-            diffuseColor.rgb *= (0.8 + 0.28 * h1 + 0.14 * h2) * br;
+            diffuseColor.rgb *= 0.85 + 0.3 * fract(sin(floor(ang * 45.0) * 12.9898) * 43758.5453);
+          }` : ""))
+        .replace("#include <dithering_fragment>", "#include <dithering_fragment>" + (opts.strands ? `
+          {   // fine strands, part 2: break up the shine too (~280 / ~90 strands round the head, a little variation down each strand)
+            float ang = atan(vHairP.x, vHairP.z + 0.02);
+            float h1 = fract(sin(floor(ang * 45.0) * 12.9898) * 43758.5453), h2 = fract(sin(floor(ang * 14.0) * 78.233) * 12345.678);
+            gl_FragColor.rgb *= (0.7 + 0.36 * h1 + 0.16 * h2) * (0.96 + 0.05 * sin(vHairP.y * 70.0 + h1 * 6.28));
           }` : ""));
     };
     return m;
