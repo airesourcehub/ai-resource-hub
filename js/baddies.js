@@ -307,6 +307,20 @@
       "only make it look like real 3D city streets and rooftops seen from high above " + (timeOn() ? timeOn()[2] : "at dusk with street lights coming on") + ". " +
       (sky ? (timeOn() ? "Keep the horizon exactly where it is in the picture, with the sky " + timeOn()[2] : "Keep the horizon and the dusk sky exactly where they are in the picture") : "The camera looks down: there is no sky or horizon in this picture, do not add any");
   }
+  // the match step re-framed steep downward shots into a 45-degree view with sky (the upright people in the plate read as "seen from the side"),
+  // so it gets the viewer camera's real pitch up front, as the most important rule
+  function placeCamWords() {
+    if (!window.BADDIES_CAMERA) return "";
+    var c; try { c = window.BADDIES_CAMERA(); } catch (e) { return ""; }
+    if (!c || !isFinite(c.pitch)) return "";
+    var two = !!state["with"], deg = Math.round(-c.pitch), who = two ? "them" : "her", are = two ? "they are" : "she is";
+    if (c.pitch <= -55) return "CAMERA ANGLE, most important: this is a top-down bird's-eye photo taken by a drone hovering high above " + who + ", the camera pointing almost straight down, about " + deg + " degrees below the horizon. " +
+      "Keep exactly this straight-down view and this framing: do not tilt the camera up, do not show any sky, horizon or distant skyline, and do not turn it into a side view or a 45-degree view. " +
+      "Seen from straight above, " + are + " small in the frame and strongly foreshortened (you see the tops of the heads and shoulders most), standing on the surface under their feet, and everything that fills the picture around " + who + " is the structure and the ground far below, exactly as laid out in the picture. ";
+    if (c.pitch <= -25) return "CAMERA ANGLE, most important: a high-angle photo looking down at " + who + " from above, about " + deg + " degrees below the horizon. Keep exactly this downward angle and framing" +
+      (c.pitch <= -13 ? ": do not tilt the camera up and do not add any sky or horizon. " : ". ");
+    return "";
+  }
   function roleWords() { return state.weapon === "none" ? "a glamorous" : "a female soldier"; }   // "soldier" alone made the models add a rifle
   function unarmedWords() { return state.weapon === "none" ? "she is unarmed: her hands are empty and there is no gun, rifle or pistol on her, in her hands, slung on her back or anywhere near her; remove any weapon from her" : ""; }
   function fromBehind() { var az = camAz(); return herAway() || (az !== null && Math.abs(az) >= 100); }
@@ -1415,7 +1429,7 @@
       (mine.indexOf(N.chain) < 0 ? "; if the woman has a thick gold chain or a lion pendant, take it off her (only hers)" : "") + ". " + (tagsWords() ? "Her " + tagsWords().replace(/^her /, "") + ". " : "");
   }
   var PLACE_DESC = {   // what the match step may say about a scene (it must only clean up what the 3D picture already shows)
-    sigbridge: "the top of the tallest arch of Miami's Signature Bridge, about 100 meters up at dusk. The pale grey surface under their feet is the smooth white concrete top of the arch, with one thin continuous line of glowing cyan LED light along each of its two edges and no markings, lines or stripes on the surface itself: keep it one plain solid white surface, exactly the shape and size it is in the picture, with no railings, rails, deck, road or gaps on it; it is a narrow curved arch, and far ahead it curves down and out of sight. Do not add any other arch, cable, tower, spire or bridge part anywhere: only what is already drawn in the picture. Beyond the edges of the arch is a sheer 100 meter drop: everything on the ground (streets, buildings, water) is far, far below and small, like seen from a helicopter, and stays exactly where it is in the picture, on the same side",
+    sigbridge: "the top of the tallest arch of Miami's Signature Bridge, about 100 meters up. The pale surface under their feet is the smooth white concrete top of the arch, with one thin continuous line of glowing cyan LED light along each of its two edges and no markings, lines or stripes on the surface itself: keep it one plain solid white surface, exactly the shape, size and direction it is in the picture, with no railings or rails on it. Keep every other part of the bridge exactly as it is drawn in the picture, nothing more and nothing less: the grey asphalt highway decks with their white lane markings, the white stay cables and the other white arches, each one exactly where it is, at the same size, running the same direction; never remove the highway deck and never add any new arch, cable, tower, road or bridge part. Beyond the edges of the arch is a sheer drop: everything on the ground (streets, buildings, water) is far below, like seen from a helicopter, and stays exactly where it is in the picture, on the same side",
     wing777: "standing near the tip of the wing of a Boeing 777 airliner at cruising altitude at sunset, above a sea of clouds, in a high wide shot from above, looking forward from near the wingtip along the long, slender, swept wing to the fuselage, the engine and the nose; keep the wing exactly the shape it has in the picture (its outline, sweep, taper and tip, the flap fairings under the trailing edge); keep every part of the plane exactly as it appears in the picture (the wing under their feet, a light grey surface with the fine panel lines it has in the picture and no marks or objects on it, the white Emirates fuselage with its windows and big gold Emirates lettering, the red, green, white and black flag only on the tail fin, never on the wing; the wing is plain light grey); keep the Emirates livery exactly, never paint a different airline, stripe or colour scheme, with the same shape, size, position and direction; do not add, move or turn any engine, wing, tail or fuselage; the one engine in the picture hangs under the front edge of the wing near the fuselage, exactly where it is in the picture, a plain white engine cowling with only a small gold Emirates logo; never add a second engine, never put an engine on top of the wing or behind it, and no other aircraft in the sky; no flag colours or stripes on the fuselage, and the wing surface stays the same swept shape and angle"
   };
   var REAL_LEAD = "A real photograph of real people taken with a real camera, not a 3D render, not CGI, not a video game, not a cartoon or illustration. ";
@@ -1440,7 +1454,7 @@
   };
   function placePrompt() {   // the people are already pasted into the 3D scene plate on the server; this only makes it one picture
     var two = !!state["with"], sty = STYLE_PLACE[state.style];
-    return (sty ? "STYLE, most important: " + sty + " " : "") +
+    return placeCamWords() + (sty ? "STYLE, most important: " + sty + " " : "") +
       "This picture is a rough photo composite: " + (two ? "two real people" : "a real woman") + " placed into a 3D scene. " + (sty ? "Turn it into one seamless picture in that style. " : "Turn it into one seamless real photo. ") +
       "Keep everything exactly where it is: the camera angle, framing, horizon, the background, the structure under their feet, and " + (two ? "each person's" : "her") +
       " position, size, pose, face, hair, body, clothes, tattoos and jewelry" + (sty ? " (their shapes and layout; only the colors, materials and rendering change to the style)" : "") + ". " +
