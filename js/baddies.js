@@ -307,6 +307,8 @@
       "only make it look like real 3D city streets and rooftops seen from high above " + (timeOn() ? timeOn()[2] : "at dusk with street lights coming on") + ". " +
       (sky ? (timeOn() ? "Keep the horizon exactly where it is in the picture, with the sky " + timeOn()[2] : "Keep the horizon and the dusk sky exactly where they are in the picture") : "The camera looks down: there is no sky or horizon in this picture, do not add any");
   }
+  function roleWords() { return state.weapon === "none" ? "a glamorous" : "a female soldier"; }   // "soldier" alone made the models add a rifle
+  function unarmedWords() { return state.weapon === "none" ? "she is unarmed: her hands are empty and there is no gun, rifle or pistol on her, in her hands, slung on her back or anywhere near her; remove any weapon from her" : ""; }
   function fromBehind() { var az = camAz(); return herAway() || (az !== null && Math.abs(az) >= 100); }
   function noVestWords() {   // no vest / chest rig picked: say so, the soldier wording alone made the models add one
     var g = state.pick.gear || []; return g.indexOf("vest") < 0 && g.indexOf("chest") < 0 ? "no vest, no plate carrier, no chest rig over her top" : "";
@@ -1108,17 +1110,17 @@
     var parts = [];
     var C = o.lora ? null : state.char;
     if (o.lora) {   // a trained character drawn straight from their LoRA (the @handle loads it on the GPU)
-      parts.push(V.lead + " @" + o.lora + " as a soldier character called a Baddie, unmistakably the same person with the same face");
+      parts.push(V.lead + " @" + o.lora + " as " + (state.weapon === "none" ? "a glamorous" : "a soldier") + " character called a Baddie, unmistakably the same person with the same face");
     } else if (o.duo && herAway()) {   // text-to-image always shows faces unless the back view leads the prompt and her face details are left out
-      parts.push("Wide full-body shot of two people standing side by side, head to toe. On the left: a stunning adult woman in her late twenties, a female soldier character called a Baddie, SEEN FROM BEHIND: her back, the back of her head and her long hair face the camera, she faces away from the camera looking out toward the horizon, we do not see her face. On the right: @" + o.duo + withWho(state["with"]) +
+      parts.push("Wide full-body shot of two people standing side by side, head to toe. On the left: a stunning adult woman in her late twenties, " + roleWords() + " character called a Baddie, SEEN FROM BEHIND: her back, the back of her head and her long hair face the camera, she faces away from the camera looking out toward the horizon, we do not see her face. On the right: @" + o.duo + withWho(state["with"]) +
         ", facing the camera, exactly as they really look, in their own clothes." + withNote(state["with"]) + " Everything below describes the woman, seen from behind");
     } else if (o.duo) {
-      parts.push("Wide full-body shot of two people together, head to toe: a stunning adult woman in her late twenties, a female soldier character called a Baddie, and @" + o.duo + withWho(state["with"]) +
+      parts.push("Wide full-body shot of two people together, head to toe: a stunning adult woman in her late twenties, " + roleWords() + " character called a Baddie, and @" + o.duo + withWho(state["with"]) +
         " (exactly as they really look, in their own clothes)." + withNote(state["with"]) + " They are " + duoWords() + ". Everything below describes the woman");
     } else if (C) {
-      parts.push("Restyle the exact person in this photo as a soldier character called a Baddie. IDENTITY FIRST: it must stay unmistakably this same person: same face, same age, same facial features and bone structure, same skin color (do not lighten or darken it), same head shape and neck, same eyes, nose, lips and eyebrows, and any glasses or distinctive features they have, recognizable in every view");
-      parts.push(V.lead + " this same person as a female soldier character called a Baddie");
-    } else parts.push(V.lead + " a stunning adult woman in her late twenties, a female soldier character called a Baddie");
+      parts.push("Restyle the exact person in this photo as " + (state.weapon === "none" ? "a glamorous" : "a soldier") + " character called a Baddie. IDENTITY FIRST: it must stay unmistakably this same person: same face, same age, same facial features and bone structure, same skin color (do not lighten or darken it), same head shape and neck, same eyes, nose, lips and eyebrows, and any glasses or distinctive features they have, recognizable in every view");
+      parts.push(V.lead + " this same person as " + roleWords() + " character called a Baddie");
+    } else parts.push(V.lead + " a stunning adult woman in her late twenties, " + roleWords() + " character called a Baddie");
     var apx = activePreset();
     parts.push("BODY: " + (apx && apx.x ? apx.x + ", " : "") + exagWords(state.exag) + ", " + [shapeWords("waist"), shapeWords("hips"), shapeWords("glutes"), shapeWords("thighs"), shapeWords("bust"), shapeWords("tone")].join(", "));
     parts.push(heightWords(state.height));
@@ -1134,7 +1136,7 @@
     if (!(o.duo && herAway())) parts.push(C || o.lora ? [opt("makeup") ? opt("makeup") + " applied to their own face" : "", opt("expr")].filter(Boolean).join(", ")
       : [opt("makeup"), opt("eyes"), opt("expr")].filter(Boolean).join(", "));
     var camo = fabricWords();
-    var outfit = "wearing " + [opt("top"), opt("bottom")].filter(Boolean).join(" and ") + " in " + camo + ", a stylish streetwear outfit with a military touch";
+    var outfit = "wearing " + [opt("top"), opt("bottom")].filter(Boolean).join(" and ") + " in " + camo + ", a stylish streetwear outfit" + (state.weapon === "none" ? "" : " with a military touch");
     var gear = opts("gear"); if (gear.length) outfit += ", with " + gear.join(", ");
     if (noVestWords()) outfit += ", " + noVestWords();
     if (opt("eyewear")) outfit += ", wearing " + opt("eyewear");
@@ -1385,6 +1387,7 @@
     var camo = fabricWords(), bits = [[opt("top"), opt("bottom")].filter(Boolean).join(" and ") + (camo ? " in " + camo : "")];
     var gear = opts("gear"); if (gear.length) bits.push(gear.join(", "));
     if (noVestWords()) bits.push(noVestWords());
+    if (unarmedWords()) bits.push(unarmedWords());
     if (opt("eyewear")) bits.push(opt("eyewear"));
     if (opt("boots")) bits.push(opt("boots"));
     var tat = opt("tattoos"); if (tat) bits.push(tat + " (" + (opt("inkstyle") || "full color") + ")");
@@ -1416,7 +1419,7 @@
   var REAL_LEAD = "A real photograph of real people taken with a real camera, not a 3D render, not CGI, not a video game, not a cartoon or illustration. ";
   function realPhoto(t) {   // Realistic style: lead with "real photograph" and drop the game-character wording
     if (state.style !== "photo") return t;
-    return REAL_LEAD + t.replace(/soldier character called a Baddie/g, "soldier woman nicknamed a Baddie").replace(/ character design/g, "").replace(/as a soldier character/g, "as a soldier");
+    return REAL_LEAD + t.replace(/(soldier|glamorous) character called a Baddie/g, "$1 woman nicknamed a Baddie").replace(/ character design/g, "").replace(/as a (soldier|glamorous) character/g, "as a $1 woman");
   }
   var STYLE_PLACE = {   // how the match step restyles the whole picture (people, plane, sky), layout unchanged
     anime: "Redraw the whole picture as a crisp anime illustration: cel shading, clean bold black line art, flat vivid colors, for the people, the plane and the sky alike.",
@@ -1443,6 +1446,7 @@
         : "Only fix the lighting so " + (two ? "they" : "she") + " match the scene, add contact shadows under the feet, ") +
       (sty ? "and keep the scene's layout. The place is: " : "and give the scene real photographic detail and texture. The place is: ") + withTime(PLACE_DESC[state.bg] || fromList(BGS, state.bg)[2]) + placeSides() + ". Do not add, remove or move any person or object, and do not add any city, buildings, water, land or structures that are not already in the picture; " + (timeOn() ? "keep the layout of the background exactly as it is (only its light and sky change). " : "keep the background exactly as it is. ") +
       (two ? neckFix() : "") +
+      (unarmedWords() ? (two ? "The woman: " : "") + unarmedWords() + ". " : "") +
       (state.style === "photo" ? "Make it look like a real photograph, not a 3D render: replace every smooth CGI or video-game look with real photographic texture (real skin with pores and natural shine, real fabric folds, real metal, real painted aircraft aluminium with fine wear, real clouds and sky), natural sunlight with real depth of field and film grain. " : "") +
       fromList(STYLES, state.style)[2] + ".";
   }
@@ -1643,7 +1647,7 @@
   }
   function duoPrompt() {
     var d = duoWords();
-    return "This picture shows two people side by side. Make one new photo of both of them together in the same scene: on the LEFT the woman soldier (keep her exact face, age, skin color, hair, body proportions, outfit, tattoos, jewelry, boots and weapon); on the RIGHT the other person" + withWho(state["with"]) + " (keep their exact face, age, skin color, hair, body and clothes)." + withNote(state["with"]) + " They are " + d +
+    return "This picture shows two people side by side. Make one new photo of both of them together in the same scene: on the LEFT the woman" + (state.weapon === "none" ? "" : " soldier") + " (keep her exact face, age, skin color, hair, body proportions, outfit, tattoos, jewelry, boots and weapon); on the RIGHT the other person" + withWho(state["with"]) + " (keep their exact face, age, skin color, hair, body and clothes)." + withNote(state["with"]) + " They are " + d +
       ", both full body head to toe and both clearly recognizable, exactly two people. " + bgText() + ". " + fromList(STYLES, state.style)[2] + ".";
   }
   async function composite(blobs) {
