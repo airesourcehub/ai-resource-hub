@@ -313,8 +313,10 @@
   function noVestWords() {   // no vest / chest rig picked: say so, the soldier wording alone made the models add one
     var g = state.pick.gear || []; return g.indexOf("vest") < 0 && g.indexOf("chest") < 0 ? "no vest, no plate carrier, no chest rig over her top" : "";
   }
-  function tagsWords() {   // seen from behind, the models hung the dog tags on her back
-    return (state.pick.jewelry || []).indexOf("dogtags") >= 0 && fromBehind() ? "seen from behind, only the thin chain of her dog tags shows at the back of her neck; the tags themselves hang on the front of her chest, out of view" : "";
+  function tagsBack() { return (state.pick.jewelry || []).indexOf("dogtags") >= 0 && fromBehind(); }
+  var TAGS_BACK = "a thin silver ball chain around her neck (seen from behind only the thin chain shows at her nape)";
+  function tagsWords() {   // seen from behind, the models hung the dog tags on her back, even when told they were on her chest: from behind, never say "dog tags" at all
+    return tagsBack() ? "her back is bare: no tags, pendant, charm or anything hanging down her back, between her shoulder blades or along her spine" : "";
   }
   function herAway() { var az = camAz(); return !!state["with"] && az !== null && Math.abs(az) >= 112 && (state.duo || "side") !== "back"; }
   function duoWords() {   // only her facing follows the 3D camera; the person with her keeps facing the camera
@@ -1033,7 +1035,7 @@
     return (c ? c + " " : "") + opt("print");
   }
   function opt(gid) { var g = groupById(gid), v = (state.pick[gid] || [])[0]; var o = g && g.opts.filter(function (x) { return x[0] === v; })[0]; return o ? o[2] : ""; }
-  function opts(gid) { var g = groupById(gid); return (state.pick[gid] || []).map(function (v) { var o = g.opts.filter(function (x) { return x[0] === v; })[0]; return o ? o[2] : ""; }).filter(Boolean); }
+  function opts(gid) { var g = groupById(gid); return (state.pick[gid] || []).map(function (v) { var o = g.opts.filter(function (x) { return x[0] === v; })[0]; return o ? (gid === "jewelry" && v === "dogtags" && tagsBack() ? TAGS_BACK : o[2]) : ""; }).filter(Boolean); }
   function fromList(list, id) { var o = list.filter(function (x) { return x[0] === id; })[0]; return o || list[0]; }
 
   function heightWords(h) {
@@ -1402,15 +1404,15 @@
   function promptAs(view) { var v = state.view; state.view = view; try { return buildPrompt(); } finally { state.view = v; } }
   function sceneLock() { return !!(window.BADDIES_3D_UP && window.BADDIES_3D_UP[state.bg]) && !!window.BADDIES_SCENE_PLATE; }
   function neckFix() {   // text-to-image copies his chain onto her: the final edit puts back exactly her own necklaces, his stays
-    var N = { chain: "a gold chain necklace", tennis: "a diamond tennis necklace", dogtags: "silver dog tags on a thin silver ball chain, the tags hanging on the front of her chest" };
+    var N = { chain: "a gold chain necklace", tennis: "a diamond tennis necklace", dogtags: tagsBack() ? TAGS_BACK : "silver dog tags on a thin silver ball chain, the tags hanging on the front of her chest" };
     var mine = (state.pick.jewelry || []).filter(function (k) { return N[k]; }).map(function (k) { return N[k]; });
     var h = String((state["with"] || {}).handle || "").toLowerCase(), his = withOpt("jewel") === "on";
     var hisChain = JEWEL[h] ? "his " + JEWEL[h].replace(/^his /, "") : "his own necklace";
     return (his ? "The man keeps " + hisChain + " exactly as it is in the picture: do not change, shrink or remove his chain or pendant. "
                 : "The man wears no chain, necklace or pendant: remove them from him. ") +
-      "Never move jewelry from one person to the other: the man gets none of her necklaces or dog tags. " +
+      "Never move jewelry from one person to the other: the man gets none of her necklaces" + (tagsBack() ? "" : " or dog tags") + ". " +
       "Only on the woman: her neck has " + (mine.length ? "only " + mine.join(" and ") + " (keep hers exactly where they are, on her)" : "no necklace at all") +
-      (mine.indexOf(N.chain) < 0 ? "; if the woman has a thick gold chain or a lion pendant, take it off her (only hers)" : "") + ". ";
+      (mine.indexOf(N.chain) < 0 ? "; if the woman has a thick gold chain or a lion pendant, take it off her (only hers)" : "") + ". " + (tagsWords() ? "Her " + tagsWords().replace(/^her /, "") + ". " : "");
   }
   var PLACE_DESC = {   // what the match step may say about a scene (it must only clean up what the 3D picture already shows)
     sigbridge: "the top of the tallest arch of Miami's Signature Bridge, about 100 meters up at dusk. The pale grey surface under their feet is the smooth white concrete top of the arch, with one thin continuous line of glowing cyan LED light along each of its two edges and no markings, lines or stripes on the surface itself: keep it one plain solid white surface, exactly the shape and size it is in the picture, with no railings, rails, deck, road or gaps on it; it is a narrow curved arch, and far ahead it curves down and out of sight. Do not add any other arch, cable, tower, spire or bridge part anywhere: only what is already drawn in the picture. Beyond the edges of the arch is a sheer 100 meter drop: everything on the ground (streets, buildings, water) is far, far below and small, like seen from a helicopter, and stays exactly where it is in the picture, on the same side",
@@ -1638,7 +1640,7 @@
       suit: "a sharp black two-button suit with a crisp white shirt and black leather shoes", street: "streetwear: a plain black oversized t-shirt, dark jeans and clean white sneakers" }[withOpt("outfit")];
     var jewel = withOpt("jewel") === "on" ? (JEWEL[h] ? JEWEL[h] + " as real jewelry over the shirt" : "their own jewelry") : "no chain, necklace, pendant or jewelry of " + (withIsMale(c) ? "his" : who + "'s") + " own (the woman keeps all of her own jewelry)";
     var glasses = withOpt("glasses") === "keep" ? (GLASSES_DEF[h] ? ", " + GLASSES_DEF[h] : "") : ", and " + who + " has no sunglasses or glasses, eyes visible (the woman keeps her own eyewear exactly as chosen for her)";
-    return " " + who + " wears " + outfit + ", " + jewel + glasses + ". These are worn only by " + who + ": the woman does not wear his chain, pendant, watch or clothes (she wears only the jewelry listed for her, dog tags on a thin silver ball chain, no gold Cuban link chain unless listed for her), and " + who +
+    return " " + who + " wears " + outfit + ", " + jewel + glasses + ". These are worn only by " + who + ": the woman does not wear his chain, pendant, watch or clothes (she wears only the jewelry listed for her" + (tagsBack() ? "" : ", dog tags on a thin silver ball chain") + ", no gold Cuban link chain unless listed for her), and " + who +
       " has none of her tattoos, gear, knee pads, boots or jewelry." + (withOpt("jewel") === "on" ? " " + CHAIN_NOTE : "");
   }
   function jewelNote(c) {
@@ -1736,7 +1738,7 @@
     // FLUX.2 Klein: naming the trained @character loads their FLUX.2 LoRA on the server (when they have one)
     fd.append("prompt", genderize((mdl === "klein9b_edit" && card.who && st.who ? card.who + " is the woman in Picture 1. " : "") + st.prompt +
       (mdl !== "qwen_edit2509" && card.wearing && !st.noWear && !/^(adding|matching the 3D)/.test(st.label || "") ? card.wearing : "")));
-    fd.append("negative", NEGATIVE + (state.weapon === "none" && !st.noWear ? ", gun, rifle, pistol, holster, weapon in her hands" : "") + (noVestWords() && !st.noWear ? ", plate carrier, tactical vest, bulletproof vest, chest rig" : "") + (tagsWords() ? ", dog tags on her back" : "") + (st.place && state.bg === "sigbridge" ? ", railings, guard rail, bridge deck, road under their feet, highway under them, rails" : "") + (img && i > 0 ? ", different person, extra people, mannequin" : "") + (!img && herAway() ? ", her face, the woman facing the camera, the woman looking at the camera" : ""));
+    fd.append("negative", NEGATIVE + (state.weapon === "none" && !st.noWear ? ", gun, rifle, pistol, holster, weapon in her hands" : "") + (noVestWords() && !st.noWear ? ", plate carrier, tactical vest, bulletproof vest, chest rig" : "") + (tagsWords() ? ", dog tags on her back, pendant on her back, tags hanging down her back, necklace hanging down her spine" : "") + (st.place && state.bg === "sigbridge" ? ", railings, guard rail, bridge deck, road under their feet, highway under them, rails" : "") + (img && i > 0 ? ", different person, extra people, mannequin" : "") + (!img && herAway() ? ", her face, the woman facing the camera, the woman looking at the camera" : ""));
     fd.append("batch", String(st.batch || 1));
     if (st.w) { fd.append("width", String(st.w)); fd.append("height", String(st.h)); if (img) fd.append("size", "custom"); }
     if (img) fd.append("image", img, img.name || "input.png");
