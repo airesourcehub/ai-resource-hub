@@ -3762,7 +3762,9 @@ function init() {
         weapon = { id: g.userData.weapon, p: [+p.x.toFixed(4), +p.y.toFixed(4), +p.z.toFixed(4)], q: [+q.x.toFixed(5), +q.y.toFixed(5), +q.z.toFixed(5), +q.w.toFixed(5)], s: +sc.x.toFixed(4), real: !!weaponCache[g.userData.weapon], held: curHold !== "sling" };
       }
     } catch (e) {}
-    return { joints, azb: Math.round(azb * 10) / 10, print, weapon };
+    // the seat she sits on (chair / stool / crate / steps), as drawn in extras: type, seat-top height, and its z offset in her holder space
+    const seat = curSeat && curSeat.type !== "floor" && B.pelvis ? { type: curSeat.type, h: curSeat.h, z: +(bonePos("pelvis").z - 0.04).toFixed(4) } : null;
+    return { joints, azb: Math.round(azb * 10) / 10, print, weapon, seat };
   };
   // the current view, as seen in the viewer (background on), without the height ruler and pose handles
   // The 3D scene from the viewer camera WITHOUT her (a clean plate), plus where she stands in it (pixel box of her body).
