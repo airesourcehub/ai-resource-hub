@@ -1096,6 +1096,7 @@
       "She must stay unmistakably the same woman: keep her exact face, head shape, age, skin color, eyes, eyebrows, nose, lips, makeup, body shape and proportions, and every one of her tattoos exactly as they are in the photo (the same designs, the same colors, in the same places on her arms, legs and body; do not add, remove, change or move any tattoo). " +
       "Show her alone, full body from head to toe, standing on a plain light gray studio background in soft even daylight");
     ch.push(hd.own ? "keep her own hair exactly as it is" : "replace her hair with " + hd.text);
+    ch.push("keep her body " + exagWords(state.exag) + ", " + [shapeWords("waist"), shapeWords("hips"), shapeWords("glutes"), shapeWords("thighs"), shapeWords("bust"), shapeWords("tone")].join(", "));
     var outfit = "dress her in " + [opt("top"), opt("bottom")].filter(Boolean).join(" and ") + " in " + fabricWords();
     var gear = opts("gear"); if (gear.length) outfit += ", with " + gear.join(", ");
     if (noVestWords()) outfit += ", " + noVestWords();
@@ -1929,7 +1930,7 @@
   async function saveAsChar(c, btn) {
     if (!client || !state.user) { btn.textContent = "Log in to save her"; return; }
     if (!c.job_id) { btn.textContent = "This one can't be saved"; return; }
-    var name = window.prompt("Name for this character:", c.name || "Baddie"); if (name === null) return;
+    var name = window.prompt("Name for this character (a front-facing picture of just her keeps her face best):", c.name || "Baddie"); if (name === null) return;
     name = String(name).trim().slice(0, 60) || c.name || "Baddie";
     btn.disabled = true; btn.textContent = "Saving…";
     try {
