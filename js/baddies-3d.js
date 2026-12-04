@@ -1166,7 +1166,7 @@ function init() {
     holder.rotation.y = (LK.turn || 0) * DEG;              // whole body turn (180 = back to the camera)
     holder.updateMatrixWorld(true);
     const feet0 = { l: bonePos("foot_l"), r: bonePos("foot_r") }, footQ0 = { l: worldQ("foot_l"), r: worldQ("foot_r") };
-    const PR = POSE_PRESETS[preset] || {};
+    const PR = Object.assign({}, POSE_PRESETS[preset] || {}, ((window.BADDIES_POSE_TUNE || {})[preset]) || {});   // TUNE: live tweaks while dialling poses in
     const cust = preset === "custom" ? PZ.custom : null;
     const seatType = PZ.seat && PZ.seat !== "none" && (preset === "custom" || preset === "sit") ? PZ.seat : (PR.seat || null);
     curSeat = seatType && SEATS[seatType] != null ? { type: seatType, h: SEATS[seatType] } : null;
@@ -1178,8 +1178,16 @@ function init() {
       rotBone("spine_01", ax, a * sk); rotBone("spine_02", ax, a * sk); rotBone("spine_03", ax, a * sk);
       if (PR.headUp) { rotBone("neck_01", ax, -PR.headUp * DEG * 0.45); rotBone("head", ax, -PR.headUp * DEG * 0.55); }
     }
+    if (PR.roll) {   // contrapposto: weight on one leg, that hip rides up, the shoulders tip the other way a little, the head stays near level
+      const ax = v3(0, 0, 1), a = PR.roll * DEG;
+      rotBone("pelvis", ax, a); rotBone("spine_01", ax, -a * 0.55); rotBone("spine_02", ax, -a * 0.45); rotBone("spine_03", ax, -a * 0.35);
+      rotBone("neck_01", ax, a * 0.2); rotBone("head", ax, a * 0.15);
+    }
+    if (PR.lean) { const ax = v3(1, 0, 0), a = PR.lean * DEG; rotBone("spine_01", ax, a * 0.3); rotBone("spine_02", ax, a * 0.35); rotBone("spine_03", ax, a * 0.35); }
+    if (PR.shoulders) { const a = PR.shoulders * DEG; for (const sd of ["l", "r"]) if (B["clavicle_" + sd]) rotBone("clavicle_" + sd, v3(0, 0, 1), sd === "l" ? -a : a); }   // drop (+) or lift (-) both shoulders
     if (PR.yaw) { yawBone("spine_01", PR.yaw * 0.25); yawBone("spine_02", PR.yaw * 0.35); yawBone("spine_03", PR.yaw * 0.4); }
     if (PR.head) { yawBone("neck_01", PR.head * 0.5); yawBone("head", PR.head * 0.5); }
+    if (PR.headTilt) rotBone("head", v3(0, 0, 1), PR.headTilt * DEG);
     // torso twist and head turn / nod / tilt from the sliders (on top of any preset)
     const tw = (LK.twist || 0) * DEG, hy = (LK.head || 0) * DEG;
     if (LK.lean) { const a = (LK.lean) * DEG, ax = v3(1, 0, 0); rotBone("spine_01", ax, a * 0.3); rotBone("spine_02", ax, a * 0.35); rotBone("spine_03", ax, a * 0.35); }
@@ -1210,13 +1218,17 @@ function init() {
     }
     // ---- pose presets and custom (dragged) hands and feet
     if (cust) { if (cust.hr) ik("r", v3(...cust.hr)); if (cust.hl) ik("l", v3(...cust.hl)); }
-    else if (PR.hr && !curRig) { ik("r", fitHand(v3(...PR.hr)), PR.elbow); if (PR.hl) ik("l", fitHand(v3(...PR.hl)), PR.elbow); }
+    else if (PR.hr && !curRig) {
+      const sh = v3(PR.handFollow ? (PR.pdx || 0) : 0, 0, 0);
+      ik("r", fitHand(v3(...PR.hr).add(sh)), PR.elbow, PR.pole); if (PR.hl) ik("l", fitHand(v3(...PR.hl).add(sh)), PR.elbow, PR.pole);
+      if (PR.wrist) for (const sd of ["l", "r"]) { const hb = B["hand_" + sd]; if (hb) { hb.rotateX(PR.wrist[0] || 0); hb.rotateZ((sd === "l" ? 1 : -1) * (PR.wrist[1] || 0)); } }
+    }
     const fT = {
       l: cust && cust.fl ? v3(...cust.fl) : feet0.l.clone().add(v3(...(PR.fl || [0, 0, 0]))),
       r: cust && cust.fr ? v3(...cust.fr) : feet0.r.clone().add(v3(...(PR.fr || [0, 0, 0])))
     };
     if (!cust && curSeat && curSeat.type === "stool") { fT.l.y = fT.r.y = 0.26; fT.l.z = fT.r.z = feet0.l.z + 0.2; }   // feet on the footrest
-    if (pdy || PR.pdx || PR.fl || PR.fr || cust) {
+    if (pdy || PR.pdx || PR.fl || PR.fr || PR.roll || cust) {
       ikLeg("l", fT.l, PR.knee); ikLeg("r", fT.r, PR.knee);
       setWorldQ("foot_l", footQ0.l); setWorldQ("foot_r", footQ0.r);
       if (PR.kneelR) { const fb = B.foot_r; if (fb) fb.rotateX(0.9); }
@@ -1504,9 +1516,10 @@ function init() {
     if (w + 0.03 > Math.abs(T.x)) T.x = s * (w + 0.03);
     return T;
   }
-  function ik(side, T, elbowOut) {
+  function ik(side, T, elbowOut, pole) {
     const e = elbowOut == null ? 0.75 : elbowOut;
-    ikChain("upperarm_" + side, "lowerarm_" + side, "hand_" + side, T, T.fwd ? v3(side === "r" ? -0.55 : 0.55, -0.6, 1.1) : v3(side === "r" ? -e : e, -1, -0.25));
+    ikChain("upperarm_" + side, "lowerarm_" + side, "hand_" + side, T, T.fwd ? v3(side === "r" ? -0.55 : 0.55, -0.6, 1.1)
+      : pole ? v3(side === "r" ? -pole[0] : pole[0], pole[1], pole[2]) : v3(side === "r" ? -e : e, -1, -0.25));
   }
   function ikChain(ua, la, h, T, pole) {
     if (!B[ua] || !B[la] || !B[h]) return;
