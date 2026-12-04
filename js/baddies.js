@@ -346,16 +346,18 @@
     var vf = (c.fov || 28) * Math.PI / 360, hz = 0.5 - 0.5 * Math.tan(-c.pitch * Math.PI / 180) / Math.tan(vf);   // horizon line, 0 = top
     var sx = cw / (W || bmp.width), sy = ch / (H || bmp.height);
     var bx0 = box ? box.x0 * sx : -1, bx1 = box ? box.x1 * sx : -1, by0 = box ? box.y0 * sy : -1, by1 = box ? box.y1 * sy : -1, feet = box ? box.y1 / (H || bmp.height) : -1;
-    var rows = [];
+    var rows = [], wet = [];
     for (var y = 0; y < ch; y++) {
-      if (y / ch < hz - 0.01) { rows.push("S"); continue; }
-      var wN = 0, n = 0;
+      if (y / ch < hz - 0.01) { rows.push("S"); wet.push(0); continue; }
+      var wN = 0, n = 0, aq = 0;
       for (var x = 0; x < cw; x++) {
         if (x >= bx0 && x <= bx1 && y >= by0 && y <= by1) continue;
         var i = (y * cw + x) * 4, r = px[i] / 255, gg = px[i + 1] / 255, b = px[i + 2] / 255, mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
         var cyan = gg > 0.55 && b > 0.55 && r < 0.6 && (gg + b) / 2 - r > 0.25, white = mx > 0.86 && mx - mn < 0.1;
         n++; if (cyan || white) wN++;
+        else if (gg > r + 0.04 && b > r + 0.02 && mx < 0.8 && mx - mn > 0.06) aq++;   // blue-green bay water in the aerial
       }
+      wet.push(n ? aq / n : 0);
       var f = n ? wN / n : 0; rows.push(f >= 0.55 ? "W" : f <= 0.25 ? "G" : "M");
     }
     var sm = rows.map(function (v, i) { var a = rows[i - 1] || v, b2 = rows[i + 1] || v; return a === b2 && a !== v ? a : v; });
@@ -372,7 +374,8 @@
       else if (sg.k === "W") t = hasFeet ? "is the smooth white concrete top of the bridge arch where " + (two ? "they stand" : "she stands") + ", a plain white surface with a thin glowing cyan LED line along each edge"
         : "is white concrete of the bridge exactly as drawn (the side or another part of the arches), with any cyan LED lines exactly where they are";
       else if (sg.k === "M") t = "is the ground far below with parts of the white bridge (arches, cables or the edge of the arch top" + (hasFeet ? " where " + (two ? "they stand" : "she stands") : "") + ") crossing it, every piece exactly where and as large as it is in the picture";
-      else t = "is the ground far below" + (tele ? ", seen up close through the long lens: keep every roof, street, parking lot, shadow and patch of ground or water exactly where and as large as it is in the picture, only make it look like a sharp real photo; do not shrink it into a wide city view"
+      else t = "is the ground far below" + (function () { var a = 0, k2 = 0; for (var yy = sg.s; yy < sg.e; yy++) { a += wet[yy]; k2++; } a = k2 ? a / k2 : 0;
+          return a > 0.5 ? ", mostly the blue-green water of Biscayne Bay with the shoreline, causeway and roads exactly where they are (keep the water as water, do not turn it into city blocks)" : a > 0.2 ? ", with patches of blue-green bay water exactly where they are" : ""; })() + (tele ? ", seen up close through the long lens: keep every roof, street, parking lot, shadow and patch of ground or water exactly where and as large as it is in the picture, only make it look like a sharp real photo; do not shrink it into a wide city view"
         : ": keep every street, building, parking lot and patch of water exactly where it is in the picture") + ", and there is no sky, horizon, skyline or arch in that part";
       out.push(where + " " + t);
     });
