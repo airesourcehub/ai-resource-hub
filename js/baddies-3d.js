@@ -1224,6 +1224,7 @@ function init() {
       if (PR.snap != null) { snapHand(tr, -1, PR.snap); if (tl) snapHand(tl, 1, PR.snap); }   // hands rest on her actual body (it changes width with the body sliders)
       ik("r", fitHand(tr), PR.elbow, PR.pole); if (tl) ik("l", fitHand(tl), PR.elbow, PR.pole);
       if (PR.wrist) for (const sd of ["l", "r"]) { const hb = B["hand_" + sd]; if (hb) { hb.rotateX(PR.wrist[0] || 0); hb.rotateZ((sd === "l" ? 1 : -1) * (PR.wrist[1] || 0)); } }
+      for (const [sd, w] of [["l", PR.wl], ["r", PR.wr]]) { const hb = B["hand_" + sd]; if (hb && w) { hb.rotateX(w[0] || 0); hb.rotateY(w[1] || 0); hb.rotateZ(w[2] || 0); } }
     }
     const fT = {
       l: cust && cust.fl ? v3(...cust.fl) : feet0.l.clone().add(v3(...(PR.fl || [0, 0, 0]))),
@@ -1238,7 +1239,7 @@ function init() {
     }
     lastTargets = { hr: bonePos("hand_r").toArray(), hl: bonePos("hand_l").toArray(), fl: bonePos("foot_l").toArray(), fr: bonePos("foot_r").toArray(), pdy: pdy };
     // relax the fingers a little
-    for (const n in B) if (/^(index|middle|ring|pinky)_0[123]/.test(n)) B[n].rotateZ(armed ? 0.5 : 0.2);
+    for (const n in B) if (/^(index|middle|ring|pinky)_0[123]/.test(n)) B[n].rotateZ(armed ? 0.5 : (PR.curl != null && !/peace/.test(preset) ? PR.curl : 0.2));
     if (armed && curHold !== "sling") {   // r16: hands actually hold the gun: firing hand wraps the grip (index finger along the trigger), support hand closes round the handguard
       const Z = (nm, a) => { if (B[nm]) B[nm].rotateZ(a); };
       for (const f of ["middle", "ring", "pinky"]) { Z(f + "_01_r", GRIP_K[0]); Z(f + "_02_r", GRIP_K[1]); Z(f + "_03_r", GRIP_K[2]); }
