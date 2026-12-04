@@ -255,3 +255,4 @@
 .bd-tile.is-sel .bd-tile-check { background: #f97316; border-color: #f97316; }
 .bd-tile.is-sel .bd-tile-check::after { content: ""; position: absolute; left: 7px; top: 3px; width: 7px; height: 12px; border: solid #fff; border-width: 0 3px 3px 0; transform: rotate(45deg); }
 .bd-tile.is-sel img { opacity: 0.8; }
+.bd-wall-bar[hidden], .bd-wall-bar [hidden] { display: none !important; }
