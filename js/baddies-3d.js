@@ -1220,7 +1220,9 @@ function init() {
     if (cust) { if (cust.hr) ik("r", v3(...cust.hr)); if (cust.hl) ik("l", v3(...cust.hl)); }
     else if (PR.hr && !curRig) {
       const sh = v3(PR.handFollow ? (PR.pdx || 0) : 0, 0, 0);
-      ik("r", fitHand(v3(...PR.hr).add(sh)), PR.elbow, PR.pole); if (PR.hl) ik("l", fitHand(v3(...PR.hl).add(sh)), PR.elbow, PR.pole);
+      const tr = v3(...PR.hr).add(sh), tl = PR.hl ? v3(...PR.hl).add(sh) : null;
+      if (PR.snap != null) { snapHand(tr, -1, PR.snap); if (tl) snapHand(tl, 1, PR.snap); }   // hands rest on her actual body (it changes width with the body sliders)
+      ik("r", fitHand(tr), PR.elbow, PR.pole); if (tl) ik("l", fitHand(tl), PR.elbow, PR.pole);
       if (PR.wrist) for (const sd of ["l", "r"]) { const hb = B["hand_" + sd]; if (hb) { hb.rotateX(PR.wrist[0] || 0); hb.rotateZ((sd === "l" ? 1 : -1) * (PR.wrist[1] || 0)); } }
     }
     const fT = {
@@ -1490,6 +1492,17 @@ function init() {
       torsoVerts = { g, list };
     }
     return torsoVerts.list;
+  }
+  function snapHand(T, sd, gap) {
+    if (!body) return T;
+    holder.updateMatrixWorld(true); body.skeleton.update();
+    const v = new THREE.Vector3(); let best = -1, bz = T.z;
+    for (const i of torsoList()) {
+      body.getVertexPosition(i, v); v.applyMatrix4(body.matrixWorld); holder.worldToLocal(v);
+      if (Math.abs(v.y - T.y) < 0.025 && v.x * sd > 0 && Math.abs(v.z - T.z) < 0.09 && Math.abs(v.x) > best) { best = Math.abs(v.x); bz = v.z; }
+    }
+    if (best > 0) { T.x = sd * (best + gap); T.z = T.z * 0.5 + bz * 0.5; }
+    return T;
   }
   function fitHand(T) {
     if (!body) return T;
