@@ -334,6 +334,52 @@
       "Any grey band with white lane markings is a highway deck far below: keep it exactly where it is. Everything else is the ground of downtown Miami far below: keep every street, highway, parking lot, building and patch of water exactly where it is in the picture, with the same layout, only make it look like real streets and rooftops seen from high above. " +
       "The top edge of the picture is still the ground far below, not sky: there is no sky or horizon anywhere in this picture";
   }
+  // What the 3D plate shows, band by band from top to bottom, measured from its pixels (sky above the horizon line from the camera pitch,
+  // white bridge concrete, the ground far below). Naming the bridge alone let the edit model re-frame the view (wide shot, added sky and
+  // arches); spelling out the bands and the long lens kept the exact framing in 3 of 3 tests on a view it had failed 6 of 6 times.
+  async function plateLayout(blob, box, W, H) {
+    if (state.bg !== "sigbridge" || !window.BADDIES_CAMERA) return "";
+    var c = window.BADDIES_CAMERA(); if (!c || !isFinite(c.pitch)) return "";
+    var bmp = await createImageBitmap(blob), cw = 48, ch = Math.max(24, Math.round(48 * bmp.height / bmp.width));
+    var cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
+    var g = cv.getContext("2d"); g.drawImage(bmp, 0, 0, cw, ch); var px = g.getImageData(0, 0, cw, ch).data;
+    var vf = (c.fov || 28) * Math.PI / 360, hz = 0.5 - 0.5 * Math.tan(-c.pitch * Math.PI / 180) / Math.tan(vf);   // horizon line, 0 = top
+    var sx = cw / (W || bmp.width), sy = ch / (H || bmp.height);
+    var bx0 = box ? box.x0 * sx : -1, bx1 = box ? box.x1 * sx : -1, by0 = box ? box.y0 * sy : -1, by1 = box ? box.y1 * sy : -1, feet = box ? box.y1 / (H || bmp.height) : -1;
+    var rows = [];
+    for (var y = 0; y < ch; y++) {
+      if (y / ch < hz - 0.01) { rows.push("S"); continue; }
+      var wN = 0, n = 0;
+      for (var x = 0; x < cw; x++) {
+        if (x >= bx0 && x <= bx1 && y >= by0 && y <= by1) continue;
+        var i = (y * cw + x) * 4, r = px[i] / 255, gg = px[i + 1] / 255, b = px[i + 2] / 255, mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
+        var cyan = gg > 0.55 && b > 0.55 && r < 0.6 && (gg + b) / 2 - r > 0.25, white = mx > 0.86 && mx - mn < 0.1;
+        n++; if (cyan || white) wN++;
+      }
+      var f = n ? wN / n : 0; rows.push(f >= 0.55 ? "W" : f <= 0.25 ? "G" : "M");
+    }
+    var sm = rows.map(function (v, i) { var a = rows[i - 1] || v, b2 = rows[i + 1] || v; return a === b2 && a !== v ? a : v; });
+    var segs = [];
+    sm.forEach(function (v, i) { var L = segs[segs.length - 1]; if (L && L.k === v) L.e = i + 1; else segs.push({ k: v, s: i, e: i + 1 }); });
+    var merged = [];   // fold slivers (< 7%) into the neighbour above
+    segs.forEach(function (sg) { var L = merged[merged.length - 1]; if (L && (sg.e - sg.s) / ch < 0.07) { L.e = sg.e; return; } if (L && L.k === sg.k) { L.e = sg.e; return; } merged.push(sg); });
+    if (merged.length > 1 && (merged[0].e - merged[0].s) / ch < 0.07) { merged[1].s = 0; merged.shift(); }
+    var tele = (c.fov || 28) <= 36, two = !!state["with"], out = [];
+    merged.forEach(function (sg, k) {
+      var pc = Math.max(1, Math.round((sg.e - sg.s) / ch * 100)), where = k === 0 ? "the top " + pc + "%" : k === merged.length - 1 ? "the bottom " + pc + "%" : "the next " + pc + "%";
+      var hasFeet = feet >= sg.s / ch - 0.02 && feet <= sg.e / ch + 0.02, t;
+      if (sg.k === "S") t = "is open sky above the horizon";
+      else if (sg.k === "W") t = hasFeet ? "is the smooth white concrete top of the bridge arch where " + (two ? "they stand" : "she stands") + ", a plain white surface with a thin glowing cyan LED line along each edge"
+        : "is white concrete of the bridge exactly as drawn (the side or another part of the arches), with any cyan LED lines exactly where they are";
+      else if (sg.k === "M") t = "is the ground far below with parts of the white bridge (arches, cables or the edge of the arch top" + (hasFeet ? " where " + (two ? "they stand" : "she stands") : "") + ") crossing it, every piece exactly where and as large as it is in the picture";
+      else t = "is the ground far below" + (tele ? ", seen up close through the long lens: keep every roof, street, parking lot, shadow and patch of ground or water exactly where and as large as it is in the picture, only make it look like a sharp real photo; do not shrink it into a wide city view"
+        : ": keep every street, building, parking lot and patch of water exactly where it is in the picture") + ", and there is no sky, horizon, skyline or arch in that part";
+      out.push(where + " " + t);
+    });
+    if (!out.length) return "";
+    return (tele ? "LENS: a long telephoto lens with a narrow field of view; do not zoom out or widen the view. " : "") +
+      "LAYOUT of the picture from top to bottom, keep it exactly: " + out.join("; ") + ". ";
+  }
   function roleWords() { return state.weapon === "none" ? "a glamorous" : "a female soldier"; }   // "soldier" alone made the models add a rifle
   function unarmedWords() { return state.weapon === "none" ? "she is unarmed: her hands are empty and there is no gun, rifle or pistol on her, in her hands, slung on her back or anywhere near her; remove any weapon from her" : ""; }
   function fromBehind() { var az = camAz(); return herAway() || (az !== null && Math.abs(az) >= 100); }
@@ -1493,7 +1539,7 @@
   };
   function placePrompt() {   // the people are already pasted into the 3D scene plate on the server; this only makes it one picture
     var two = !!state["with"], sty = STYLE_PLACE[state.style];
-    return placeCamWords() + (sty ? "STYLE, most important: " + sty + " " : "") +
+    return placeCamWords() + "[[LAYOUT]]" + (sty ? "STYLE, most important: " + sty + " " : "") +
       "This picture is a rough photo composite: " + (two ? "two real people" : "a real woman") + " placed into a 3D scene. " + (sty ? "Turn it into one seamless picture in that style. " : "Turn it into one seamless real photo. ") +
       "Keep everything exactly where it is: " + (topDownPlace() ? "the camera angle, the framing, every band and line of the picture" : "the camera angle, framing, horizon, the background, the structure under their feet") + ", and " + (two ? "each person's" : "her") +
       " position, size, pose, face, hair, body, clothes, tattoos and jewelry" + (sty ? " (their shapes and layout; only the colors, materials and rendering change to the style)" : "") + ". " +
@@ -1750,6 +1796,8 @@
         var pr = await window.BADDIES_SCENE_PLATE(pst.w, pst.h, { x: frameOf()[2], duo: !!state["with"] }); if (!pr || !pr.blob) throw new Error("Couldn't capture the 3D scene.");
         if (!pr.box || pr.box.x1 < 0 || pr.box.x0 > pst.w || pr.box.y1 < 0 || pr.box.y0 > pst.h) throw new Error("She is out of the 3D view. Frame her in the 3D preview first, then Generate.");
         blobs.plate = new File([pr.blob], "scene-plate.png", { type: "image/png" }); pst.placeBox = Object.assign({ duo: !!state["with"] }, pr.box); if (pst.two) pst.placeBox.him = withIsMale(state["with"]) ? 1.06 : 1.0;
+        var lay = ""; try { lay = await plateLayout(pr.blob, pr.box, pst.w, pst.h); } catch (e) { lay = ""; }
+        pst.prompt = pst.prompt.replace("[[LAYOUT]]", lay);
       }
       if (poseMatch() && state.view !== "cam") {
         if (!window.BADDIES_POSE_SNAPSHOT) throw new Error("The 3D preview isn't ready yet, so the pose can't be captured. Wait a moment and try again.");
