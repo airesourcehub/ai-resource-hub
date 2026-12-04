@@ -1219,6 +1219,10 @@ function init() {
     }
     // ---- pose presets and custom (dragged) hands and feet
     if (cust) { if (cust.hr) ik("r", v3(...cust.hr)); if (cust.hl) ik("l", v3(...cust.hl)); }
+    else if (armed && curHold === "side" && !curRig && !cust) {   // gun hanging at her side: arms clear her hips (straight-down arms sank into wide hips), gun hand a little away from the thigh
+      const tr = snapHand(v3(...(window.BADDIES_SIDE_HR || [-0.26, 0.8, 0.05])), -1, 0.075), tl = snapHand(v3(0.26, 0.84, 0.02), 1, 0.045);
+      ik("r", tr, 0.5, [0.4, -0.7, -1]); ik("l", tl, 0.5, [0.4, -0.7, -1]);
+    }
     else if (PR.hr && !curRig && !(armed && curHold === "side")) {   // a gun held at her side keeps its own hands; slung, her arms pose freely
       const sh = v3(PR.handFollow ? (PR.pdx || 0) : 0, 0, 0);
       const tr = v3(...PR.hr).add(sh), tl = PR.hl ? v3(...PR.hl).add(sh) : null;
