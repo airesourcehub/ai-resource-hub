@@ -1433,7 +1433,7 @@ function init() {
     kneel: { pdy: -0.38, fl: [0, 0, 0.3], fr: [0, 0.02, -0.4], kneelR: true, hl: [0.14, 0.62, 0.36], hr: [-0.26, 0.62, 0.05], pole: [0.7, -0.5, -0.5], elbow: 0.6, lean: 6, roll: -4, headTilt: 6, shoulders: 3, curl: 0.45, wl: [0, 0, -0.3] },
     sit: { seat: "chair", fl: [0.0, 0, 0.38], fr: [-0.08, 0, 0.4], knee: 0.15, hr: [-0.36, 0.6, 0.02], hl: [0.2, 0.61, 0.3], pole: [0.6, -0.6, -0.6], elbow: 0.6, lean: -4, roll: -4, headTilt: 6, shoulders: 3, curl: 0.5, wr: [0, 0, 0.3], wl: [0.3, 0, 0] },
     sitfloor: { seat: "floor", fl: [0.1, 0, 0.55], fr: [-0.12, 0, 0.62], knee: 0.35, hr: [-0.28, 0.06, -0.28], hl: [0.28, 0.06, -0.26], pole: [0.2, 0.3, 1], elbow: 0.3, lean: -14, headTilt: 5, roll: -3, curl: 0.2 },
-    allfours:{ pdy: -0.42, pitch: 88, pelvisK: 0.55, headUp: 70, hr: [-0.17, 0.03, 0.45], hl: [0.17, 0.03, 0.45], elbow: 0.3, fl: [0.03, 0, -0.38], fr: [-0.03, 0, -0.38], knee: 0.1, footPitch: 1.2 },
+    allfours: { pdy: -0.42, pitch: 82, pelvisK: 0.5, headUp: 60, hr: [-0.19, 0.03, 0.43], hl: [0.17, 0.03, 0.47], elbow: 0.3, pole: [0.4, 0.2, -1], fl: [0.05, 0, -0.38], fr: [-0.05, 0, -0.36], knee: 0.15, footPitch: 1.2, headTilt: -8, roll: 3, curl: 0.15 },
     sitcross: { seat: "floor", fl: [-0.2, 0.04, 0.24], fr: [0.2, 0.05, 0.28], knee: 1.4, hr: [-0.3, 0.2, 0.3], hl: [0.3, 0.2, 0.3], pole: [0.7, -0.4, -0.4], elbow: 0.5, lean: 6, headTilt: -6, roll: 3, shoulders: 4, curl: 0.5, wl: [0.5, 0, 0], wr: [0.5, 0, 0] }
   };
   let lastTargets = null, curSeat = null;
