@@ -328,8 +328,14 @@
   // describing the picture part by part kept the angle in 4 of 4 tests, both straight down and at ~35 degrees
   function topDownPlace() {
     var p = camPitch();
-    if (state.bg !== "sigbridge" || p === null || p > -13) return "";
+    if (state.bg !== "sigbridge" || p === null || (p > -13 && p < -2)) return "";
     var two = !!state["with"];
+    if (p >= -2) {   // level or looking up from the arch top: the picture is sky behind them; naming the city far below made the edit raise the horizon and add a skyline
+      var c = window.BADDIES_CAMERA(), hzp = Math.round(100 * (0.5 - 0.5 * Math.tan(-p * Math.PI / 180) / Math.tan((c.fov || 28) * Math.PI / 360)));
+      return "What the picture shows: " + (two ? "they stand" : "she stands") + " on the smooth white concrete top of a bridge arch high in the air (the white surface at the bottom, with a thin glowing cyan LED line along its edges), seen from low down; " +
+        "behind and above " + (two ? "them" : "her") + " is open sky all the way down to the horizon line " + (hzp >= 100 ? "below the bottom of the picture" : "at " + hzp + "% down from the top of the picture") +
+        ". The city, the bay and the rest of the bridge are far below and out of this view: do not add any skyline, buildings, water, roads or bridge arches above the horizon line";
+    }
     return "What the picture shows" + (p <= -55 ? ", seen from straight above" : "") + ": the white band with a thin glowing cyan LED line along each edge is the smooth white concrete top of a bridge arch high in the air, where " + (two ? "they stand" : "she stands") +
       "; keep it one plain white surface exactly the shape, size and direction it is in the picture. The other white arches with cyan edges and their fans of thin white steel cables are exactly where they are in the picture, the same size: keep each one and do not add any. " +
       "Any grey band with white lane markings is a highway deck far below: keep it exactly where it is. Everything else is the ground of downtown Miami far below: keep every street, highway, parking lot, building and patch of water exactly where it is in the picture, with the same layout, only make it look like real streets and rooftops seen from high above. " +
