@@ -1077,9 +1077,14 @@
       renderChars(); sync();
     });
     $("bdMore").addEventListener("click", loadMine);
+    $("bdSelect").addEventListener("click", function () { selOn = true; sel = {}; selSync(); });
+    $("bdSelCancel").addEventListener("click", selEnd);
+    $("bdSelAll").addEventListener("click", function () { state.mine.forEach(function (c) { if (!c.pending) sel[String(c.id)] = true; }); selSync(); });
+    $("bdSelDel").addEventListener("click", delSelected);
     $("bdWall").addEventListener("click", function (e) {
       var t = e.target.closest(".bd-tile"); if (!t) return;
       var c = state.mine.filter(function (x) { return String(x.id) === t.getAttribute("data-id"); })[0]; if (!c) return;
+      if (selOn) { e.stopPropagation(); if (!c.pending) { var k = String(c.id); sel[k] = !sel[k]; selSync(); } return; }
       if (e.target.closest("[data-act=recreate]")) { e.stopPropagation(); recreate(c); return; }
       if (c.status === "done") openViewer(c, t.getAttribute("data-url"));
     });
@@ -1937,6 +1942,27 @@
     renderMine();
   }
 
+  var selOn = false, sel = {};
+  function selSync() {
+    var ids = Object.keys(sel).filter(function (k) { return sel[k]; }), n = ids.length;
+    $("bdWallBar").hidden = !(state.user && state.mine.some(function (c) { return !c.pending; }));
+    $("bdWall").classList.toggle("is-selecting", selOn);
+    $("bdSelect").hidden = selOn; $("bdSelAll").hidden = !selOn; $("bdSelCancel").hidden = !selOn; $("bdSelDel").hidden = !selOn; $("bdSelCount").hidden = !selOn;
+    $("bdSelCount").textContent = n ? n + " selected" : "Tap pictures to select them";
+    $("bdSelDel").disabled = !n; $("bdSelDel").textContent = n ? "Delete " + n : "Delete";
+    each(document.querySelectorAll("#bdWall .bd-tile"), function (t) { t.classList.toggle("is-sel", !!sel[t.getAttribute("data-id")]); });
+  }
+  function selEnd() { selOn = false; sel = {}; selSync(); }
+  async function delSelected() {
+    var ids = Object.keys(sel).filter(function (k) { return sel[k]; }); if (!ids.length) return;
+    if (!confirm("Delete " + ids.length + " Baddie" + (ids.length > 1 ? "s" : "") + " from your list? This can't be undone.")) return;
+    $("bdSelDel").disabled = true; $("bdSelDel").textContent = "Deleting…";
+    var real = ids.filter(realId);
+    try { if (client && real.length) { var r = await client.from("baddies").delete().in("id", real); if (r.error) throw r.error; } }
+    catch (e) { hint("Couldn't delete them. Try again.", true); selSync(); return; }
+    state.mine = state.mine.filter(function (c) { return ids.indexOf(String(c.id)) < 0; });
+    selEnd(); renderMine();
+  }
   function renderMine() {
     var wall = $("bdWall"); wall.innerHTML = "";
     $("bdEmpty").hidden = !(state.user && !state.mine.length);
@@ -1944,11 +1970,13 @@
       if (c.status === "done" && c.urls && c.urls.length) c.urls.forEach(function (u) { wall.appendChild(tile(c, u)); });
       else wall.appendChild(tile(c, null));
     });
+    selSync();
   }
   function tile(c, url) {
     var t = document.createElement("div");
     t.className = "bd-tile" + (c.pending ? " is-pending" : "") + (c.status === "error" ? " is-error" : "") + ((c.w || 832) > (c.h || 1216) ? " is-wide" : "");
     t.setAttribute("data-id", c.id);
+    if (!c.pending) { var ck = document.createElement("span"); ck.className = "bd-tile-check"; ck.setAttribute("aria-hidden", "true"); t.appendChild(ck); }
     t.style.aspectRatio = (c.w || 832) + " / " + (c.h || 1216);
     if (url) {
       t.setAttribute("data-url", url);
@@ -1961,6 +1989,7 @@
     } else {
       t.innerHTML = '<div class="bd-tile-body"><div class="bd-spin"></div><strong>' + esc(c.name || "Baddie") + '</strong><p class="bd-stage-txt">' + esc(c.stage || "Working…") + '</p><div class="bd-bar"><i style="width:' + (c.progress || 2) + '%"></i></div></div>';
     }
+    if (!c.pending && !t.querySelector(".bd-tile-check")) { var ck2 = document.createElement("span"); ck2.className = "bd-tile-check"; ck2.setAttribute("aria-hidden", "true"); t.appendChild(ck2); }
     return t;
   }
   function updateTile(c) {

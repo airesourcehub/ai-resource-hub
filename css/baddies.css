@@ -105,7 +105,7 @@
 .bd-viewer-box { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 0; width: min(1280px, 100%); max-height: calc(100vh - 40px); background: var(--color-surface); border-radius: 20px; overflow: hidden; }
 .bd-viewer-img { background: #0b0b0e; display: grid; place-items: center; min-height: 0; }
 .bd-viewer-img img { max-width: 100%; max-height: calc(100vh - 40px); object-fit: contain; display: block; }
-.bd-viewer-side { padding: 22px 18px; overflow: auto; }
+.bd-viewer-side { padding: 22px 18px; overflow-y: auto; min-height: 0; max-height: calc(100vh - 40px); }
 .bd-viewer-side h3 { margin: 0 32px 2px 0; font-size: 1.2rem; }
 .bd-viewer-when { margin: 0 0 14px; font-size: 0.78rem; color: var(--color-text-muted); }
 .bd-viewer-specs { list-style: none; margin: 0 0 16px; padding: 0; font-size: 0.8rem; }
@@ -240,3 +240,18 @@
 .bd-hq-acts { display: flex; gap: 8px; }
 .bd-hq-acts .btn { padding: 6px 12px; font-size: 0.78rem; }
 .bd-hq-x { position: absolute; top: 6px; right: 8px; border: 0; background: transparent; color: #fff; font-size: 1.4rem; cursor: pointer; line-height: 1; }
+
+/* the viewer's side column scrolls on short screens, so Delete is always reachable */
+.bd-viewer-box { overflow: hidden; }
+.bd-viewer-acts .btn { padding-top: 9px; padding-bottom: 9px; }
+/* select several Baddies to delete */
+.bd-wall-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0 10px; background: var(--color-bg, #0b0b0e); }
+.bd-sel-count { font-size: 0.82rem; color: var(--color-text-muted); margin-right: auto; }
+.bd-wall.is-selecting .bd-tile { cursor: pointer; }
+.bd-wall.is-selecting .bd-tile-re { display: none; }
+.bd-tile-check { display: none; position: absolute; top: 10px; left: 10px; z-index: 3; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; background: rgba(0,0,0,.45); box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+.bd-wall.is-selecting .bd-tile:not(.is-pending) .bd-tile-check { display: block; }
+.bd-tile.is-sel { outline: 3px solid #f97316; outline-offset: -3px; }
+.bd-tile.is-sel .bd-tile-check { background: #f97316; border-color: #f97316; }
+.bd-tile.is-sel .bd-tile-check::after { content: ""; position: absolute; left: 7px; top: 3px; width: 7px; height: 12px; border: solid #fff; border-width: 0 3px 3px 0; transform: rotate(45deg); }
+.bd-tile.is-sel img { opacity: 0.8; }

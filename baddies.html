@@ -22,7 +22,7 @@
 <meta name="description" content="Design your own Baddie character on your GPU: pick skin tone, height, body shape and how exaggerated the curves are, then outfit, tattoos and a real-world weapon. Turnaround sheets in one click." />
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/video.css" />
-<link rel="stylesheet" href="css/baddies.css?v=20261203hq17" />
+<link rel="stylesheet" href="css/baddies.css?v=20261203hq30" />
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
@@ -237,6 +237,13 @@
     <div class="bd-empty" id="bdEmpty" hidden>
       <p>No Baddies yet. Set her up on the left and press <strong>Generate</strong>.</p>
     </div>
+    <div class="bd-wall-bar" id="bdWallBar" hidden>
+      <button type="button" class="btn btn-secondary btn-sm" id="bdSelect">Select</button>
+      <span class="bd-sel-count" id="bdSelCount" hidden></span>
+      <button type="button" class="btn btn-secondary btn-sm" id="bdSelAll" hidden>Select all</button>
+      <button type="button" class="btn btn-secondary btn-sm bd-danger" id="bdSelDel" hidden disabled>Delete</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="bdSelCancel" hidden>Cancel</button>
+    </div>
     <div class="bd-wall" id="bdWall"></div>
     <div class="bd-more"><button type="button" class="btn btn-secondary" id="bdMore" hidden>Load more</button></div>
     </div>
@@ -292,7 +299,7 @@
 <script src="js/render-status.js"></script>
 <script src="js/baddies-thumbs.js?v=20261129m"></script>
 <script src="js/influencer-presets.js?v=20261127a"></script>
-<script src="js/baddies.js?v=20261203hq29"></script>
+<script src="js/baddies.js?v=20261203hq30"></script>
 <script type="module" src="js/baddies-3d.js?v=20261203hq19"></script>
 </body>
 </html>
