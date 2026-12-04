@@ -1921,8 +1921,11 @@
   }
 
   // ------------------------------------------------------------ my baddies
+  var mineGen = 0, mineBusy = false;
   async function loadMine() {
-    if (!client || !state.user) return;
+    if (!client || !state.user || mineBusy) return;   // one load at a time: two overlapping loads (login fires twice) showed every Baddie twice
+    var gen = mineGen; mineBusy = true;
+    try {
     var res = await client.from("baddies").select("id, name, settings, view, model, prompt, job_id, favorite, created_at")
       .eq("user_id", state.user.id).order("created_at", { ascending: false }).range(state.offset, state.offset + PAGE - 1);
     var rows = res.data || [], ids = rows.map(function (r) { return r.job_id; }).filter(Boolean), jobs = {};
@@ -1930,7 +1933,10 @@
       var jr = await client.from("image_jobs").select("id, status, urls, width, height, error").in("id", ids);
       (jr.data || []).forEach(function (j) { jobs[j.id] = j; });
     }
+    if (gen !== mineGen) return;   // the user changed (or the list was reset) while this was loading
+    var have = {}; state.mine.forEach(function (c) { have[String(c.id)] = 1; });
     rows.forEach(function (r) {
+      if (have[String(r.id)]) return;
       var j = jobs[r.job_id] || {}, V = VIEWS[r.view] || VIEWS.full;
       r.status = j.status || "queued"; r.urls = j.urls || []; r.error = j.error;
       r.w = j.width || V.w; r.h = j.height || V.h;
@@ -1940,6 +1946,7 @@
     state.offset += rows.length;
     $("bdMore").hidden = rows.length < PAGE;
     renderMine();
+    } finally { if (gen === mineGen) mineBusy = false; }
   }
 
   var selOn = false, sel = {};
@@ -2109,7 +2116,10 @@
 
   // ------------------------------------------------------------ user + gpu
   function setUser(u) {
-    state.user = u; state.mine = []; state.offset = 0;
+    var same = state.user && u && state.user.id === u.id;
+    state.user = u;
+    if (same) return;   // the same login reported again (session restore + auth event): keep the list as it is
+    mineGen++; mineBusy = false; state.mine = []; state.offset = 0;
     $("bdSignin").hidden = !!u;
     $("bdGo").firstChild.nodeValue = u ? "Generate " : "Log in to generate ";
     renderMine();
