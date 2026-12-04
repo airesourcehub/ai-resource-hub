@@ -1167,6 +1167,7 @@ function init() {
     holder.updateMatrixWorld(true);
     const feet0 = { l: bonePos("foot_l"), r: bonePos("foot_r") }, footQ0 = { l: worldQ("foot_l"), r: worldQ("foot_r") };
     const PR = Object.assign({}, POSE_PRESETS[preset] || {}, ((window.BADDIES_POSE_TUNE || {})[preset]) || {});   // TUNE: live tweaks while dialling poses in
+    if (armed && hold !== "sling" && PR.armed) Object.assign(PR, PR.armed);   // gun in her hands: a ready stance (support foot forward, soft knees, slight lean)
     const cust = preset === "custom" ? PZ.custom : null;
     const seatType = PZ.seat && PZ.seat !== "none" && (preset === "custom" || preset === "sit") ? PZ.seat : (PR.seat || null);
     curSeat = seatType && SEATS[seatType] != null ? { type: seatType, h: SEATS[seatType] } : null;
@@ -1422,7 +1423,7 @@ function init() {
   const POSE_PRESETS = {
     // 2026-12-04: weight on one leg (roll = hip tilt, shoulders tip the other way, head tilts), elbows back (pole),
     // hands snapped onto her real hip/thigh surface (snap) so they rest on her at any body shape, fingers relaxed
-    hold:    { hr: [-0.25, 0.86, 0.02], hl: [0.25, 0.88, 0.04], snap: 0.04, pole: [0.4, -0.6, -1], elbow: 0.5, roll: 7, pdx: 0.04, handFollow: true, fr: [0.05, 0, 0.07], shoulders: 3, headTilt: -5, curl: 0.35 },
+    hold:    { hr: [-0.25, 0.86, 0.02], hl: [0.25, 0.88, 0.04], snap: 0.04, pole: [0.4, -0.6, -1], elbow: 0.5, roll: 7, pdx: 0.04, handFollow: true, fr: [0.05, 0, 0.07], shoulders: 3, headTilt: -5, curl: 0.35, armed: { roll: 6, pdx: 0.035, pdy: -0.035, fl: [0.03, 0, 0.14], fr: [-0.02, 0, -0.04], lean: 5, headTilt: -3 } },
     hips:    { hr: [-0.2, 1.03, 0.01], hl: [0.2, 1.03, 0.01], snap: 0.03, pole: [0.75, -0.15, -1.2], roll: 9, pdx: 0.05, handFollow: true, fr: [0.05, 0, 0.07], shoulders: 5, headTilt: -7, curl: 0.3, wl: [0, 0, -0.5], wr: [0, 0, 0.5] },
     hippop:  { hr: [-0.25, 0.86, 0.02], hl: [0.2, 1.06, 0.0], snap: 0.025, pole: [0.75, -0.15, -1.2], roll: 11, pdx: 0.06, pdy: -0.02, handFollow: true, fr: [0.08, 0, 0.09], shoulders: 5, headTilt: -8, curl: 0.3, wl: [0, 0, -0.6] },
     lookback: { yaw: 0.5, head: 0.75, headTilt: -6, roll: -8, pdx: -0.05, fl: [-0.04, 0, 0.07], handFollow: true, hl: [0.15, 1.05, -0.04], hr: [-0.24, 0.8, -0.05], pole: [0.75, -0.15, -1.2], shoulders: 4, curl: 0.3, wl: [0, 0, -0.5], wr: [0, 0, 0.3] },
