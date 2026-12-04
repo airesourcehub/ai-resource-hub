@@ -1425,16 +1425,16 @@ function init() {
     hold:    { hr: [-0.25, 0.86, 0.02], hl: [0.25, 0.88, 0.04], snap: 0.04, pole: [0.4, -0.6, -1], elbow: 0.5, roll: 7, pdx: 0.04, handFollow: true, fr: [0.05, 0, 0.07], shoulders: 3, headTilt: -5, curl: 0.35 },
     hips:    { hr: [-0.2, 1.03, 0.01], hl: [0.2, 1.03, 0.01], snap: 0.03, pole: [0.75, -0.15, -1.2], roll: 9, pdx: 0.05, handFollow: true, fr: [0.05, 0, 0.07], shoulders: 5, headTilt: -7, curl: 0.3, wl: [0, 0, -0.5], wr: [0, 0, 0.5] },
     hippop:  { hr: [-0.25, 0.86, 0.02], hl: [0.2, 1.06, 0.0], snap: 0.025, pole: [0.75, -0.15, -1.2], roll: 11, pdx: 0.06, pdy: -0.02, handFollow: true, fr: [0.08, 0, 0.09], shoulders: 5, headTilt: -8, curl: 0.3, wl: [0, 0, -0.6] },
-    lookback:{ yaw: 0.55, head: 0.65, fr: [0, 0, 0.06] },
+    lookback: { yaw: 0.5, head: 0.75, headTilt: -6, roll: -8, pdx: -0.05, fl: [-0.04, 0, 0.07], handFollow: true, hl: [0.2, 1.03, 0.01], hr: [-0.25, 0.86, 0.02], snap: 0.03, pole: [0.75, -0.15, -1.2], shoulders: 4, curl: 0.3, wl: [0, 0, -0.5] },
     crossed: { hr: [0.13, 1.06, 0.18], hl: [-0.13, 1.09, 0.16], pole: [0.5, -1, 0.6], roll: 6, pdx: 0.035, fr: [0.04, 0, 0.05], headTilt: -5, curl: 1.0, wl: [0, 1.3, 0], wr: [0, -1.3, 0] },
     peace:   { hr: [-0.17, 1.4, 0.12], hl: [0.2, 1.03, 0.01], pole: [0.6, -0.7, 0.3], roll: -7, pdx: -0.04, handFollow: true, fl: [-0.05, 0, 0.06], shoulders: 3, headTilt: 8 },   // V-sign beside her cheek, not over the eye
-    walk:    { fr: [0, 0, 0.2], fl: [0, 0.035, -0.17], pdy: -0.03, hr: [-0.16, 0.86, -0.12], hl: [0.17, 0.86, 0.16] },
-    squat:   { pdy: -0.36, fl: [0.09, 0, 0.02], fr: [-0.09, 0, 0.02], knee: 0.9, hr: [-0.22, 0.58, 0.3], hl: [0.22, 0.58, 0.3] },
-    kneel:   { pdy: -0.38, fl: [0, 0, 0.3], fr: [0, 0.02, -0.4], kneelR: true },
-    sit:     { seat: "chair", fl: [0.03, 0, 0.36], fr: [-0.03, 0, 0.36], hr: [-0.15, 0.6, 0.24], hl: [0.15, 0.6, 0.24], elbow: 1.0, knee: 0.12 },
-    sitfloor:{ seat: "floor", fl: [0.07, 0, 0.5], fr: [-0.07, 0, 0.52], hr: [-0.16, 0.44, 0.34], hl: [0.16, 0.44, 0.32], elbow: 0.9, knee: 0.25 },
+    walk: { fr: [0.02, 0, 0.2], fl: [-0.01, 0.05, -0.16], pdy: -0.03, hr: [-0.2, 1.03, 0.01], hl: [0.27, 0.86, 0.16], pole: [0.5, -0.6, -0.6], elbow: 0.4, roll: 5, yaw: 0.15, head: -0.12, shoulders: 3, curl: 0.4, wr: [0, 0, 0.5] },
+    squat: { pdy: -0.36, fl: [0.13, 0, 0.02], fr: [-0.13, 0, 0.02], knee: 1.0, lean: 10, hr: [-0.38, 0.6, 0.3], hl: [0.38, 0.6, 0.3], pole: [0.8, -0.4, -0.4], elbow: 0.6, headTilt: -5, head: 0.05, curl: 0.5, wl: [0, 0, -0.4], wr: [0, 0, 0.4] },
+    kneel: { pdy: -0.38, fl: [0, 0, 0.3], fr: [0, 0.02, -0.4], kneelR: true, hl: [0.14, 0.62, 0.36], hr: [-0.26, 0.62, 0.05], pole: [0.7, -0.5, -0.5], elbow: 0.6, lean: 6, roll: -4, headTilt: 6, shoulders: 3, curl: 0.45, wl: [0, 0, -0.3] },
+    sit: { seat: "chair", fl: [0.0, 0, 0.38], fr: [-0.08, 0, 0.4], knee: 0.15, hr: [-0.36, 0.6, 0.02], hl: [0.2, 0.61, 0.3], pole: [0.6, -0.6, -0.6], elbow: 0.6, lean: -4, roll: -4, headTilt: 6, shoulders: 3, curl: 0.5, wr: [0, 0, 0.3], wl: [0.3, 0, 0] },
+    sitfloor: { seat: "floor", fl: [0.1, 0, 0.55], fr: [-0.12, 0, 0.62], knee: 0.35, hr: [-0.28, 0.06, -0.28], hl: [0.28, 0.06, -0.26], pole: [0.2, 0.3, 1], elbow: 0.3, lean: -14, headTilt: 5, roll: -3, curl: 0.2 },
     allfours:{ pdy: -0.42, pitch: 88, pelvisK: 0.55, headUp: 70, hr: [-0.17, 0.03, 0.45], hl: [0.17, 0.03, 0.45], elbow: 0.3, fl: [0.03, 0, -0.38], fr: [-0.03, 0, -0.38], knee: 0.1, footPitch: 1.2 },
-    sitcross:{ seat: "floor", fl: [-0.2, 0.04, 0.24], fr: [0.2, 0.05, 0.28], hr: [-0.2, 0.3, 0.3], hl: [0.2, 0.3, 0.3], elbow: 0.9, knee: 1.4 }
+    sitcross: { seat: "floor", fl: [-0.2, 0.04, 0.24], fr: [0.2, 0.05, 0.28], knee: 1.4, hr: [-0.3, 0.2, 0.3], hl: [0.3, 0.2, 0.3], pole: [0.7, -0.4, -0.4], elbow: 0.5, lean: 6, headTilt: -6, roll: 3, shoulders: 4, curl: 0.5, wl: [0.5, 0, 0], wr: [0.5, 0, 0] }
   };
   let lastTargets = null, curSeat = null;
   // seat top heights in body space (model 1.60 m); the pelvis bone sits ~0.1 above the seat
