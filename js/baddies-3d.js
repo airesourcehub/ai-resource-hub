@@ -1218,7 +1218,7 @@ function init() {
     }
     // ---- pose presets and custom (dragged) hands and feet
     if (cust) { if (cust.hr) ik("r", v3(...cust.hr)); if (cust.hl) ik("l", v3(...cust.hl)); }
-    else if (PR.hr && !curRig) {
+    else if (PR.hr && !curRig && !(preset === "hold" && armed)) {   // "hold" with a weapon keeps the gun's own hands
       const sh = v3(PR.handFollow ? (PR.pdx || 0) : 0, 0, 0);
       const tr = v3(...PR.hr).add(sh), tl = PR.hl ? v3(...PR.hl).add(sh) : null;
       if (PR.snap != null) { snapHand(tr, -1, PR.snap); if (tl) snapHand(tl, 1, PR.snap); }   // hands rest on her actual body (it changes width with the body sliders)
@@ -1420,12 +1420,14 @@ function init() {
   // Pose presets (body space: model 1.60 m, facing +Z, her right = -X). hr/hl = wrist targets,
   // fl/fr = foot offsets from standing, pdy = pelvis drop. Hands-busy presets sling the gun.
   const POSE_PRESETS = {
-    hold: {},
-    hips:    { hr: [-0.2, 0.98, 0.03], hl: [0.2, 0.98, 0.03], elbow: 1.4 },
-    hippop:  { hr: [-0.2, 0.98, 0.03], hl: [0.22, 1.0, 0.02], elbow: 1.4, pdx: 0.045, pdy: -0.02, fr: [0.06, 0, 0.07] },
+    // 2026-12-04: weight on one leg (roll = hip tilt, shoulders tip the other way, head tilts), elbows back (pole),
+    // hands snapped onto her real hip/thigh surface (snap) so they rest on her at any body shape, fingers relaxed
+    hold:    { hr: [-0.25, 0.86, 0.02], hl: [0.25, 0.88, 0.04], snap: 0.04, pole: [0.4, -0.6, -1], elbow: 0.5, roll: 7, pdx: 0.04, handFollow: true, fr: [0.05, 0, 0.07], shoulders: 3, headTilt: -5, curl: 0.35 },
+    hips:    { hr: [-0.2, 1.03, 0.01], hl: [0.2, 1.03, 0.01], snap: 0.03, pole: [0.75, -0.15, -1.2], roll: 9, pdx: 0.05, handFollow: true, fr: [0.05, 0, 0.07], shoulders: 5, headTilt: -7, curl: 0.3, wl: [0, 0, -0.5], wr: [0, 0, 0.5] },
+    hippop:  { hr: [-0.25, 0.86, 0.02], hl: [0.2, 1.06, 0.0], snap: 0.025, pole: [0.75, -0.15, -1.2], roll: 11, pdx: 0.06, pdy: -0.02, handFollow: true, fr: [0.08, 0, 0.09], shoulders: 5, headTilt: -8, curl: 0.3, wl: [0, 0, -0.6] },
     lookback:{ yaw: 0.55, head: 0.65, fr: [0, 0, 0.06] },
-    crossed: { hr: [0.13, 1.13, 0.15], hl: [-0.13, 1.1, 0.16], elbow: 0.6 },
-    peace:   { hr: [-0.19, 1.4, 0.07], hl: [0.2, 0.98, 0.03], elbow: 1.3 },   // V-sign beside her cheek, not over the eye
+    crossed: { hr: [0.13, 1.06, 0.18], hl: [-0.13, 1.09, 0.16], pole: [0.5, -1, 0.6], roll: 6, pdx: 0.035, fr: [0.04, 0, 0.05], headTilt: -5, curl: 1.0, wl: [0, 1.3, 0], wr: [0, -1.3, 0] },
+    peace:   { hr: [-0.17, 1.4, 0.12], hl: [0.2, 1.03, 0.01], pole: [0.6, -0.7, 0.3], roll: -7, pdx: -0.04, handFollow: true, fl: [-0.05, 0, 0.06], shoulders: 3, headTilt: 8 },   // V-sign beside her cheek, not over the eye
     walk:    { fr: [0, 0, 0.2], fl: [0, 0.035, -0.17], pdy: -0.03, hr: [-0.16, 0.86, -0.12], hl: [0.17, 0.86, 0.16] },
     squat:   { pdy: -0.36, fl: [0.09, 0, 0.02], fr: [-0.09, 0, 0.02], knee: 0.9, hr: [-0.22, 0.58, 0.3], hl: [0.22, 0.58, 0.3] },
     kneel:   { pdy: -0.38, fl: [0, 0, 0.3], fr: [0, 0.02, -0.4], kneelR: true },
