@@ -319,6 +319,7 @@
       "Seen from straight above, " + are + " small in the frame and strongly foreshortened (you see the tops of the heads and shoulders most), standing on the surface under their feet, and everything that fills the picture around " + who + " is the structure and the ground far below, exactly as laid out in the picture. ";
     if (c.pitch <= -13) return "CAMERA ANGLE, most important: a high-angle drone photo looking down at " + who + " from above, about " + deg + " degrees below the horizon. Keep exactly this downward angle and this framing: do not tilt the camera up. " +
       "The top edge of the picture is still the ground far below (city streets, highways and rooftops seen from above), not sky: there is no sky and no horizon anywhere in this picture, do not add any. ";
+    if (c.pitch >= 5) return "CAMERA ANGLE, most important: a low-angle photo looking up at " + who + " from below, about " + Math.round(c.pitch) + " degrees above the horizon. Keep exactly this upward angle and this framing: do not lower the camera, do not tilt it down and do not raise the horizon; behind " + who + " there is mostly open sky. ";
     if (c.pitch <= -5) return "CAMERA ANGLE, most important: a slightly high-angle photo looking down at " + who + ", about " + deg + " degrees below the horizon. Keep exactly this angle, this framing and the horizon exactly where it is in the picture. ";
     return "";
   }
@@ -370,7 +371,7 @@
     merged.forEach(function (sg, k) {
       var pc = Math.max(1, Math.round((sg.e - sg.s) / ch * 100)), where = k === 0 ? "the top " + pc + "%" : k === merged.length - 1 ? "the bottom " + pc + "%" : "the next " + pc + "%";
       var hasFeet = feet >= sg.s / ch - 0.02 && feet <= sg.e / ch + 0.02, t;
-      if (sg.k === "S") t = "is open sky above the horizon";
+      if (sg.k === "S") t = "is open sky only" + (k < merged.length - 1 ? ", with the horizon line exactly at its lower edge, " + Math.round(sg.e / ch * 100) + "% down from the top of the picture (keep the horizon exactly that low; no city, buildings, water, bridge arches or ground above that line)" : "");
       else if (sg.k === "W") t = hasFeet ? "is the smooth white concrete top of the bridge arch where " + (two ? "they stand" : "she stands") + ", a plain white surface with a thin glowing cyan LED line along each edge"
         : "is white concrete of the bridge exactly as drawn (the side or another part of the arches), with any cyan LED lines exactly where they are";
       else if (sg.k === "M") t = "is the ground far below with parts of the white bridge (arches, cables or the edge of the arch top" + (hasFeet ? " where " + (two ? "they stand" : "she stands") : "") + ") crossing it, every piece exactly where and as large as it is in the picture";
