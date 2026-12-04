@@ -1796,6 +1796,7 @@
         var pr = await window.BADDIES_SCENE_PLATE(pst.w, pst.h, { x: frameOf()[2], duo: !!state["with"] }); if (!pr || !pr.blob) throw new Error("Couldn't capture the 3D scene.");
         if (!pr.box || pr.box.x1 < 0 || pr.box.x0 > pst.w || pr.box.y1 < 0 || pr.box.y0 > pst.h) throw new Error("She is out of the 3D view. Frame her in the 3D preview first, then Generate.");
         blobs.plate = new File([pr.blob], "scene-plate.png", { type: "image/png" }); pst.placeBox = Object.assign({ duo: !!state["with"] }, pr.box); if (pst.two) pst.placeBox.him = withIsMale(state["with"]) ? 1.06 : 1.0;
+        try { var cz = window.BADDIES_CAMERA && window.BADDIES_CAMERA(); if (cz && isFinite(cz.pitch)) pst.placeBox.hz = +(0.5 - 0.5 * Math.tan(-cz.pitch * Math.PI / 180) / Math.tan((cz.fov || 28) * Math.PI / 360)).toFixed(3); } catch (e) {}   // horizon line for the server's best-match pick
         var lay = ""; try { lay = await plateLayout(pr.blob, pr.box, pst.w, pst.h); } catch (e) { lay = ""; }
         pst.prompt = pst.prompt.replace("[[LAYOUT]]", lay);
       }
