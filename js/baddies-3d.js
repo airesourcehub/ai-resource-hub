@@ -1408,8 +1408,9 @@ function init() {
       fwd = v3(0, -0.06, 1);
       const b = basisQ(fwd), mid = shR.clone().add(shL).multiplyScalar(0.5);
       G = mid.clone().add(v3(-0.01, -0.08, 0.44));
-      hr = G.clone().add(b.z.clone().multiplyScalar(-0.06 * k)).add(b.y.clone().multiplyScalar(-0.05 * k));
-      hl = hr.clone().add(v3(0.035, -0.015, 0.0));
+      const PO = window.BADDIES_PISTOL_OFS || [-0.06, -0.05, 0.035, -0.015, 0];   // wrist vs gun: back, down; support wrist: across, down, back
+      hr = G.clone().add(b.z.clone().multiplyScalar(PO[0] * k)).add(b.y.clone().multiplyScalar(PO[1] * k));
+      hl = hr.clone().add(v3(PO[2], PO[3], PO[4]));
       return { G, q: b.q, k, hr, hl };
     }
     const pocket = shR.clone().add(v3(0.06, -0.04, 0.07));
