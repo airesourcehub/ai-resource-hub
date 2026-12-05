@@ -2088,6 +2088,20 @@ function init() {
     return new THREE.Matrix4().copy(holder.matrixWorld).invert().multiply(skel.bones[i].matrixWorld).multiply(skel.boneInverses[i]).multiply(body.bindMatrix);
   }
   function ride(group, bone) { group.matrixAutoUpdate = false; group.matrix.copy(restToHolder(bone)); extras.add(group); return group; }
+  // like ride(), but the group follows the skinned surface at pt (current-shape bind space): flesh there blends the pelvis and thigh
+  // bones, so with a hip roll / weight shift a thigh-bone-only rider floated off her thigh
+  function rideSkin(group, bone, CS, pt) {
+    ride(group, bone);
+    try {
+      let bi = -1, bd = 1e9;
+      for (let i = 0; i < G.n; i++) { if (gArmJ(i) > 0.5 || G.R1[i * 4] > 0.5) continue; const dx = CS.cur[i * 3] - pt.x, dy = CS.cur[i * 3 + 1] - pt.y, dz = CS.cur[i * 3 + 2] - pt.z, d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; bi = i; } }
+      if (bi < 0) return group;
+      body.skeleton.update();
+      const act = skinnedPt(bi), pred = v3(CS.cur[bi * 3], CS.cur[bi * 3 + 1], CS.cur[bi * 3 + 2]).applyMatrix4(restToHolder(bone));
+      const d = act.sub(pred); if (d.length() < 0.25) group.matrix.premultiply(new THREE.Matrix4().makeTranslation(d.x, d.y, d.z));
+    } catch (e) {}
+    return group;
+  }
   // the outermost body point in a box (current shape): which = "front" (max z), "back" (min z), "left"/"right" (x)
   function extent(CS, box, which, legOnly) {
     let best = which === "back" || which === "right" ? 9 : -9, n = G.n;
@@ -2424,7 +2438,7 @@ function init() {
         const f = rbox(0.136, 0.048, 0.028, 0.01, cm); f.position.set(0, 0.05, sd * 0.004); f.rotation.x = -sd * 0.06; PG.add(f);
         const st = new THREE.Mesh(new THREE.BoxGeometry(0.124, 0.0025, 0.002), seamM); st.position.set(0, 0.031, sd * 0.0185); PG.add(st);
         for (const sx of [0]) { const sn = new THREE.Mesh(new THREE.CylinderGeometry(0.0052, 0.0058, 0.0035, 18), snapM); sn.rotation.x = Math.PI / 2; sn.position.set(sx, 0.036, sd * 0.0195); PG.add(sn); }
-        ride(g, sd > 0 ? "thigh_l" : "thigh_r");
+        rideSkin(g, sd > 0 ? "thigh_l" : "thigh_r", CS, v3(px - sd * 0.02, y0, zc));
       }
     }
     // ---- plate carrier
@@ -2519,7 +2533,8 @@ function init() {
         const gr = rbox(0.032, 0.08, 0.026, 0.008, std({ color: 0x1b1c1f, roughness: 0.6 })); gr.rotation.set(0, Math.PI / 2, -0.12); gr.position.set(-0.036, 0.11, -0.012); HG.add(gr);
         const sl = rbox(0.12, 0.028, 0.024, 0.005, std({ color: 0x232428, roughness: 0.35, metalness: 0.5 })); sl.rotation.y = Math.PI / 2; sl.position.set(-0.036, 0.07, 0.02); HG.add(sl);
       }
-      ride(g, "thigh_r");
+      rideSkin(g, "thigh_r", CS, v3(xo, y0, zc));
+      if (holsterM) holsterM = g.matrix.clone().multiply(HG.matrix).multiply(new THREE.Matrix4().makeTranslation(-0.036, 0.085, -0.004));
       for (const [a, b2] of [[0.6, 0.628], [0.735, 0.763]]) band("strap" + a, new THREE.Vector4(a, b2, -1, 1), (i) => botT(i) * (botJ(i) ? 1 : 0) + 0.0042, new THREE.Vector4(0.05, 0.05, 0.055, 0), { min: 0.002 });
     }
     // ---- puffer fur hood / hoodie hood + drawstrings
