@@ -1252,6 +1252,12 @@ function init() {
       if (curHold !== "side") for (const f of ["index", "middle", "ring", "pinky"]) { Z(f + "_01_l", GRIP_K[6]); Z(f + "_02_l", GRIP_K[7]); Z(f + "_03_l", GRIP_K[8]); }
       Z("thumb_02_r", GRIP_K[9]); Z("thumb_03_r", GRIP_K[10]); Z("thumb_02_l", GRIP_K[9]); Z("thumb_03_l", GRIP_K[10]);
     }
+    if (armed && curPistol && curRig) {   // two-hand pistol grip: gun hand turned into a fist round the grip, support fingers wrapped over it
+      const PF = window.BADDIES_PISTOL_FIST || [1.3, 0.6, -0.8, 0.7];
+      if (B.hand_r) B.hand_r.rotateX(PF[0]);
+      for (const f of ["index", "middle", "ring", "pinky"]) for (const k of ["01", "02", "03"]) { if (B[f + "_" + k + "_r"]) B[f + "_" + k + "_r"].rotateZ(PF[1]); if (B[f + "_" + k + "_l"]) B[f + "_" + k + "_l"].rotateZ(PF[3]); }
+      if (B.hand_l) B.hand_l.rotateX(PF[2]);
+    }
     if (preset === "peace" && !armed && B.hand_r) { B.hand_r.rotateX(-0.9); B.hand_r.rotateZ(0.8); }   // fingers up, palm to the camera
     if (preset === "peace" && !armed) {   // the V: index and middle straight and spread, ring and pinky curled, thumb folded over them
       for (const n of ["ring_01_r", "ring_02_r", "ring_03_r", "pinky_01_r", "pinky_02_r", "pinky_03_r"]) if (B[n]) B[n].rotateZ(1.5);
@@ -3172,7 +3178,7 @@ function init() {
   function placeWeapon(g, hold, pistol, w) {
     g.scale.setScalar(curGunK);
     if (curRig && curPistol) {   // a pistol sits in the hand where the arm actually reached (her arms can be shorter than the rig's aim point)
-      const W = bonePos("hand_r"), z = v3(0, 0, 1).applyQuaternion(curRig.q), y = v3(0, 1, 0).applyQuaternion(curRig.q), PG = window.BADDIES_PISTOL_GRIP || [0.07, 0.035];
+      const W = bonePos("hand_r"), z = v3(0, 0, 1).applyQuaternion(curRig.q), y = v3(0, 1, 0).applyQuaternion(curRig.q), PG = window.BADDIES_PISTOL_GRIP || [0.0, 0.06];
       g.position.copy(W).add(z.multiplyScalar(PG[0] * curRig.k)).add(y.multiplyScalar(PG[1] * curRig.k)); g.quaternion.copy(curRig.q); return;
     }
     if (curRig) { g.position.copy(curRig.G); g.quaternion.copy(curRig.q); return; }
