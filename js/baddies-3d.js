@@ -1257,6 +1257,8 @@ function init() {
       if (B.hand_r) B.hand_r.rotateX(PF[0]);
       for (const f of ["index", "middle", "ring", "pinky"]) for (const k of ["01", "02", "03"]) { if (B[f + "_" + k + "_r"]) B[f + "_" + k + "_r"].rotateZ(PF[1]); if (B[f + "_" + k + "_l"]) B[f + "_" + k + "_l"].rotateZ(PF[3]); }
       if (B.hand_l) B.hand_l.rotateX(PF[2]);
+      const TF = window.BADDIES_TRIGGER_FINGER || [-0.6, -0.7, -0.6];   // trigger discipline: index finger straight along the frame
+      ["index_01_r", "index_02_r", "index_03_r"].forEach((n, i) => { if (B[n]) B[n].rotateZ(TF[i]); });
     }
     if (preset === "peace" && !armed && B.hand_r) { B.hand_r.rotateX(-0.9); B.hand_r.rotateZ(0.8); }   // fingers up, palm to the camera
     if (preset === "peace" && !armed) {   // the V: index and middle straight and spread, ring and pinky curled, thumb folded over them
