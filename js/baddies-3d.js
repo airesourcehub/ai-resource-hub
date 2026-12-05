@@ -1407,7 +1407,7 @@ function init() {
     if (pistol) {
       fwd = v3(0, -0.06, 1);
       const b = basisQ(fwd), mid = shR.clone().add(shL).multiplyScalar(0.5);
-      G = mid.clone().add(v3(-0.01, -0.08, 0.44));
+      G = mid.clone().add(v3(...(window.BADDIES_PISTOL_G || [-0.01, -0.1, 0.38])));   // a little short of full reach: elbows soft, not locked
       const PO = window.BADDIES_PISTOL_OFS || [-0.06, -0.05, 0.035, -0.015, 0];   // wrist vs gun: back, down; support wrist: across, down, back
       hr = G.clone().add(b.z.clone().multiplyScalar(PO[0] * k)).add(b.y.clone().multiplyScalar(PO[1] * k));
       hl = hr.clone().add(v3(PO[2], PO[3], PO[4]));
@@ -3171,6 +3171,10 @@ function init() {
 
   function placeWeapon(g, hold, pistol, w) {
     g.scale.setScalar(curGunK);
+    if (curRig && curPistol) {   // a pistol sits in the hand where the arm actually reached (her arms can be shorter than the rig's aim point)
+      const W = bonePos("hand_r"), z = v3(0, 0, 1).applyQuaternion(curRig.q), y = v3(0, 1, 0).applyQuaternion(curRig.q), PG = window.BADDIES_PISTOL_GRIP || [0.07, 0.035];
+      g.position.copy(W).add(z.multiplyScalar(PG[0] * curRig.k)).add(y.multiplyScalar(PG[1] * curRig.k)); g.quaternion.copy(curRig.q); return;
+    }
     if (curRig) { g.position.copy(curRig.G); g.quaternion.copy(curRig.q); return; }
     // the grip sits in the right hand; the barrel points along where the hands point
     const hr = bonePos("hand_r"), hl = bonePos("hand_l");
