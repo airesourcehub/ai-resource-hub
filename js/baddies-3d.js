@@ -1253,7 +1253,7 @@ function init() {
       Z("thumb_02_r", GRIP_K[9]); Z("thumb_03_r", GRIP_K[10]); Z("thumb_02_l", GRIP_K[9]); Z("thumb_03_l", GRIP_K[10]);
     }
     if (armed && curPistol && curRig) {   // two-hand pistol grip: gun hand turned into a fist round the grip, support fingers wrapped over it
-      const PF = window.BADDIES_PISTOL_FIST || [1.3, 0.6, -0.8, 0.7];
+      const PF = window.BADDIES_PISTOL_FIST || [1.3, 0.6, 0, 0.7];
       if (B.hand_r) B.hand_r.rotateX(PF[0]);
       for (const f of ["index", "middle", "ring", "pinky"]) for (const k of ["01", "02", "03"]) { if (B[f + "_" + k + "_r"]) B[f + "_" + k + "_r"].rotateZ(PF[1]); if (B[f + "_" + k + "_l"]) B[f + "_" + k + "_l"].rotateZ(PF[3]); }
       if (B.hand_l) B.hand_l.rotateX(PF[2]);
