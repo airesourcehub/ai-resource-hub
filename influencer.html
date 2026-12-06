@@ -22,6 +22,7 @@
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/video.css" />
 <link rel="stylesheet" href="css/influencer.css?v=20261022c" />
+<link rel="stylesheet" href="css/voice.css?v=20261206a" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
 </head>
@@ -72,6 +73,7 @@
     <div class="inf-seg" role="tablist" aria-label="Mode">
       <button type="button" role="tab" class="is-on" data-pane="create" aria-selected="true">Create Influencer</button>
       <button type="button" role="tab" data-pane="motion" aria-selected="false">Motion</button>
+      <button type="button" role="tab" data-pane="voice" aria-selected="false" id="segVoice" hidden>Voice</button>
     </div>
 
     <div class="vs-scroll" id="paneCreate">
@@ -221,6 +223,64 @@
       </details>
     </div>
 
+    <div class="vs-scroll" id="paneVoice" hidden>
+      <p class="inf-mode-note">Give a character their own voice. Any character named the same as one of your saved voices gets a <strong>Voice</strong> button next to Turn to motion.</p>
+      <div class="v-char" id="vChar">
+        <img id="vCharImg" alt="" hidden />
+        <div class="v-char-txt"><strong id="vCharName">No character yet</strong><small id="vCharSub"></small></div>
+        <button type="button" class="m-slot-x" id="vCharClear" aria-label="Remove character">&times;</button>
+      </div>
+      <div class="v-picks" id="vPicks"></div>
+
+      <div class="inf-field">
+        <label for="vVoice" class="inf-row-lbl">Voice</label>
+        <select id="vVoice"></select>
+        <audio id="vPreview" controls preload="none" hidden></audio>
+        <small class="inf-field-note" id="vNoVoices" hidden>No saved voices yet. <a href="audio-studio.html?tool=voice">Save one in Audio Studio</a> (5–20 s of the person talking).</small>
+      </div>
+
+      <div class="inf-row">
+        <span class="inf-row-lbl">Make</span>
+        <div class="inf-seg-sm" id="vOutSeg">
+          <button type="button" data-out="video" class="is-on">Talking video</button>
+          <button type="button" data-out="audio">Voice only</button>
+        </div>
+      </div>
+
+      <div class="inf-field">
+        <label for="vScript" class="inf-row-lbl">Script</label>
+        <div class="v-starters" id="vStarters"><button type="button" data-s="ad">Commercial</button><button type="button" data-s="narr">Narration</button><button type="button" data-s="intro">Channel intro</button></div>
+        <textarea id="vScript" rows="6" maxlength="5000" placeholder="What should they say? e.g. Hey, it's Tomi Rose. Miami, this one's for you…"></textarea>
+        <small class="inf-field-note" id="vCount"></small>
+      </div>
+
+      <div class="inf-field" id="vSceneWrap">
+        <label for="vScene" class="inf-row-lbl">Scene notes <small>(optional)</small></label>
+        <input type="text" id="vScene" maxlength="300" placeholder="e.g. smiling, confident, gestures with her hands" />
+      </div>
+
+      <details class="m-more">
+        <summary>Voice settings</summary>
+        <div class="inf-row">
+          <span class="inf-row-lbl">Engine</span>
+          <div class="inf-seg-sm" id="vModelSeg">
+            <button type="button" data-model="chatterbox" class="is-on">Expressive</button>
+            <button type="button" data-model="chatterbox_turbo">Turbo</button>
+          </div>
+        </div>
+        <div class="inf-field" id="vEmoWrap"><label for="vEmo" class="inf-row-lbl">Emotion <output id="vEmoOut"></output></label><input type="range" id="vEmo" min="0.25" max="1.5" step="0.05" value="0.5" /></div>
+      </details>
+
+      <div class="blend-progress" id="vProg" hidden><div class="blend-progress-bar"><span id="vProgFill"></span></div><p class="blend-progress-label" id="vProgLabel"></p></div>
+      <div class="v-result" id="vResult" hidden></div>
+    </div>
+
+    <div class="inf-foot" id="voiceFoot" hidden>
+      <button type="button" class="btn btn-primary inf-generate" id="vGo">Make talking video <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8z"/></svg></button>
+      <button type="button" class="btn btn-danger btn-small" id="vCancel" hidden>Cancel</button>
+      <p class="inf-hint" id="vHint" role="status"></p>
+    </div>
+
     <div class="inf-foot" id="motionFoot" hidden>
       <button type="button" class="btn btn-primary inf-generate" id="mGenerateBtn">Generate <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8z"/></svg></button>
       <p class="inf-hint" id="mHint" role="status"></p>
@@ -341,6 +401,7 @@
         <div class="inf-viewer-acts">
           <button type="button" class="btn btn-primary" id="actAnimate">Turn to motion</button>
           <a class="btn btn-secondary" id="actLip" href="#">Make them talk</a>
+          <button type="button" class="btn btn-primary" id="vViewerBtn" hidden>Talk in their voice</button>
           <a class="btn btn-secondary" id="actShots" href="#">New shots</a>
           <button type="button" class="btn btn-secondary" id="actRecreate">Recreate</button>
           <a class="btn btn-secondary" id="actDownload" href="#" download>Download</a>
@@ -499,6 +560,9 @@
 <script src="js/auth-nav.js"></script>
 <script src="js/render-status.js"></script>
 <script src="js/influencer-presets.js?v=20261021a"></script>
-<script src="js/influencer.js?v=20261023a"></script>
+<script src="js/influencer.js?v=20261206a"></script>
+<script src="js/cloudinary-config.js"></script>
+<script src="js/voices.js?v=20261206a"></script>
+<script src="js/influencer-voice.js?v=20261206a"></script>
 </body>
 </html>

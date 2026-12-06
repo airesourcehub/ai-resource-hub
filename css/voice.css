@@ -1,0 +1,65 @@
+/* AI Resource Hub — saved voices: Voice button on characters, Voice tab, Audio Studio voices */
+
+/* Voice button sits just above "Turn to motion" (bottom-right), always visible on tiles that have a voice */
+.inf-tile .inf-tovoice {
+  position: absolute; right: 10px; bottom: 52px; z-index: 2;
+  padding: 8px 14px; font-size: 0.82rem; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  background: #12121a; color: #fff; border: 1px solid rgba(255, 255, 255, 0.18);
+  opacity: 0.92; transform: none;
+}
+.inf-tile.is-preset .inf-tovoice { bottom: 10px; }
+.inf-tile .inf-tovoice:hover { opacity: 1; border-color: var(--color-accent); }
+.inf-tile .inf-tovoice svg { color: var(--color-accent); }
+@media (max-width: 720px) { .inf-tile .inf-tovoice { bottom: 44px; padding: 6px 10px; font-size: 0.72rem; } }
+
+/* Voice tab */
+.v-char {
+  position: relative; display: flex; align-items: center; gap: 12px; margin: 4px 0 10px;
+  padding: 10px; min-height: 76px; border-radius: 14px; border: 1px dashed var(--color-border); background: var(--color-surface-2, rgba(255,255,255,0.03));
+}
+.v-char.has-char { border-style: solid; }
+.v-char img { width: 56px; height: 72px; object-fit: cover; object-position: top; border-radius: 10px; flex: none; }
+.v-char-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-right: 30px; }
+.v-char-txt strong { font-size: 0.95rem; }
+.v-char-txt small { color: var(--color-text-muted); font-size: 0.76rem; line-height: 1.35; }
+.v-char .m-slot-x { top: 8px; right: 8px; display: none; }
+.v-char.has-char .m-slot-x { display: block; }
+
+.v-picks { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.v-pick {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px;
+  border-radius: 999px; border: 1px solid var(--color-border); background: transparent; color: inherit;
+  font: inherit; font-size: 0.78rem; cursor: pointer;
+}
+.v-pick img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; object-position: top; }
+.v-pick.is-on, .v-pick:hover { border-color: var(--color-accent); }
+
+#paneVoice select, #paneVoice textarea, #paneVoice input[type=text] { width: 100%; }
+#vPreview { width: 100%; height: 36px; margin-top: 8px; }
+.v-starters { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.v-starters button {
+  padding: 4px 10px; border-radius: 999px; border: 1px solid var(--color-border); background: transparent;
+  color: var(--color-text-muted); font: inherit; font-size: 0.74rem; cursor: pointer;
+}
+.v-starters button:hover { color: var(--color-text); border-color: var(--color-accent); }
+#vProg { margin: 12px 0 0; }
+.v-result { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 4px; }
+.v-result video { width: 100%; max-height: 420px; border-radius: 12px; background: #000; }
+.v-result audio { width: 100%; }
+.v-result .btn { align-self: flex-start; }
+#voiceFoot #vGo { width: 100%; }
+#voiceFoot #vCancel { margin-top: 6px; }
+
+/* Audio Studio: saved voices */
+.as-voices { margin: 0 0 22px; }
+.as-voices h2 { margin: 0 0 10px; font-size: 1.05rem; }
+.as-vlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.as-vcard { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; border: 1px solid var(--color-border); background: var(--color-surface); }
+.as-vcard-head { display: flex; align-items: baseline; gap: 8px; }
+.as-vcard-head strong { font-size: 0.95rem; }
+.as-vcard-head small { color: var(--color-text-muted); }
+.as-vcard audio { width: 100%; height: 34px; }
+.as-vcard-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.as-save-voice { display: grid; gap: 8px; margin-top: 10px; padding: 10px; border-radius: 12px; border: 1px solid var(--color-border); }
+.as-save-voice label { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; }
+.as-save-voice input[type=text] { width: 100%; }

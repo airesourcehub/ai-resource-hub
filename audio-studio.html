@@ -22,6 +22,7 @@
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/video.css" />
 <link rel="stylesheet" href="css/audio-studio.css?v=20261022b" />
+<link rel="stylesheet" href="css/voice.css?v=20261206a" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
 </head>
@@ -82,9 +83,17 @@
 
         <div data-for="voice" data-model="kokoro" class="field"><label for="asVoice">Voice</label><select id="asVoice"></select></div>
         <div data-for="voice" data-model="chatterbox_mtl" class="field"><label for="asVLang">Language</label><select id="asVLang"></select></div>
-        <div data-for="voice" data-model="chatterbox_turbo chatterbox chatterbox_mtl" class="field"><span class="vs-label">Clone a voice <small>(optional)</small></span>
+        <div data-for="voice" data-model="chatterbox_turbo chatterbox chatterbox_mtl" class="field"><label for="asSaved">Saved voice</label>
+          <select id="asSaved"><option value="">None: upload a clip below</option></select>
+          <small class="as-hint">Your saved voices. A voice named the same as a character shows up as their voice on AI Influencer.</small></div>
+        <div data-for="voice" data-model="chatterbox_turbo chatterbox chatterbox_mtl" class="field" id="asCloneField"><span class="vs-label">Clone a voice <small>(optional)</small></span>
           <label class="vs-drop" data-kind="audio"><input accept="audio/*,video/*" id="asRef" type="file"/><span class="vs-drop-ui"><span class="vs-drop-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span class="vs-drop-txt"><strong>Add a voice sample</strong><small>5–20 seconds of one person talking, no music</small></span></span><span class="vs-drop-file" aria-live="polite"></span></label>
-          <small class="as-hint">Only clone voices you have permission to use.</small></div>
+          <small class="as-hint">Only clone voices you have permission to use.</small>
+          <div class="as-save-voice" id="asSaveBox" hidden>
+            <label><input type="checkbox" id="asSaveOn" /> <strong>Save this voice to my account</strong></label>
+            <input type="text" id="asSaveName" maxlength="60" placeholder="Voice name, e.g. Tomi Rose (match your character's name)" />
+            <label><input type="checkbox" id="asSaveConsent" /> I have this person's permission to clone and use their voice</label>
+          </div></div>
         <div data-for="voice" data-model="chatterbox" class="field"><label for="asEmo">Emotion <output id="asEmoOut"></output></label>
           <input type="range" id="asEmo" min="0.25" max="1.5" step="0.05" value="0.5" /></div>
         <div data-for="voice" data-model="kokoro" class="field"><label for="asSpeed">Speed <output id="asSpeedOut"></output></label>
@@ -105,6 +114,10 @@
   <section class="vs-stage">
     <header class="vs-stage-head"><div><h1 class="vs-title" id="asTitleH">AI Music</h1><p id="asLead"></p></div></header>
     <div class="blend-progress" id="asProgress" style="display:none;"><div class="blend-progress-bar"><span id="asProgressFill"></span></div><p class="blend-progress-label" id="asProgressLabel"></p></div>
+    <div class="as-voices" id="asVoices" hidden>
+      <h2>Your voices</h2>
+      <div class="as-vlist" id="asVList"></div>
+    </div>
     <div class="as-library">
       <div class="as-lib-head"><h2>Your audio</h2><div class="as-filter" role="tablist" aria-label="Filter"><button type="button" data-f="" class="is-on">All</button><button type="button" data-f="audio_music">Music</button><button type="button" data-f="audio_sfx">Sound FX</button><button type="button" data-f="audio_voice">Voice</button><button type="button" data-f="audio_stems">Stems</button></div></div>
       <div class="as-list" id="asList"><p class="as-empty">Nothing here yet. Your songs, sounds, voiceovers and stems will show up here.</p></div>
@@ -137,7 +150,9 @@
 <script src="js/ref-intake.js"></script>
 <script src="js/auth-nav.js"></script>
 <script src="js/render-status.js"></script>
-<script src="js/audio-studio.js?v=20261022a"></script>
+<script src="js/cloudinary-config.js"></script>
+<script src="js/voices.js?v=20261206a"></script>
+<script src="js/audio-studio.js?v=20261206a"></script>
 <script src="js/file-thumb.js"></script>
 </body>
 </html>

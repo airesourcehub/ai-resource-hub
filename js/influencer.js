@@ -1379,6 +1379,7 @@
     hint("");
   }
 
+  window.AIRH_INF_SETPANE = function (p) { setPane(p); };
   function setPane(p) {
     Array.prototype.forEach.call(document.querySelectorAll(".inf-seg button"), function (b) {
       var on = b.getAttribute("data-pane") === p; b.classList.toggle("is-on", on); b.setAttribute("aria-selected", on);
@@ -1387,6 +1388,7 @@
     $("paneMotion").hidden = p !== "motion";
     $("createFoot").hidden = p !== "create";
     $("motionFoot").hidden = p !== "motion";
+    if ($("paneVoice")) { $("paneVoice").hidden = p !== "voice"; $("voiceFoot").hidden = p !== "voice"; }
     if (p === "motion") renderMotionPick();
   }
 

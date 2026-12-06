@@ -121,8 +121,64 @@
   function gate() {
     var g = $("asGate"), f = $("asForm");
     if (!st.user) { g.innerHTML = 'Audio tools run on the hub’s GPU. <a href="auth.html">Log in</a> to use them.'; g.style.display = ""; f.style.display = "none"; return; }
-    g.style.display = "none"; f.style.display = ""; loadLibrary();
+    g.style.display = "none"; f.style.display = ""; loadLibrary(); loadVoices();
   }
+
+  // ---------- saved voices (js/voices.js)
+  var VO = window.AIRH_VOICES;
+  st.voices = [];
+  async function loadVoices(selectId) {
+    if (!VO || !st.user) return;
+    st.vcfg = await VO.freshCfg(); st.admin = await VO.isAdmin(client, st.user);
+    st.voices = await VO.list(client, st.user).catch(function () { return []; });
+    var on = st.vcfg.enabled !== false || st.admin;
+    var keep = selectId || $("asSaved").value || new URLSearchParams(location.search).get("voice") || "";
+    $("asSaved").innerHTML = '<option value="">None: upload a clip below</option>' + st.voices.map(function (v) { return '<option value="' + esc(v.id) + '">' + esc(v.name) + "</option>"; }).join("");
+    if (keep) { var hit = st.voices.filter(function (v) { return v.id === keep || VO.norm(v.name) === VO.norm(keep); })[0]; if (hit) $("asSaved").value = hit.id; }
+    $("asSaved").closest(".field").hidden = !on || !st.voices.length;
+    savedChanged();
+    var box = $("asVoices"); box.hidden = !on || !st.voices.length;
+    $("asVList").innerHTML = st.voices.map(function (v) {
+      return '<div class="as-vcard" data-vid="' + esc(v.id) + '"><div class="as-vcard-head"><strong>' + esc(v.name) + "</strong>" + (v.handle ? "<small>@" + esc(v.handle) + "</small>" : "") + "</div>" +
+        '<audio controls preload="none" src="' + esc(v.preview_url || v.sample_url) + '"></audio>' +
+        '<div class="as-vcard-acts"><button type="button" class="btn btn-primary btn-sm" data-vuse="1">Use</button>' +
+        '<a class="btn btn-secondary btn-sm" href="influencer.html?tab=voice">Make them talk</a>' +
+        '<button type="button" class="btn btn-secondary btn-sm" data-vren="1">Rename</button><button type="button" class="btn btn-secondary btn-sm" data-vdel="1">Delete</button></div></div>';
+    }).join("");
+  }
+  function savedChanged() {
+    var picked = !!$("asSaved").value;
+    $("asCloneField").style.opacity = picked ? "0.45" : "";
+    $("asRef").disabled = picked;
+    syncSaveBox();
+  }
+  function syncSaveBox() {
+    var canSave = VO && st.user && st.vcfg && (st.admin || (st.vcfg.enabled !== false && st.vcfg.members !== false));
+    $("asSaveBox").hidden = !(canSave && $("asRef").files[0] && !$("asSaved").value);
+  }
+  $("asSaved").addEventListener("change", savedChanged);
+  $("asRef").addEventListener("change", function () {
+    syncSaveBox();
+    var f = this.files[0]; if (f && !$("asSaveName").value) $("asSaveName").value = ($("asTitle").value || "").trim();
+  });
+  $("asVList").addEventListener("click", async function (e) {
+    var card = e.target.closest("[data-vid]"); if (!card) return;
+    var v = st.voices.filter(function (x) { return x.id === card.getAttribute("data-vid"); })[0]; if (!v) return;
+    if (e.target.closest("[data-vuse]")) {
+      st.tool = "voice"; if (st.model.voice === "kokoro") st.model.voice = "chatterbox"; paint();
+      $("asSaved").value = v.id; savedChanged(); $("asPrompt").focus(); window.scrollTo({ top: 0, behavior: "smooth" });
+      status("Using " + v.name + "'s voice. Type the script and hit Generate voice.");
+    }
+    if (e.target.closest("[data-vren]")) {
+      var n = window.prompt("New name for this voice. Name it the same as a character to give that character this voice.", v.name);
+      if (!n || !n.trim()) return;
+      try { await VO.rename(client, v.id, n); loadVoices(v.id); } catch (er) { status(er.message, "error"); }
+    }
+    if (e.target.closest("[data-vdel]")) {
+      if (!window.confirm("Delete the saved voice " + v.name + "? Audio you already made with it stays.")) return;
+      try { await VO.remove(client, v.id); loadVoices(); } catch (er) { status(er.message, "error"); }
+    }
+  });
 
   // ---------- generate
   $("asGo").addEventListener("click", async function () {
@@ -137,7 +193,21 @@
     if (t === "voice") {
       fd.append("voice", $("asVoice").value); fd.append("speed", $("asSpeed").value); fd.append("exaggeration", $("asEmo").value); fd.append("language", $("asVLang").value);
       var ref = $("asRef").files[0];
-      if (ref && m !== "kokoro") { if (ref.size > MAX_UP) { status("The voice sample is too big.", "error"); return; } fd.append("file", ref); }
+      var sv = m !== "kokoro" && VO ? st.voices.filter(function (x) { return x.id === $("asSaved").value; })[0] : null;
+      if (sv) {
+        try { fd.append("file", await VO.sampleFile(sv)); } catch (er) { status(er.message, "error"); return; }
+        if (!fd.get("title")) fd.set("title", sv.name + " · " + p.slice(0, 40));
+      } else if (ref && m !== "kokoro") {
+        if (ref.size > MAX_UP) { status("The voice sample is too big.", "error"); return; }
+        fd.append("file", ref);
+        if (!$("asSaveBox").hidden && $("asSaveOn").checked) {
+          status("Saving the voice to your account…");
+          try {
+            var saved = await VO.save(client, st.user, { name: $("asSaveName").value, file: ref, consent: $("asSaveConsent").checked, model: m, language: $("asVLang").value });
+            $("asSaveOn").checked = false; $("asRef").value = ""; await loadVoices(saved && saved.id);
+          } catch (er) { status(er.message, "error"); return; }
+        }
+      }
     }
     if (t === "stems") {
       var song = $("asSong").files[0];

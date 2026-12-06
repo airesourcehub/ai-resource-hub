@@ -62,6 +62,8 @@
     $("ssBgFast").checked = bg.fast !== false;
     $("ssBgModel").value = bg.model === "fast" ? "fast" : "best";
     $("ssBgBatch").value = bg.maxBatch || 20;
+    var vo = Object.assign({ enabled: true, members: true }, cur.voices || {});
+    $("ssVoOn").checked = vo.enabled !== false; $("ssVoMembers").checked = vo.members !== false;
     var sp = Object.assign({ mv3d: true, defaultViews: 8 }, cur.spin360 || {});
     $("ssSpinMv").checked = sp.mv3d !== false;
     $("ssSpinViews").value = sp.defaultViews === 4 ? "4" : "8";
@@ -95,6 +97,7 @@
       model: $("ssBgFast").checked ? $("ssBgModel").value : "best",
       maxBatch: Math.max(1, Math.min(100, parseInt($("ssBgBatch").value, 10) || 20))
     };
+    cur.voices = { enabled: $("ssVoOn").checked, members: $("ssVoMembers").checked };
     cur.spin360 = { mv3d: $("ssSpinMv").checked, defaultViews: $("ssSpinViews").value === "4" ? 4 : 8, symmetric: $("ssSpinSym").checked };
     var n = function (id, d, lo, hi) { var v = parseInt($(id).value, 10); return Math.max(lo, Math.min(hi, isNaN(v) ? d : v)); };
     var hMin = n("ssBdHMin", 36, 36, 83), hMax = Math.max(hMin + 1, n("ssBdHMax", 84, 37, 84));
