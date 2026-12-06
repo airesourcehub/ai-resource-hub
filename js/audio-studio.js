@@ -136,6 +136,8 @@
     $("asSaved").innerHTML = '<option value="">None: upload a clip below</option>' + st.voices.map(function (v) { return '<option value="' + esc(v.id) + '">' + esc(v.name) + "</option>"; }).join("");
     if (keep) { var hit = st.voices.filter(function (v) { return v.id === keep || VO.norm(v.name) === VO.norm(keep); })[0]; if (hit) $("asSaved").value = hit.id; }
     $("asSaved").closest(".field").hidden = !on || !st.voices.length;
+    $("asPrVoice").innerHTML = '<option value="">All voices</option>' + st.voices.map(function (v) { return '<option value="' + esc(v.id) + '">' + esc(v.name) + "</option>"; }).join("");
+    $("asPron").hidden = !on; loadPron();
     savedChanged();
     var box = $("asVoices"); box.hidden = !on || !st.voices.length;
     $("asVList").innerHTML = st.voices.map(function (v) {
@@ -148,6 +150,7 @@
   }
   function savedChanged() {
     var picked = !!$("asSaved").value;
+    $("asVoBox").hidden = !picked;
     $("asCloneField").style.opacity = picked ? "0.45" : "";
     $("asRef").disabled = picked;
     syncSaveBox();
@@ -184,6 +187,8 @@
   $("asGo").addEventListener("click", async function () {
     var t = st.tool, m = st.model[t];
     var p = ($("asPrompt").value || "").trim();
+    var svo = t === "voice" && m !== "kokoro" && VO ? st.voices.filter(function (x) { return x.id === $("asSaved").value; })[0] : null;
+    if (svo) return voiceOver(svo, p);
     if (t !== "stems" && !p) { status(t === "voice" ? "Type what the voice should say." : "Describe what you want to hear.", "error"); $("asPrompt").focus(); return; }
     if (st.ready && ((t === "voice" && !st.ready.voice) || (t === "stems" && !st.ready.stems))) { status("This tool is still being installed on the render PC. Try again in a few minutes.", "error"); return; }
     var fd = new FormData();
@@ -254,9 +259,56 @@
     try { await fetch(RENDER() + "/jobs/" + st.job + "/cancel", { method: "POST", headers: { Authorization: "Bearer " + (await token()) } }); status("Cancelling…"); } catch (e) {}
   });
 
+
+  // ---------- Voice Over pipeline (saved voice): pronunciation fixes, per-line retakes, voice profile, HD, mastered WAV
+  async function voiceOver(v, p) {
+    var src = $("asVoSrc").files[0];
+    if (!p && !src) { status("Type the script, or add a recording to re-voice.", "error"); $("asPrompt").focus(); return; }
+    var tok = await token(); if (!tok) { status("Your session expired. Please log in again.", "error"); return; }
+    var fd = new FormData();
+    fd.append("voice", v.id); fd.append("script", p); fd.append("mode", src ? "redub" : "script");
+    fd.append("hd", $("asVoHd").checked ? "1" : "0"); fd.append("title", ($("asTitle").value || "").trim() || (v.name + " · " + (p || "re-voice").slice(0, 40)));
+    if (src) { if (src.size > MAX_UP) { status("The recording is too big.", "error"); return; } fd.append("source", src); }
+    $("asGo").disabled = true; status("Sending to the GPU…"); progress(2, "Starting…");
+    try {
+      var r = await fetch(RENDER() + "/voice-over-jobs", { method: "POST", headers: { Authorization: "Bearer " + tok }, body: fd });
+      var d = await r.json().catch(function () { return {}; });
+      if (r.status === 423 || r.status === 403) throw new Error("The GPU is reserved for another user right now.");
+      if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
+      st.job = d.job_id; st.fails = 0;
+      $("asCancel").style.display = ""; $("asCancel").disabled = false;
+      status("Recording " + v.name + "… each sentence is checked and retaken if needed.");
+      poll();
+    } catch (e) { status(e.message && e.message.indexOf("HTTP") !== 0 ? e.message : "Couldn’t reach the render PC. It may be offline.", "error"); done(); }
+  }
+
+  // ---------- pronunciations
+  async function loadPron() {
+    if (!st.user) return;
+    var r = await client.from("voice_pronunciations").select("id,phrase,say_as,voice_id").eq("user_id", st.user.id).order("phrase");
+    var rows = r.data || [], names = {};
+    st.voices.forEach(function (v) { names[v.id] = v.name; });
+    $("asPrList").innerHTML = rows.length ? rows.map(function (x) {
+      return '<div class="as-pron-row" data-id="' + esc(x.id) + '"><strong>' + esc(x.phrase) + '</strong><span>&rarr; said like &ldquo;' + esc(x.say_as) + '&rdquo;</span><small>' + esc(x.voice_id ? (names[x.voice_id] || "one voice") : "All voices") + '</small><button type="button" class="btn btn-secondary btn-sm" data-prdel="1">Remove</button></div>';
+    }).join("") : '<p class="as-empty">No fixes yet. If a voice says a name wrong, add how to spell it here.</p>';
+  }
+  $("asPrAdd").addEventListener("click", async function () {
+    var ph = ($("asPrPhrase").value || "").trim(), sa = ($("asPrSay").value || "").trim();
+    if (!ph || !sa) { status("Fill in both: the word as written, and how it should sound.", "error"); return; }
+    var row = { user_id: st.user.id, phrase: ph, say_as: sa, voice_id: $("asPrVoice").value || null };
+    var r = await client.from("voice_pronunciations").insert(row);
+    if (r.error) { status(r.error.message, "error"); return; }
+    $("asPrPhrase").value = ""; $("asPrSay").value = ""; status("Saved: " + ph + " → " + sa, "success"); loadPron();
+  });
+  $("asPrList").addEventListener("click", async function (e) {
+    var b = e.target.closest("[data-prdel]"); if (!b) return;
+    var id = b.closest("[data-id]").getAttribute("data-id");
+    await client.from("voice_pronunciations").delete().eq("id", id); loadPron();
+  });
+
   // ---------- library
-  var LABEL = { audio_music: "Song", audio_sfx: "Sound FX", audio_voice: "Voice", audio_stems: "Stems" };
-  var MODEL_NAMES = { ace15: "ACE-Step 1.5", minimax3: "MiniMax Music 3", stable_audio_open: "Stable Audio Open", chatterbox_turbo: "Chatterbox Turbo", chatterbox: "Chatterbox", chatterbox_mtl: "Chatterbox Multilingual", kokoro: "Kokoro", vocals: "RoFormer", "4stem": "Demucs 4-stem", "6stem": "Demucs 6-stem" };
+  var LABEL = { audio_music: "Song", audio_sfx: "Sound FX", audio_voice: "Voice", audio_voiceover: "Voice Over", audio_stems: "Stems" };
+  var MODEL_NAMES = { voice_pipeline: "Voice Over (HD)", ace15: "ACE-Step 1.5", minimax3: "MiniMax Music 3", stable_audio_open: "Stable Audio Open", chatterbox_turbo: "Chatterbox Turbo", chatterbox: "Chatterbox", chatterbox_mtl: "Chatterbox Multilingual", kokoro: "Kokoro", vocals: "RoFormer", "4stem": "Demucs 4-stem", "6stem": "Demucs 6-stem" };
   document.querySelector(".as-filter").addEventListener("click", function (e) {
     var b = e.target.closest("[data-f]"); if (!b) return; st.filter = b.getAttribute("data-f");
     Array.prototype.forEach.call(this.querySelectorAll("[data-f]"), function (x) { x.classList.toggle("is-on", x === b); });
@@ -274,8 +326,8 @@
       var stems = m.stems ? Object.keys(m.stems).map(function (k) { var u = absUrl(m.stems[k]); return '<div class="as-stem"><span>' + esc(k.replace(/_/g, " ")) + '</span><audio controls preload="none" src="' + esc(u) + '"></audio><a class="as-dl" href="' + esc(u) + '" download aria-label="Download ' + esc(k) + '">MP3</a></div>'; }).join("") : "";
       return '<article class="as-item' + (x.id === highlight ? " is-new" : "") + '" data-id="' + esc(x.id) + '"><div class="as-item-head"><span class="as-tag">' + esc(LABEL[x.mode] || "Audio") + "</span><strong>" + esc(title) + '</strong><small>' + esc(MODEL_NAMES[m.model] || m.model || "") + (m.seconds ? " · " + fmt(m.seconds) : "") + " · " + new Date(x.created_at).toLocaleDateString() + "</small></div>" +
         (stems ? '<div class="as-stems">' + stems + "</div>" : '<audio controls preload="none" src="' + esc(url) + '"></audio>') +
-        '<div class="as-acts">' + (m.zip ? '<a class="btn btn-primary btn-sm" href="' + esc(absUrl(m.zip)) + '" download>All stems (WAV zip)</a>' : '<a class="btn btn-primary btn-sm" href="' + esc(url) + '" download>Download MP3</a>') +
-        (x.prompt && x.mode !== "audio_stems" ? '<button type="button" class="btn btn-secondary btn-sm" data-reuse="1">Use again</button>' : "") +
+        '<div class="as-acts">' + (m.wav ? '<a class="btn btn-secondary btn-sm" href="' + esc(absUrl(m.wav)) + '" download>Mastered WAV</a>' : "") + (m.zip ? '<a class="btn btn-primary btn-sm" href="' + esc(absUrl(m.zip)) + '" download>All stems (WAV zip)</a>' : '<a class="btn btn-primary btn-sm" href="' + esc(url) + '" download>Download MP3</a>') +
+        (x.prompt && x.mode !== "audio_stems" && x.mode !== "audio_voiceover" ? '<button type="button" class="btn btn-secondary btn-sm" data-reuse="1">Use again</button>' : "") +
         '<button type="button" class="btn btn-secondary btn-sm" data-del="1">Delete</button></div></article>';
     }).join("");
     list._rows = rows;

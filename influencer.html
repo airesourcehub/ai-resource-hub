@@ -259,16 +259,18 @@
         <input type="text" id="vScene" maxlength="300" placeholder="e.g. smiling, confident, gestures with her hands" />
       </div>
 
+      <div class="inf-row">
+        <span class="inf-row-lbl" title="Rebuilds the voice at 48 kHz with VoxCPM2 after recording: same delivery, much clearer">HD</span>
+        <div class="inf-seg-sm" id="vHdSeg">
+          <button type="button" data-hd="1" class="is-on">HD (48 kHz)</button>
+          <button type="button" data-hd="0">Standard</button>
+        </div>
+      </div>
+      <small class="inf-field-note">Set how a sentence is said by starting it with <code>[calm]</code>, <code>[upbeat]</code>, <code>[excited]</code> or <code>[hype]</code>. Names are spoken using your saved pronunciation fixes (Audio Studio &rarr; Pronunciations).</small>
       <details class="m-more">
         <summary>Voice settings</summary>
-        <div class="inf-row">
-          <span class="inf-row-lbl">Engine</span>
-          <div class="inf-seg-sm" id="vModelSeg">
-            <button type="button" data-model="chatterbox" class="is-on">Expressive</button>
-            <button type="button" data-model="chatterbox_turbo">Turbo</button>
-          </div>
-        </div>
-        <div class="inf-field" id="vEmoWrap"><label for="vEmo" class="inf-row-lbl">Emotion <output id="vEmoOut"></output></label><input type="range" id="vEmo" min="0.25" max="1.5" step="0.05" value="0.5" /></div>
+        <div class="inf-field" id="vEmoWrap"><label for="vEmo" class="inf-row-lbl">Delivery <output id="vEmoOut"></output></label><input type="range" id="vEmo" min="0.25" max="1.5" step="0.05" value="0.6" />
+        <small class="inf-field-note">Default energy for untagged sentences. Leave it to use the voice's own setting.</small></div>
       </details>
 
       <div class="blend-progress" id="vProg" hidden><div class="blend-progress-bar"><span id="vProgFill"></span></div><p class="blend-progress-label" id="vProgLabel"></p></div>
@@ -563,6 +565,6 @@
 <script src="js/influencer.js?v=20261206a"></script>
 <script src="js/cloudinary-config.js"></script>
 <script src="js/voices.js?v=20261206a"></script>
-<script src="js/influencer-voice.js?v=20261206a"></script>
+<script src="js/influencer-voice.js?v=20261206b"></script>
 </body>
 </html>

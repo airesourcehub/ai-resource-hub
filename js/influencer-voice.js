@@ -9,7 +9,7 @@
   if (!$("paneVoice")) return;
   var RENDER = function () { return window.AIRH_GPU ? window.AIRH_GPU.base() : "https://render.airesourcehub.vip"; };
   var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  var st = { user: null, admin: false, cfg: V.cfg(), voices: [], ch: null, voice: null, out: "video", model: "chatterbox", job: null, timer: null, fails: 0, busy: false };
+  var st = { user: null, admin: false, cfg: V.cfg(), voices: [], ch: null, voice: null, out: "video", hd: true, emoTouched: false, job: null, timer: null, fails: 0, busy: false };
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function absUrl(u) { if (!u) return u; return /^(https?:|blob:|data:)/i.test(u) ? u : RENDER() + (u.charAt(0) === "/" ? "" : "/") + u; }
@@ -152,13 +152,12 @@
     $("vGo").firstChild.textContent = st.out === "video" ? "Make talking video " : "Generate voice ";
     paintChar(); count();
   });
-  $("vModelSeg").addEventListener("click", function (e) {
-    var b = e.target.closest("[data-model]"); if (!b) return; st.model = b.getAttribute("data-model");
+  $("vHdSeg").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-hd]"); if (!b) return; st.hd = b.getAttribute("data-hd") === "1";
     Array.prototype.forEach.call(this.children, function (x) { x.classList.toggle("is-on", x === b); });
-    $("vEmoWrap").hidden = st.model !== "chatterbox";
   });
-  $("vEmo").addEventListener("input", function () { $("vEmoOut").textContent = (+this.value).toFixed(2); });
-  $("vEmoOut").textContent = "0.50";
+  $("vEmo").addEventListener("input", function () { st.emoTouched = true; $("vEmoOut").textContent = (+this.value).toFixed(2); });
+  $("vEmoOut").textContent = "voice default";
   $("vStarters").addEventListener("click", function (e) {
     var b = e.target.closest("[data-s]"); if (!b) return;
     var n = st.ch ? st.ch.name : (st.voice ? st.voice.name : "I");
@@ -187,17 +186,16 @@
     var tok = await token(); if (!tok) { hint("Your session expired. Please log in again.", true); return; }
     st.busy = true; $("vGo").disabled = true; $("vCancel").hidden = false; $("vResult").hidden = true;
     try {
-      hint("Loading " + st.voice.name + "'s voice…"); prog(2, "Preparing the voice…");
+      hint("Recording " + st.voice.name + "… each sentence is checked and retaken if needed."); prog(2, "Preparing the voice…");
       var fd = new FormData();
-      fd.append("tool", "voice"); fd.append("model", st.model); fd.append("prompt", script);
-      fd.append("title", (st.ch ? st.ch.name : st.voice.name) + " · " + script.slice(0, 40));
-      fd.append("exaggeration", $("vEmo").value); fd.append("language", st.voice.language || "en"); fd.append("speed", "1");
-      fd.append("file", await V.sampleFile(st.voice));
-      var a = await submit("/audio-jobs", fd, tok);
-      hint("Recording " + st.voice.name + "…");
+      fd.append("voice", st.voice.id); fd.append("script", script); fd.append("mode", "script");
+      fd.append("hd", st.hd ? "1" : "0"); fd.append("title", (st.ch ? st.ch.name : st.voice.name) + " · " + script.slice(0, 40));
+      if (st.emoTouched) fd.append("emotion", $("vEmo").value);
+      var a = await submit("/voice-over-jobs", fd, tok);
       var aj = await wait(a, function (j) { prog(st.out === "video" ? Math.min(25, (j.progress || 0) / 4) : j.progress, (j.stage || "Recording…")); });
       var audioUrl = absUrl(aj.result_url);
-      if (st.out === "audio") { show({ audio: audioUrl }); hint("Done. It's also saved in Audio Studio → Your audio.", false); return; }
+      var wavUrl = aj.wav_url ? absUrl(aj.wav_url) : (aj.meta && aj.meta.wav ? absUrl(aj.meta.wav) : null);
+      if (st.out === "audio") { show({ audio: audioUrl, wav: wavUrl }); hint("Done. It's also saved in Audio Studio → Your audio.", false); return; }
 
       hint("Making " + st.ch.name + " talk… lip sync takes a few minutes.");
       prog(28, "Uploading the picture and voice…");
@@ -209,7 +207,7 @@
       lf.append("prompt", ($("vScene").value || "").trim() || "The person talks naturally to the camera, expressive face, subtle head movement");
       var l = await submit("/lipsync-jobs", lf, await token());
       var lj = await wait(l, function (j) { prog(30 + (j.progress || 0) * 0.69, (j.stage || "Lip syncing…") + (j.eta_seconds > 0 ? " · ~" + fmt(j.eta_seconds) + " left" : "")); });
-      show({ video: absUrl(lj.result_url), audio: audioUrl });
+      show({ video: absUrl(lj.result_url), audio: audioUrl, wav: wavUrl });
       hint("Done. The video is in History → Videos and Lip syncs; the voice is in Audio Studio.");
     } catch (e) {
       hint(e.message || "Something went wrong.", true);
@@ -254,6 +252,7 @@
     var box = $("vResult"); box.hidden = false;
     var name = V.norm((st.ch && st.ch.name) || (st.voice && st.voice.name) || "voice");
     box.innerHTML = (r.video ? '<video controls playsinline src="' + esc(r.video) + '"></video><a class="btn btn-primary btn-sm" href="' + esc(r.video) + '" download="' + name + '-talking.mp4">Download video</a>' : "") +
-      (r.audio ? '<audio controls src="' + esc(r.audio) + '"></audio><a class="btn btn-secondary btn-sm" href="' + esc(r.audio) + '" download="' + name + '-voice.mp3">Download voice MP3</a>' : "");
+      (r.audio ? '<audio controls src="' + esc(r.audio) + '"></audio><a class="btn btn-secondary btn-sm" href="' + esc(r.audio) + '" download="' + name + '-voice.mp3">Download voice MP3</a>' : "") +
+      (r.wav ? '<a class="btn btn-secondary btn-sm" href="' + esc(r.wav) + '" download="' + name + '-voice.wav">Download mastered WAV</a>' : "");
   }
 })();

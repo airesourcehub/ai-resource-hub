@@ -63,3 +63,14 @@
 .as-save-voice { display: grid; gap: 8px; margin-top: 10px; padding: 10px; border-radius: 12px; border: 1px solid var(--color-border); }
 .as-save-voice label { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; }
 .as-save-voice input[type=text] { width: 100%; }
+
+/* Audio Studio: Voice Over + pronunciations */
+.as-vo { display: grid; gap: 8px; margin-top: 10px; padding: 10px; border-radius: 12px; border: 1px solid var(--color-border); }
+.as-vo > label:first-child { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; }
+.as-pron-add { display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 8px; margin: 8px 0 12px; }
+.as-pron-add input, .as-pron-add select { width: 100%; }
+@media (max-width: 720px) { .as-pron-add { grid-template-columns: 1fr 1fr; } }
+.as-pron-list { display: grid; gap: 6px; }
+.as-pron-row { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--color-border); background: var(--color-surface); }
+.as-pron-row span { color: var(--color-text-muted); }
+.as-pron-row small { color: var(--color-text-muted); font-size: 0.74rem; }
