@@ -722,6 +722,7 @@ function init() {
     float gArm() { return vR1.y + vR1.z + vR1.w; }
     float gLeg() { return vR2.x + vR2.y + vR2.z; }
     // uTopA: hem y, sleeves (0 none, 1 cap, 2 long), neck (0 crew, 1 tank scoop, 2 high collar), open-front half width
+    float window_strapless(float fr) { return 1.238 + 0.012 * fr; }   // strapless tube top: straight across above the bust, bare shoulders
     float garTop(vec3 p) {
       if (uTopB.x < 0.5 || vR1.x > 0.5 || gLeg() > 0.5) return 0.0;
       float ax = abs(p.x);
@@ -737,7 +738,8 @@ function init() {
       else if (uTopA.z > 0.5) {
         ny = mix(1.33 - 0.03 * (1.0 - smoothstep(0.0, 0.06, ax)), 1.345 - 0.105 * (1.0 - smoothstep(0.02, 0.075, ax)), fr);
         if (ax > uTopB.y + 0.11 * smoothstep(1.285, 1.15, p.y)) return 0.0;               // tank: bare shoulders beside the straps
-      } else ny = 1.352 - 0.016 * fr;
+      } else if (uTopA.z < -0.5) ny = window_strapless(fr);
+      else ny = 1.352 - 0.016 * fr;
       if (p.y > ny) return 0.0;
       if (uTopA.w > 0.0 && p.z > 0.02 && ax < uTopA.w * (0.3 + 0.9 * smoothstep(1.05, 1.34, p.y))) return 0.0;
       return 1.0;
@@ -1963,6 +1965,7 @@ function init() {
     const fr = sstep(-0.015, 0.03, z); let ny;
     if (A.z > 1.5) ny = 1.405 - 0.01 * fr;
     else if (A.z > 0.5) { ny = (1.33 - 0.03 * (1 - sstep(0, 0.06, ax))) * (1 - fr) + (1.345 - 0.105 * (1 - sstep(0.02, 0.075, ax))) * fr; if (ax > B2.y + 0.11 * sstep(1.285, 1.15, y)) return false; }
+    else if (A.z < -0.5) ny = 1.238 + 0.012 * fr;
     else ny = 1.352 - 0.016 * fr;
     if (y > ny) return false;
     if (A.w > 0 && z > 0.02 && ax < A.w * (0.3 + 0.9 * sstep(1.05, 1.34, y))) return false;
@@ -2230,7 +2233,7 @@ function init() {
   }
   const TOPS = {
     puffer: { hem: 1.075, sleeves: 2, neck: 2, open: 0, col: "camo", thick: 0.018, rough: 0.5, clearcoat: 0.3, sheen: 0.25, quilt: 0.22, zip: true },
-    crop:   { hem: 1.065, sleeves: 0, neck: 0, open: 0, col: "camo", thick: 0.0028, rough: 0.82, sheen: 0.5 },
+    crop:   { hem: 1.065, sleeves: 0, neck: -1, open: 0, col: "camo", thick: 0.0028, rough: 0.82, sheen: 0.5 },
     jacket: { hem: 1.055, sleeves: 2, neck: 2, open: 0, col: "camo", thick: 0.0065, rough: 0.92, sheen: 0.4, zip: true, pockets: true },
     hoodie: { hem: 1.06, sleeves: 2, neck: 0, open: 0, col: "camo", thick: 0.0078, rough: 0.97, sheen: 0.9 },
     tank:   { hem: 0.935, sleeves: 0, neck: 1, open: 0, col: "camo", thick: 0.0024, rough: 0.8, sheen: 0.5, knit: 0.06, strap: 0.096 }
