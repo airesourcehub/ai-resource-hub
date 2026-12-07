@@ -33,6 +33,59 @@
     ["ebony", "Deep ebony", "#36200f", "deep ebony"]
   ];
 
+  // Heritage / where she is from: [id, label, flag (ISO code for flagcdn) or emoji, prompt words, default popularity rank]
+  var HERITAGE = [
+    ["blackam", "Black American", "us", "Black American (African American)", 1], ["latina", "Latina", "🌎", "Latina (Latin American)", 2],
+    ["jamaican", "Jamaican", "jm", "Jamaican", 3], ["dominican", "Dominican", "do", "Dominican (from the Dominican Republic)", 4],
+    ["puertorican", "Puerto Rican", "pr", "Puerto Rican", 5], ["haitian", "Haitian", "ht", "Haitian", 6], ["cuban", "Cuban", "cu", "Cuban", 7],
+    ["colombian", "Colombian", "co", "Colombian", 8], ["venezuelan", "Venezuelan", "ve", "Venezuelan", 9], ["mexican", "Mexican", "mx", "Mexican", 10],
+    ["brazilian", "Brazilian", "br", "Brazilian", 11], ["trini", "Trinidadian", "tt", "Trinidadian", 12], ["guyanese", "Guyanese", "gy", "Guyanese", 13],
+    ["caribbean", "Caribbean", "🌴", "Caribbean (West Indian)", 14], ["indian", "Indian (South Asian)", "in", "Indian (South Asian, from India)", 15],
+    ["nativeam", "Native American", "🪶", "Native American (Indigenous North American)", 16], ["nigerian", "Nigerian", "ng", "Nigerian", 17],
+    ["ghanaian", "Ghanaian", "gh", "Ghanaian", 18], ["ethiopian", "Ethiopian", "et", "Ethiopian", 19], ["somali", "Somali", "so", "Somali", 20],
+    ["kenyan", "Kenyan", "ke", "Kenyan", 21], ["southafrican", "South African", "za", "South African", 22], ["african", "African", "🌍", "African", 23],
+    ["white", "White American", "us", "white American", 24], ["canadian", "Canadian", "ca", "Canadian", 25], ["russian", "Russian", "ru", "Russian", 26],
+    ["ukrainian", "Ukrainian", "ua", "Ukrainian", 27], ["polish", "Polish", "pl", "Polish", 28], ["italian", "Italian", "it", "Italian", 29],
+    ["spanish", "Spanish", "es", "Spanish (from Spain)", 30], ["portuguese", "Portuguese", "pt", "Portuguese", 31], ["french", "French", "fr", "French", 32],
+    ["german", "German", "de", "German", 33], ["british", "British", "gb", "British", 34], ["irish", "Irish", "ie", "Irish", 35],
+    ["swedish", "Swedish", "se", "Swedish", 36], ["greek", "Greek", "gr", "Greek", 37], ["chinese", "Chinese", "cn", "Chinese", 38],
+    ["japanese", "Japanese", "jp", "Japanese", 39], ["korean", "Korean", "kr", "Korean", 40], ["filipina", "Filipina", "ph", "Filipina", 41],
+    ["vietnamese", "Vietnamese", "vn", "Vietnamese", 42], ["thai", "Thai", "th", "Thai", 43], ["indonesian", "Indonesian", "id", "Indonesian", 44],
+    ["pakistani", "Pakistani", "pk", "Pakistani", 45], ["bangladeshi", "Bangladeshi", "bd", "Bangladeshi", 46], ["middleeastern", "Middle Eastern", "🌙", "Middle Eastern", 47],
+    ["lebanese", "Lebanese", "lb", "Lebanese", 48], ["persian", "Persian", "ir", "Persian (Iranian)", 49], ["turkish", "Turkish", "tr", "Turkish", 50],
+    ["egyptian", "Egyptian", "eg", "Egyptian", 51], ["moroccan", "Moroccan", "ma", "Moroccan", 52], ["israeli", "Israeli", "il", "Israeli", 53],
+    ["argentine", "Argentine", "ar", "Argentine", 54], ["peruvian", "Peruvian", "pe", "Peruvian", 55], ["chilean", "Chilean", "cl", "Chilean", 56],
+    ["ecuadorian", "Ecuadorian", "ec", "Ecuadorian", 57], ["salvadoran", "Salvadoran", "sv", "Salvadoran", 58], ["honduran", "Honduran", "hn", "Honduran", 59],
+    ["guatemalan", "Guatemalan", "gt", "Guatemalan", 60], ["nicaraguan", "Nicaraguan", "ni", "Nicaraguan", 61], ["panamanian", "Panamanian", "pa", "Panamanian", 62],
+    ["bahamian", "Bahamian", "bs", "Bahamian", 63], ["barbadian", "Bajan (Barbadian)", "bb", "Bajan (from Barbados)", 64], ["belizean", "Belizean", "bz", "Belizean", 65],
+    ["australian", "Australian", "au", "Australian", 66], ["polynesian", "Polynesian", "🌺", "Polynesian (Pacific Islander)", 67], ["hawaiian", "Native Hawaiian", "🌺", "Native Hawaiian", 68],
+    ["mixed", "Mixed / multiracial", "✨", "mixed-race (multiracial)", 69]
+  ];
+  var HER_USE = "airh-baddies-heritage-use";
+  function herUse() { try { return JSON.parse(localStorage.getItem(HER_USE)) || {}; } catch (e) { return {}; } }
+  function herSorted() { var u = herUse(); return HERITAGE.slice().sort(function (a, b) { return (u[b[0]] || 0) - (u[a[0]] || 0) || a[4] - b[4]; }); }
+  function herFlag(h) { return /^[a-z]{2}$/.test(h[2]) ? '<span class="bd-flag" style="background-image:url(https://flagcdn.com/w80/' + h[2] + '.png)"></span>' : '<span class="bd-flag">' + h[2] + "</span>"; }
+  function herBtn(h) { return '<button type="button" role="radio" data-her="' + h[0] + '" class="' + (state.heritage === h[0] ? "is-on" : "") + '" aria-checked="' + (state.heritage === h[0]) + '">' + herFlag(h) + esc(h[1]) + "</button>"; }
+  function renderHeritage() {
+    var box = $("bdHeritage"); if (!box) return;
+    var top = herSorted().slice(0, 8);
+    if (state.heritage && !top.some(function (h) { return h[0] === state.heritage; })) { var cur = fromHer(state.heritage); if (cur) top = [cur].concat(top.slice(0, 7)); }
+    box.innerHTML = '<button type="button" role="radio" data-her="" class="' + (state.heritage ? "" : "is-on") + '" aria-checked="' + !state.heritage + '"><span class="bd-flag">✦</span>Any</button>' +
+      top.map(herBtn).join("") + '<button type="button" class="bd-her-more" id="bdHerMore">More… (' + HERITAGE.length + ")</button>";
+    var hn = $("bdHeritageName"); if (hn) hn.textContent = state.heritage ? (fromHer(state.heritage) || [0, ""])[1] : "Any";
+  }
+  function fromHer(id) { return HERITAGE.filter(function (h) { return h[0] === id; })[0] || null; }
+  function renderHerList() {
+    var q = ($("bdHerSearch").value || "").trim().toLowerCase(), u = herUse();
+    var list = herSorted().filter(function (h) { return !q || (h[1] + " " + h[3]).toLowerCase().indexOf(q) >= 0; });
+    $("bdHerList").innerHTML = list.length ? list.map(function (h) { return herBtn(h).replace("</button>", (u[h[0]] ? " <i>×" + u[h[0]] + "</i>" : "") + "</button>"); }).join("") : '<p class="bd-hmodal-note">Nothing matches. Type it in Extra details instead.</p>';
+  }
+  function herWords() {   // prompt words for her heritage (the face, features and hair follow it; the skin tone picker still sets the exact tone)
+    var h = state.heritage ? fromHer(state.heritage) : null; if (!h) return "";
+    return "she is " + (/^[AEIOU]/.test(h[3]) ? "an " : "a ") + h[3] + " woman, with the natural facial features of her " + h[1].replace(/ \(.*\)$/, "") + " heritage";
+  }
+  function herCount() { if (!state.heritage) return; try { var u = herUse(); u[state.heritage] = (u[state.heritage] || 0) + 1; localStorage.setItem(HER_USE, JSON.stringify(u)); } catch (e) {} }
+
   // Body sliders 0–10. words[i] = wording for value tiers 0-2, 3-4, 5-6, 7-8, 9-10.
   var SHAPE = [
     { id: "waist", label: "Waist", lo: "Soft", hi: "Snatched", words: ["a soft natural waist", "a defined waist", "a small cinched waist", "a tiny snatched waist", "an extremely tiny, wasp-thin snatched waist"] },
@@ -626,7 +679,7 @@
     "extra limbs, extra fingers, deformed hands, bad anatomy, blurry, watermark, text, logo, cropped head, cropped feet";
 
   var DEFAULTS = {
-    skin: "caramel", height: CFG.heightDefault, exag: CFG.exagDefault,
+    skin: "caramel", heritage: "", height: CFG.heightDefault, exag: CFG.exagDefault,
     shape: { waist: 9, hips: 9, glutes: 10, thighs: 9, bust: 5, tone: 3 },
     pick: { hair: ["straight"], haircolor: ["black"], makeup: ["glam"], eyes: ["brown"], expr: ["confident"],
       camo: ["snow"], print: ["camo"], top: ["puffer"], bottom: ["bodysuit"], gear: ["vest", "gloves"], eyewear: ["none"], boots: ["white"],
@@ -712,6 +765,7 @@
     setTimeout(secSummaries, 0); ccSync();
     var skin = SKIN.filter(function (s) { return s[0] === state.skin; })[0] || SKIN[5];
     $("bdSkinName").textContent = skin[1];
+    renderHeritage();
     each($("bdSkin").children, function (b) { var on = b.getAttribute("data-skin") === state.skin; b.classList.toggle("is-on", on); b.setAttribute("aria-checked", on); });
     $("bdHeight").value = state.height; $("bdHeightVal").textContent = ftIn(state.height);
     $("bdExag").value = state.exag; $("bdExagVal").textContent = exagLabel(state.exag) + " · " + state.exag;
@@ -994,6 +1048,15 @@
 
   function wire() {
     $("bdSkin").addEventListener("click", function (e) { var b = e.target.closest("[data-skin]"); if (b) { state.skin = b.getAttribute("data-skin"); sync(); } });
+    $("bdHeritage").addEventListener("click", function (e) {
+      if (e.target.closest("#bdHerMore")) { $("bdHerSearch").value = ""; renderHerList(); $("bdHerModal").hidden = false; setTimeout(function () { $("bdHerSearch").focus(); }, 30); return; }
+      var b = e.target.closest("[data-her]"); if (b) { state.heritage = b.getAttribute("data-her"); sync(); }
+    });
+    $("bdHerList").addEventListener("click", function (e) { var b = e.target.closest("[data-her]"); if (b) { state.heritage = b.getAttribute("data-her"); $("bdHerModal").hidden = true; sync(); } });
+    $("bdHerSearch").addEventListener("input", renderHerList);
+    $("bdHerX").addEventListener("click", function () { $("bdHerModal").hidden = true; });
+    $("bdHerModal").addEventListener("click", function (e) { if (e.target === $("bdHerModal")) $("bdHerModal").hidden = true; });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("bdHerModal").hidden) $("bdHerModal").hidden = true; });
     $("bdHeight").addEventListener("input", function () { state.height = +this.value; sync(); });
     $("bdExag").addEventListener("input", function () { state.exag = +this.value; sync(); });
     $("bdShape").addEventListener("input", function (e) { var id = e.target.getAttribute("data-shape"); if (id) { state.shape[id] = +e.target.value; sync(); } });
@@ -1239,6 +1302,7 @@
     parts.push("BODY: " + (apx && apx.x ? apx.x + ", " : "") + exagWords(state.exag) + ", " + [shapeWords("waist"), shapeWords("hips"), shapeWords("glutes"), shapeWords("thighs"), shapeWords("bust"), shapeWords("tone")].join(", "));
     parts.push(heightWords(state.height));
     parts.push(C || o.lora ? "keep their own skin tone and face, with a smooth glowing finish" : skin + " skin with a smooth glowing finish");
+    if (!C && !o.lora && herWords()) parts.push(herWords());
     var hair = opt("hair"), hc = opt("haircolor");
     if (o.lora) { var hl = hairDesc(); parts.push(hl.own ? "keeping their own natural hair" : "HAIR: " + hl.text); }
     else if (C) {
@@ -1786,7 +1850,7 @@
     var token = await freshToken();
     if (!token) { hint("Your session expired. Log in again to keep creating.", true); return; }
     var name = $("bdName").value.trim() || autoName();
-    var plan = planSteps(), blobs = {};
+    var plan = planSteps(), blobs = {}; herCount();
     $("bdGo").disabled = true; hint("");
     try {
       if (state.char) blobs.face = await charBlob(state.char);
@@ -2060,6 +2124,7 @@
     if (s.char) out.push(["Character", s.char.handle ? "@" + s.char.handle : (s.char.name || "Influencer")]);
     if (s["with"]) out.push(["With", (s["with"].handle ? "@" + s["with"].handle : (s["with"].name || "Influencer")) + " · " + fromList(DUO, s.duo || "side")[1]]);
     if (s.pose && s.pose.preset && s.pose.preset !== "hold") out.push(["Pose", fromList(POSES, s.pose.preset)[1] + (s.pose.seat && s.pose.seat !== "none" && (s.pose.preset === "sit" || s.pose.preset === "custom") ? " · " + fromList(SEATS, s.pose.seat)[1] : "") + (s.pose.match || s.pose.preset === "custom" ? " (matched)" : "")]);
+    if (s.heritage && !s.char) { var hh0 = fromHer(s.heritage); if (hh0) out.push(["Heritage", hh0[1]]); }
     out.push(["Skin", s.char ? "Their own" : fromList(SKIN, s.skin)[1]], ["Height", ftIn(s.height)], ["Exaggeration", exagLabel(s.exag) + " (" + s.exag + ")"]);
     var hh = s.pick && s.pick.hair ? fromList(LOOK[0].opts, s.pick.hair[0])[1] : "", hcol = s.pick && s.pick.haircolor ? fromList(LOOK[1].opts, s.pick.haircolor[0])[1] : "";
     if (hh) out.push(["Hair", hh + (hcol && s.pick.haircolor[0] !== "own" ? " · " + hcol : "")]);
@@ -2086,7 +2151,7 @@
 
   // ------------------------------------------------------------ settings in/out
   function snapshot() {
-    return { skin: state.skin, height: state.height, exag: state.exag, shape: clone(state.shape), pick: clone(state.pick),
+    return { skin: state.skin, heritage: state.heritage || "", height: state.height, exag: state.exag, shape: clone(state.shape), pick: clone(state.pick),
       weapon: state.weapon, hold: state.hold, view: state.view, aspect: state.aspect || "auto", time: state.time || "auto", frame: state.frame || "center", camlock: state.camlock || "on", loraMode: loraMode(), gender: state.gender || "female", style: state.style, bg: state.bg, extra: $("bdExtra") ? $("bdExtra").value.trim() : "",
       hairTouched: !!state.hairTouched, pose: clone(state.pose || DEFAULTS.pose), duo: state.duo || "side", withOpts: clone(state.withOpts || {}),
       "with": state["with"] ? { key: state["with"].key, name: state["with"].name, handle: state["with"].handle, kind: state["with"].kind, thumb: state["with"].thumb, url: state["with"].url } : null,
@@ -2094,7 +2159,7 @@
   }
   function applySettings(s, quiet) {
     if (!s) return;
-    ["skin", "height", "exag", "weapon", "hold", "view", "aspect", "time", "frame", "camlock", "loraMode", "gender", "style", "bg"].forEach(function (k) { if (s[k] != null) state[k] = s[k]; });
+    ["skin", "heritage", "height", "exag", "weapon", "hold", "view", "aspect", "time", "frame", "camlock", "loraMode", "gender", "style", "bg"].forEach(function (k) { if (s[k] != null) state[k] = s[k]; });
     if (!VIEWS[state.view]) state.view = "sheet";
     if (s.shape) state.shape = Object.assign(clone(DEFAULTS.shape), s.shape);
     if (s.pick) state.pick = Object.assign(clone(DEFAULTS.pick), clone(s.pick));

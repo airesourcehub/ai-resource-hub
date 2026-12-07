@@ -22,7 +22,7 @@
 <meta name="description" content="Design your own Baddie character on your GPU: pick skin tone, height, body shape and how exaggerated the curves are, then outfit, tattoos and a real-world weapon. Turnaround sheets in one click." />
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/video.css" />
-<link rel="stylesheet" href="css/baddies.css?v=20261203hq31" />
+<link rel="stylesheet" href="css/baddies.css?v=20261207hq34" />
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
@@ -89,6 +89,9 @@
 
         <div class="bd-row-lbl"><span>Skin tone</span><b id="bdSkinName"></b></div>
         <div class="bd-swatches" id="bdSkin" role="radiogroup" aria-label="Skin tone"></div>
+
+        <div class="bd-row-lbl"><span>Heritage</span><b id="bdHeritageName"></b></div>
+        <div class="bd-her" id="bdHeritage" role="radiogroup" aria-label="Heritage"></div>
 
         <div class="bd-slider" id="bdHeightWrap">
           <div class="bd-row-lbl"><label for="bdHeight">Height</label><b id="bdHeightVal"></b></div>
@@ -251,6 +254,15 @@
   </section>
 </main>
 
+<div class="bd-hmodal" id="bdHerModal" hidden role="dialog" aria-modal="true" aria-label="Heritage">
+  <div class="bd-hmodal-box">
+    <div class="bd-hmodal-head"><h3>Where is she from?</h3><button type="button" class="bd-viewer-x" id="bdHerX" aria-label="Close">&times;</button></div>
+    <input type="search" id="bdHerSearch" placeholder="Search countries and heritages…" autocomplete="off" />
+    <p class="bd-hmodal-note">Sorted by the ones you use most.</p>
+    <div class="bd-hmodal-list" id="bdHerList"></div>
+  </div>
+</div>
+
 <div class="bd-viewer" id="bdViewer" hidden role="dialog" aria-modal="true" aria-label="Baddie">
   <div class="bd-viewer-box">
     <button type="button" class="bd-viewer-x" id="bdViewerX" aria-label="Close">&times;</button>
@@ -299,7 +311,7 @@
 <script src="js/render-status.js"></script>
 <script src="js/baddies-thumbs.js?v=20261129m"></script>
 <script src="js/influencer-presets.js?v=20261127a"></script>
-<script src="js/baddies.js?v=20261204hq33"></script>
+<script src="js/baddies.js?v=20261207hq34"></script>
 <script type="module" src="js/baddies-3d.js?v=20261207p19"></script>
 </body>
 </html>
