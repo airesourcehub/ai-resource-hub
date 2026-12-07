@@ -2232,7 +2232,7 @@ function init() {
     return out;
   }
   const TOPS = {
-    puffer: { hem: 1.075, sleeves: 2, neck: 2, open: 0, col: "camo", thick: 0.018, rough: 0.5, clearcoat: 0.3, sheen: 0.25, quilt: 0.22, zip: true },
+    puffer: { hem: 1.075, sleeves: 2, neck: 2, open: 0, col: "camo", thick: 0.018, rough: 0.5, clearcoat: 0.3, sheen: 0.25, quilt: 0.45, zip: true },
     crop:   { hem: 1.065, sleeves: 0, neck: -1, open: 0, col: "camo", thick: 0.0028, rough: 0.82, sheen: 0.5 },
     jacket: { hem: 1.055, sleeves: 2, neck: 2, open: 0, col: "camo", thick: 0.0065, rough: 0.92, sheen: 0.4, zip: true, pockets: true },
     hoodie: { hem: 1.06, sleeves: 2, neck: 0, open: 0, col: "camo", thick: 0.0078, rough: 0.97, sheen: 0.9 },
@@ -2404,7 +2404,7 @@ function init() {
     if (U.uGearA.value.y) mk({ name: "pads", which: 3, mask: padJ, col: new THREE.Vector4(...new THREE.Color(U.uPadCol.value).toArray(), 0), rough: 0.5, sheen: 0.2,
       thick: (i) => { const B2 = G.knee, d = Math.hypot((axOf(i) - B2.x) / 0.05, (yOf(i) - B2.y) / 0.066); return (bottom === "pants" || bottom === "leggings" ? botT(i) : 0) + 0.004 + 0.014 * Math.max(0, 1 - d * d); } });
     const band = (name, bd, thick, col, o = {}) => mk(Object.assign({ name, which: 4, band: bd, mask: (i) => bandJ(i, bd), thick, col, rough: 0.6, sheen: 0.2 }, o));
-    const leather = new THREE.Vector4(0.07, 0.065, 0.06, 0);
+    const leather = new THREE.Vector4(0.012, 0.011, 0.01, 0);   // shell colours are linear: 0.07 read as mid grey in daylight
     if (M.cl_boots && !sneakers && U.uGearA.value.z > 0.1) {   // combat boot shaft from the ankle to the boot top, over the shoe's collar, with a padded cuff
       const bTop = U.uGearA.value.z, bc = new THREE.Color(BOOTS[one("boots")] || BOOTS.white), dk = bc.clone().multiplyScalar(0.8);
       band("bootShaft", new THREE.Vector4(0.045, bTop, 0, 1), () => 0.0065, new THREE.Vector4(bc.r, bc.g, bc.b, 0), { rough: 0.42, sheen: 0.12, min: 0.004 });
@@ -2412,7 +2412,7 @@ function init() {
     }
     if (U.uGearA.value.y) {   // knee pads: elastic straps around the leg just above and below the hard cap
       const ky = G.knee.y, legOver = (i) => (bottom === "pants" || bottom === "leggings" ? botT(i) : 0) + 0.0035;
-      for (const [a0, a1] of [[ky + 0.068, ky + 0.088], [ky - 0.088, ky - 0.068]]) band("padStrap" + a0.toFixed(3), new THREE.Vector4(a0, a1, 0, 1), legOver, new THREE.Vector4(0.045, 0.045, 0.05, 0), { rough: 0.85, min: 0.002 });
+      for (const [a0, a1] of [[ky + 0.068, ky + 0.088], [ky - 0.088, ky - 0.068]]) band("padStrap" + a0.toFixed(3), new THREE.Vector4(a0, a1, 0, 1), legOver, new THREE.Vector4(0.012, 0.012, 0.014, 0), { rough: 0.85, min: 0.002 });
     }
     const mBlack = std({ color: 0x141416, roughness: 0.45, metalness: 0.4 }), metal = new THREE.MeshPhysicalMaterial({ color: 0x9a9da2, metalness: 1, roughness: 0.28, envMap: getEnv(), envMapIntensity: 1.2 });
     const tMax = top === "puffer" ? 0.026 : T.thick + 0.002;
@@ -2538,7 +2538,7 @@ function init() {
       }
       rideSkin(g, "thigh_r", CS, v3(xo, y0, zc));
       if (holsterM) holsterM = g.matrix.clone().multiply(HG.matrix).multiply(new THREE.Matrix4().makeTranslation(-0.036, 0.085, -0.004));
-      for (const [a, b2] of [[0.6, 0.628], [0.735, 0.763]]) band("strap" + a, new THREE.Vector4(a, b2, -1, 1), (i) => botT(i) * (botJ(i) ? 1 : 0) + 0.0042, new THREE.Vector4(0.05, 0.05, 0.055, 0), { min: 0.002 });
+      for (const [a, b2] of [[0.6, 0.628], [0.735, 0.763]]) band("strap" + a, new THREE.Vector4(a, b2, -1, 1), (i) => botT(i) * (botJ(i) ? 1 : 0) + 0.0042, new THREE.Vector4(0.012, 0.012, 0.014, 0), { min: 0.002 });
     }
     // ---- puffer fur hood / hoodie hood + drawstrings
     // zipper up the front of a zipped top, following the top's own (smoothed) surface on the centre line
