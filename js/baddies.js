@@ -1181,6 +1181,9 @@
   function tier(v) { return v <= 2 ? 0 : v <= 4 ? 1 : v <= 6 ? 2 : v <= 8 ? 3 : 4; }
   function shapeWords(id) { var s = SHAPE.filter(function (x) { return x.id === id; })[0]; return (isMale() ? SHAPE_M[id] : s.words)[tier(state.shape[id])]; }
   var PRINT_COLORS = { snow: "white and grey", desert: "tan and brown", woodland: "olive green and brown", urban: "black and grey", navy: "navy blue", pink: "pink", red: "black and red" };
+  // bodysuit / shorts leave her legs bare: a patterned fabric (snakeskin, leopard…) kept spreading onto her legs as tights or patterned skin
+  function bareLegs() { var b = (state.pick.bottom || [])[0], p = (state.pick.print || [])[0]; return (b === "bodysuit" || b === "shorts") && p && p !== "solid"; }
+  function bareWords() { return bareLegs() ? " (the print is only on the fabric of her clothes; her legs, thighs and hips are bare skin, no tights, no stockings, no leggings, no patterned skin" + ((state.pick.tattoos || [])[0] && (state.pick.tattoos || [])[0] !== "none" ? ", her tattoos are ink on that bare skin" : "") + ")" : ""; }
   function fabricWords() {
     var pr = (state.pick.print || [])[0] || "camo", cw = (state.pick.camo || [])[0] || "snow";
     var c = cw === "custom" ? ccWords() : PRINT_COLORS[cw] || "";
@@ -1250,7 +1253,7 @@
     ch.push("change her body to " + exagWords(state.exag) + ", " + [shapeWords("waist"), shapeWords("hips"), shapeWords("glutes"), shapeWords("thighs"), shapeWords("bust"), shapeWords("tone")].join(", "));
     var hw = heightWords(state.height); ch.push("she is " + hw.replace(/^about /, "about "));
     var camo = fabricWords();
-    var outfit = "remove all of her original clothes and dress her in " + [opt("top"), opt("bottom")].filter(Boolean).join(" and ") + " in " + camo;
+    var outfit = "remove all of her original clothes and dress her in " + [opt("top"), opt("bottom")].filter(Boolean).join(" and ") + " in " + camo + bareWords();
     var gear = opts("gear"); if (gear.length) outfit += ", with " + gear.join(", ");
     if (noVestWords()) outfit += ", " + noVestWords();
     if (opt("eyewear")) outfit += ", wearing " + opt("eyewear");
@@ -1318,7 +1321,7 @@
     if (!(o.duo && herAway())) parts.push(C || o.lora ? [opt("makeup") ? opt("makeup") + " applied to their own face" : "", opt("expr")].filter(Boolean).join(", ")
       : [opt("makeup"), opt("eyes"), opt("expr")].filter(Boolean).join(", "));
     var camo = fabricWords();
-    var outfit = "wearing " + [opt("top"), opt("bottom")].filter(Boolean).join(" and ") + " in " + camo + ", a stylish streetwear outfit" + (state.weapon === "none" ? "" : " with a military touch");
+    var outfit = "wearing " + [opt("top"), opt("bottom")].filter(Boolean).join(" and ") + " in " + camo + bareWords() + ", a stylish streetwear outfit" + (state.weapon === "none" ? "" : " with a military touch");
     var gear = opts("gear"); if (gear.length) outfit += ", with " + gear.join(", ");
     if (noVestWords()) outfit += ", " + noVestWords();
     if (opt("eyewear")) outfit += ", wearing " + opt("eyewear");
@@ -1568,7 +1571,7 @@
   }
   // FLUX edit models drift on clothes unless every step restates them (and Klein ignores negative prompts)
   function wearingLine() {
-    var camo = fabricWords(), bits = [[opt("top"), opt("bottom")].filter(Boolean).join(" and ") + (camo ? " in " + camo : "")];
+    var camo = fabricWords(), bits = [[opt("top"), opt("bottom")].filter(Boolean).join(" and ") + (camo ? " in " + camo : "") + bareWords()];
     var gear = opts("gear"); if (gear.length) bits.push(gear.join(", "));
     if (noVestWords()) bits.push(noVestWords());
     if (unarmedWords()) bits.push(unarmedWords());
@@ -1923,7 +1926,7 @@
     // FLUX.2 Klein: naming the trained @character loads their FLUX.2 LoRA on the server (when they have one)
     fd.append("prompt", genderize((mdl === "klein9b_edit" && card.who && st.who ? card.who + " is the woman in Picture 1. " : "") + st.prompt +
       (mdl !== "qwen_edit2509" && card.wearing && !st.noWear && !/^(adding|matching the 3D)/.test(st.label || "") ? card.wearing : "")));
-    fd.append("negative", NEGATIVE + (state.weapon === "none" && !st.noWear ? ", gun, rifle, pistol, holster, weapon in her hands" : "") + (noVestWords() && !st.noWear ? ", plate carrier, tactical vest, bulletproof vest, chest rig" : "") + (tagsWords() ? ", dog tags on her back, pendant on her back, tags hanging down her back, necklace hanging down her spine" : "") + (st.place && state.bg === "sigbridge" ? ", railings, guard rail, bridge deck, road under their feet, highway under them, rails" : "") + (img && i > 0 ? ", different person, extra people, mannequin" : "") + (!img && herAway() ? ", her face, the woman facing the camera, the woman looking at the camera" : ""));
+    fd.append("negative", NEGATIVE + (state.weapon === "none" && !st.noWear ? ", gun, rifle, pistol, holster, weapon in her hands" : "") + (noVestWords() && !st.noWear ? ", plate carrier, tactical vest, bulletproof vest, chest rig" : "") + (bareLegs() ? ", patterned tights, printed stockings, snakeskin legs, print on bare skin" : "") + (tagsWords() ? ", dog tags on her back, pendant on her back, tags hanging down her back, necklace hanging down her spine" : "") + (st.place && state.bg === "sigbridge" ? ", railings, guard rail, bridge deck, road under their feet, highway under them, rails" : "") + (img && i > 0 ? ", different person, extra people, mannequin" : "") + (!img && herAway() ? ", her face, the woman facing the camera, the woman looking at the camera" : ""));
     fd.append("batch", String(st.batch || 1));
     if (st.w) { fd.append("width", String(st.w)); fd.append("height", String(st.h)); if (img) fd.append("size", "custom"); }
     if (img) fd.append("image", img, img.name || "input.png");
