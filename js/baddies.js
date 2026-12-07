@@ -444,7 +444,7 @@
       "LAYOUT of the picture from top to bottom, keep it exactly: " + out.join("; ") + ". ";
   }
   function roleWords() { return state.weapon === "none" ? "a glamorous" : "a female soldier"; }   // "soldier" alone made the models add a rifle
-  function unarmedWords() { return state.weapon === "none" ? "she is unarmed: her hands are empty and there is no gun, rifle or pistol on her, in her hands, slung on her back or anywhere near her; remove any weapon from her" : ""; }
+  function unarmedWords() { return state.weapon === "none" ? "she is unarmed: her hands are empty and there is no gun, rifle or pistol on her, in her hands, slung on her back or anywhere near her; remove any weapon, holster or thigh strap from her" : ""; }
   function fromBehind() { var az = camAz(); if (az === null) az = camAzAll(); return herAway() || (az !== null && Math.abs(az) >= 100); }
   function noVestWords() {   // no vest / chest rig picked: say so, the soldier wording alone made the models add one
     var g = state.pick.gear || []; return g.indexOf("vest") < 0 && g.indexOf("chest") < 0 ? "no vest, no plate carrier, no chest rig over her top" : "";
@@ -565,7 +565,7 @@
       ", with her hips, shoulders, head and eyes pointing the same way as the figure's, and the same pose of her arms, hands and legs. ANATOMY, most important: she has exactly two legs, two feet and one pair of boots, and two arms and two hands. Move her own two legs into the new stance; never add, duplicate or leave behind a leg, foot, knee pad or boot from Picture 1, and do not copy the 3D figure's legs in as extra limbs. " +
       "NECK: her head sits naturally upright on a relaxed straight neck, her eyes close to level, turned only as far as the figure's head; never cock or bend her head sharply sideways toward her shoulder, never twist her neck at an awkward angle. " +
       "SKIN: the patterns and colors on the 3D figure are only a rough guide, not clothing: wherever her skin is bare in Picture 1 it stays bare skin with her tattoos as ink on the skin, the same tattoo designs with no snakeskin scales, lattice or mesh added to them; do not turn her skin into fabric, tights or a print, and her clothes cover exactly what they cover in Picture 1" + (prPrintName() ? " (the " + prPrintName() + " stays only on her clothes)" : "") + ". " +
-      ((state.pick.jewelry || []).indexOf("dogtags") >= 0 ? "Her dog tags hang on the front of her chest: seen from behind they are hidden by her body and only the thin chain shows at the back of her neck; never put the tags on her back or between her shoulder blades. " : "") +
+      ((state.pick.jewelry || []).indexOf("dogtags") >= 0 ? "Seen from behind, her necklace shows only as a thin silver chain at the back of her neck; nothing hangs on her back, waist, hips or bodysuit: no tags, pendant or charm anywhere on her back side. " : "") +
       "Keep her face, skin color, hair, body shape, outfit, tattoos, jewelry and boots exactly as in Picture 1" +
       (two ? ". Keep " + other + " exactly as they are: same place, same size, same pose, facing the camera" : "") +
       ". Keep " + (two ? "both of them" : "her") + " full body head to toe, at the same size and framing, on the same background. Copy nothing else from Picture 2: not its background, colors, lighting or 3D look.";
@@ -1327,7 +1327,7 @@
     var camo = fabricWords();
     var outfit = "wearing " + [opt("top"), opt("bottom")].filter(Boolean).join(" and ") + " in " + camo + bareWordsCreate() + ", a stylish streetwear outfit" + (state.weapon === "none" ? "" : " with a military touch");
     var gear = opts("gear"); if (gear.length) outfit += ", with " + gear.join(", ");
-    if (noVestWords()) outfit += ", " + noVestWords();
+    if (noVestWords() && state.weapon !== "none") outfit += ", " + noVestWords();   // unarmed: naming the vest in a text-to-image prompt drew tactical gear
     if (opt("eyewear")) outfit += ", wearing " + opt("eyewear");
     if (opt("boots")) outfit += ", " + opt("boots");
     if (C) outfit = "OUTFIT: completely replace their original clothes with this outfit, none of their original clothing, swimwear or accessories anywhere: " + outfit.replace(/^wearing /, "");
@@ -1339,7 +1339,7 @@
     if (w[0] !== "none") {
       var hold = holdExact(w);
       parts.push("armed with " + w[2] + ", " + hold + ", an accurate, true-to-life model of the real firearm with correct details and proportions");
-    } else parts.push((state.pick.gear || []).indexOf("holster") >= 0 ? "she is unarmed: her hands are empty, no gun, rifle or pistol anywhere, and her thigh holster is empty" : "she is unarmed with empty hands, her bare thighs showing only skin and tattoos");
+    } else parts.push((state.pick.gear || []).indexOf("holster") >= 0 ? "she is unarmed: her hands are empty, no gun, rifle or pistol anywhere, and her thigh holster is empty" : "her hands are empty");
     if (poseWords()) parts.push("POSE: " + poseWords());
     var extra = $("bdExtra").value.trim(); if (extra) parts.push(extra);
     var azT = camAz(); parts.push(o.duo ? (herAway() ? "both of them fully in frame, exactly two people, only the man's face is visible" : "both of them fully in frame and clearly recognizable, exactly two people") : azT !== null && Math.abs(azT) >= 22 ? V.tail.replace(/,? ?(standing )?facing the camera,?/, "") : V.tail);
