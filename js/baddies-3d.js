@@ -2249,10 +2249,10 @@ function init() {
     tank:   { hem: 0.935, sleeves: 0, neck: 1, open: 0, col: "camo", thick: 0.0024, rough: 0.8, sheen: 0.5, knit: 0.06, strap: 0.096 },
     tee:    { hem: 1.06, sleeves: 1, neck: 0, open: 0, col: "camo", thick: 0.0026, rough: 0.9, sheen: 0.6, knit: 0.04 },
     longsleeve: { hem: 1.06, sleeves: 2, neck: 0, open: 0, col: "camo", thick: 0.0022, rough: 0.85, sheen: 0.5 },
-    bikini: { hem: 1.165, sleeves: 0, neck: 1, open: 0, col: "camo", thick: 0.0016, rough: 0.6, sheen: 0.5, strap: 0.06 },     // cups under the bust with thin straps
-    bandeau: { hem: 1.165, sleeves: 0, neck: -1, open: 0, col: "camo", thick: 0.0016, rough: 0.6, sheen: 0.5 },
-    sportsbra: { hem: 1.15, sleeves: 0, neck: 1, open: 0, col: "camo", thick: 0.0022, rough: 0.75, sheen: 0.5, strap: 0.085 },
-    longline: { hem: 1.11, sleeves: 0, neck: 1, open: 0, col: "camo", thick: 0.0018, rough: 0.6, sheen: 0.5, strap: 0.06 },
+    bikini: { hem: 1.085, sleeves: 0, neck: 1, open: 0, col: "camo", thick: 0.0016, rough: 0.6, sheen: 0.5, strap: 0.06 },     // cups under the bust with thin straps
+    bandeau: { hem: 1.085, sleeves: 0, neck: -1, open: 0, col: "camo", thick: 0.0016, rough: 0.6, sheen: 0.5 },
+    sportsbra: { hem: 1.07, sleeves: 0, neck: 1, open: 0, col: "camo", thick: 0.0022, rough: 0.75, sheen: 0.5, strap: 0.085 },
+    longline: { hem: 1.03, sleeves: 0, neck: 1, open: 0, col: "camo", thick: 0.0018, rough: 0.6, sheen: 0.5, strap: 0.06 },
     corset: { hem: 0.97, sleeves: 0, neck: -1, open: 0, col: "camo", thick: 0.003, rough: 0.55, sheen: 0.4, clearcoat: 0.2 },
     none:   { none: true, hem: 9, sleeves: 0, neck: 0, open: 0, col: "camo", thick: 0.001, rough: 0.8, sheen: 0.4 }   // dress / one-piece: the bottom covers her
   };
