@@ -2027,7 +2027,7 @@ function init() {
         .replace("#include <color_fragment>", `#include <color_fragment>
           vec3 gc = uShellCol.w > 0.5 ? camoTri(vRest) : uShellCol.rgb;
           if (uKnit > 0.0) gc *= 1.0 - uKnit * (0.5 + 0.5 * sin(atan(vRest.x, vRest.z + 0.02) * 260.0 + vRest.y * 6.0));
-          if (uQuilt > 0.0) gc *= 1.0 - uQuilt * step(gArm(), 0.5) * smoothstep(0.86, 1.0, abs(cos(((vRest.y - 1.0) / 0.058) * 3.14159)));
+          if (uQuilt > 0.0) { float qq = abs(cos(((vRest.y - 1.0) / 0.058) * 3.14159)); gc *= 1.0 - uQuilt * (1.6 * smoothstep(0.82, 1.0, qq) + 0.35 * qq * qq); }   // puffer baffles: dark stitched seams, each tube shading toward its seams (sleeves too)
           if (uWhich < 1.5) {   // hems, cuffs, necklines and waistbands: a darker binding along every edge of the garment
             float edge = 0.0;
             for (int k = 0; k < 4; k++) {
@@ -2420,7 +2420,7 @@ function init() {
     // ---- belt + buckle
     if (Bt.belt) {
       const y0 = Bt.waist - 0.034, y1 = Bt.waist - 0.004;
-      band("belt", new THREE.Vector4(y0, y1, 0, 0), (i) => botT(i) + 0.004, leather, { min: 0.002 });
+      band("belt", new THREE.Vector4(y0, y1, 0, 0), (i) => botT(i) + 0.004, leather, { min: 0.002, rough: 0.5, sheen: 0, sheenColor: 0x111111 });   // black leather: the grey sheen read as a white band in daylight
       const zf = extent(CS, [-0.03, 0.03, y0, y1], "front", false), bk = new THREE.Group();
       const b = rbox(0.052, 0.034, 0.008, 0.005, metal); b.position.set(0, (y0 + y1) / 2, zf + Bt.thick + 0.009); bk.add(b);
       ride(bk, "pelvis");
