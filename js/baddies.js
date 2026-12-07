@@ -561,7 +561,7 @@
       : "with her back to the camera, facing away into the picture";
     var other = two ? (withIsMale(state["with"]) ? "the man" : withIsFemale(state["with"]) ? "the other woman" : "the other person") : "";
     return "Picture 1 is the photo to edit. Picture 2 is only a 3D posing guide: a gray 3D figure of the woman seen from the camera. Change ONLY the woman in Picture 1 so she stands exactly like the 3D figure in Picture 2: " + dir +
-      ", with her hips, shoulders, head and eyes pointing the same way as the figure's, and the same pose of her arms, hands and legs. Keep her face, skin color, hair, body shape, outfit, tattoos, jewelry and boots exactly as in Picture 1" +
+      ", with her hips, shoulders, head and eyes pointing the same way as the figure's, and the same pose of her arms, hands and legs. ANATOMY, most important: she has exactly two legs, two feet and one pair of boots, and two arms and two hands. Move her own two legs into the new stance; never add, duplicate or leave behind a leg, foot, knee pad or boot from Picture 1, and do not copy the 3D figure's legs in as extra limbs. Keep her face, skin color, hair, body shape, outfit, tattoos, jewelry and boots exactly as in Picture 1" +
       (two ? ". Keep " + other + " exactly as they are: same place, same size, same pose, facing the camera" : "") +
       ". Keep " + (two ? "both of them" : "her") + " full body head to toe, at the same size and framing, on the same background. Copy nothing else from Picture 2: not its background, colors, lighting or 3D look.";
   }
