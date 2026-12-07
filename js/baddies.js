@@ -84,6 +84,40 @@
     var h = state.heritage ? fromHer(state.heritage) : null; if (!h) return "";
     return "she is " + (/^[AEIOU]/.test(h[3]) ? "an " : "a ") + h[3] + " woman, with the natural facial features of her " + h[1].replace(/ \(.*\)$/, "") + " heritage";
   }
+  // ---- wardrobe pickers (Top, Bottom, Fabric pattern): the 8 she uses most as chips, the rest in a searchable pop-up by category.
+  // Each option: [id, label, prompt words, category, 3D preview stand-in, top: outerwear / bottom: covers her whole torso, bottom: leaves her legs bare]
+  var WEAR_CATS = { street: ["Streetwear", "🧢"], tactical: ["Tactical", "🎖️"], swim: ["Swim", "👙"], lingerie: ["Lingerie", "🎀"], out: ["Going out", "✨"], athletic: ["Athletic", "🏃‍♀️"],
+    camo: ["Camo", "🌿"], animal: ["Animal", "🐆"], classic: ["Classic", "🏁"], shiny: ["Shiny", "💎"], texture: ["Texture", "🧶"] };
+  var WEAR_TITLE = { top: "Pick her top", bottom: "Pick her bottoms", print: "Pick the fabric" };
+  var WEAR_USE = "airh-baddies-wear-use";
+  function wearUse() { try { return JSON.parse(localStorage.getItem(WEAR_USE)) || {}; } catch (e) { return {}; } }
+  function wearSorted(gid) { var g = groupById(gid), u = wearUse(); return g.opts.map(function (o, i) { return [o, i]; }).sort(function (a, b) { return (u[gid + ":" + b[0][0]] || 0) - (u[gid + ":" + a[0][0]] || 0) || a[1] - b[1]; }).map(function (x) { return x[0]; }); }
+  function wearIcon(o) { return '<span class="bd-flag">' + ((WEAR_CATS[o[3]] || ["", "•"])[1]) + "</span>"; }
+  function wearBtn(gid, o, n) { return '<button type="button" data-gid="' + gid + '" data-opt="' + o[0] + '" class="' + ((state.pick[gid] || [])[0] === o[0] ? "is-on" : "") + '">' + wearIcon(o) + esc(o[1]) + (n ? " <i>×" + n + "</i>" : "") + "</button>"; }
+  function renderPop() {
+    each(document.querySelectorAll("#bd [data-pop]"), function (box) {
+      var gid = box.getAttribute("data-pop"), g = groupById(gid), cur = (state.pick[gid] || [])[0], top = wearSorted(gid).slice(0, 8);
+      if (cur && !top.some(function (o) { return o[0] === cur; })) { var c = g.opts.filter(function (o) { return o[0] === cur; })[0]; if (c) top = [c].concat(top.slice(0, 7)); }
+      box.innerHTML = top.map(function (o) { return wearBtn(gid, o); }).join("") + '<button type="button" class="bd-her-more" data-more="' + gid + '">More… (' + g.opts.length + ")</button>";
+    });
+  }
+  var wearGid = null, wearCat = "";
+  function openWear(gid) { wearGid = gid; wearCat = ""; $("bdWearTitle").textContent = WEAR_TITLE[gid] || "Pick one"; $("bdWearSearch").value = ""; renderWearList(); $("bdWearModal").hidden = false; setTimeout(function () { $("bdWearSearch").focus(); }, 30); }
+  function renderWearList() {
+    if (!wearGid) return;
+    var g = groupById(wearGid), u = wearUse(), q = ($("bdWearSearch").value || "").trim().toLowerCase(), cats = [];
+    g.opts.forEach(function (o) { if (cats.indexOf(o[3]) < 0) cats.push(o[3]); });
+    $("bdWearCats").innerHTML = '<button type="button" data-wcat="" class="' + (wearCat ? "" : "is-on") + '">All</button>' + cats.map(function (c) { var k = WEAR_CATS[c] || [c, ""]; return '<button type="button" data-wcat="' + c + '" class="' + (wearCat === c ? "is-on" : "") + '">' + k[1] + " " + esc(k[0]) + "</button>"; }).join("");
+    var list = wearSorted(wearGid).filter(function (o) { return (!wearCat || o[3] === wearCat) && (!q || (o[1] + " " + o[2] + " " + ((WEAR_CATS[o[3]] || [""])[0])).toLowerCase().indexOf(q) >= 0); });
+    $("bdWearList").innerHTML = list.length ? list.map(function (o) { return wearBtn(wearGid, o, u[wearGid + ":" + o[0]]); }).join("") : '<p class="bd-hmodal-note">Nothing matches. Type it in Extra details instead.</p>';
+  }
+  function wearCount() { try { var u = wearUse(); ["top", "bottom", "print"].forEach(function (gid) { var v = (state.pick[gid] || [])[0]; if (v) u[gid + ":" + v] = (u[gid + ":" + v] || 0) + 1; }); localStorage.setItem(WEAR_USE, JSON.stringify(u)); } catch (e) {} }
+  function wearOpt(gid) { var g = groupById(gid), v = (state.pick[gid] || [])[0]; return (g && g.opts.filter(function (o) { return o[0] === v; })[0]) || null; }
+  // what she wears, in words: a dress / one-piece replaces the top unless the top is a jacket or coat worn over it
+  function outfitItems() { var t = wearOpt("top"), b = wearOpt("bottom"); return [t && !(b && b[5] && !t[5]) ? t[2] : "", b ? b[2] : ""].filter(Boolean); }
+  function wearKind() { var t = wearOpt("top"), b = wearOpt("bottom"), c = [t && t[2] ? t[3] : "", b ? b[3] : ""]; return c.indexOf("lingerie") >= 0 ? "lingerie" : c.indexOf("swim") >= 0 ? "swim" : ""; }
+  // the 3D preview has a fixed set of garments: every option names the one that looks closest
+  window.BADDIES_GARMENT_AS = function (gid, id) { var g = groupById(gid), o = g && g.opts.filter(function (x) { return x[0] === id; })[0]; return o && o[4] ? o[4] : id; };
   function herCount() { if (!state.heritage) return; try { var u = herUse(); u[state.heritage] = (u[state.heritage] || 0) + 1; localStorage.setItem(HER_USE, JSON.stringify(u)); } catch (e) {} }
 
   // Body sliders 0–10. words[i] = wording for value tiers 0-2, 3-4, 5-6, 7-8, 9-10.
@@ -200,16 +234,43 @@
   ];
 
   var GEAR = [
-    { id: "print", label: "Fabric pattern", opts: [
-      ["camo", "Camo", "camo"],
-      ["digital", "Digital camo", "pixelated digital camo"],
-      ["tiger", "Tiger stripe", "tiger-stripe camo"],
-      ["leopard", "Leopard", "leopard print"],
-      ["zebra", "Zebra", "zebra-stripe print"],
-      ["snake", "Snakeskin", "snakeskin print"],
-      ["plaid", "Plaid", "plaid tartan"],
-      ["denim", "Denim", "denim"],
-      ["solid", "Solid", "solid color"]] },
+    { id: "print", label: "Fabric pattern", pop: true, opts: [
+      ["camo", "Camo", "camo", "camo", "camo"],
+      ["digital", "Digital camo", "pixelated digital camo", "camo", "digital"],
+      ["tiger", "Tiger stripe", "tiger-stripe camo", "camo", "tiger"],
+      ["leopard", "Leopard", "leopard print", "animal", "leopard"],
+      ["zebra", "Zebra", "zebra-stripe print", "animal", "zebra"],
+      ["snake", "Snakeskin", "snakeskin print", "animal", "snake"],
+      ["plaid", "Plaid", "plaid tartan", "classic", "plaid"],
+      ["denim", "Denim", "denim", "texture", "denim"],
+      ["solid", "Solid", "solid color", "classic", "solid"],
+      ["cheetah", "Cheetah", "cheetah print with small round spots", "animal", "leopard"],
+      ["croc", "Crocodile", "crocodile-embossed leather", "animal", "snake"],
+      ["cow", "Cow print", "black-and-white cow print", "animal", "zebra"],
+      ["houndstooth", "Houndstooth", "houndstooth check", "classic", "plaid"],
+      ["checker", "Checkerboard", "checkerboard print", "classic", "plaid"],
+      ["gingham", "Gingham", "gingham check", "classic", "plaid"],
+      ["pinstripe", "Pinstripe", "pinstripe", "classic", "solid"],
+      ["stripes", "Bold stripes", "bold horizontal stripes", "classic", "zebra"],
+      ["polka", "Polka dots", "polka dot print", "classic", "dots"],
+      ["floral", "Floral", "floral print", "classic", "camo"],
+      ["tiedye", "Tie-dye", "tie-dye", "classic", "camo"],
+      ["paisley", "Paisley", "paisley print", "classic", "camo"],
+      ["latex", "Latex", "glossy latex", "shiny", "solid"],
+      ["vinyl", "Patent vinyl", "shiny patent vinyl", "shiny", "solid"],
+      ["leather", "Leather", "smooth leather", "shiny", "solid"],
+      ["metallic", "Metallic", "metallic foil fabric", "shiny", "solid"],
+      ["sequin", "Sequins", "sparkling sequins", "shiny", "dots"],
+      ["satin", "Satin", "silky satin", "shiny", "solid"],
+      ["holo", "Holographic", "iridescent holographic fabric", "shiny", "solid"],
+      ["rhinestone", "Rhinestones", "rhinestone-studded fabric", "shiny", "dots"],
+      ["lace", "Lace", "delicate floral lace (lined, not see-through)", "texture", "dots"],
+      ["mesh", "Fishnet mesh", "fishnet mesh over a solid lining", "texture", "mesh"],
+      ["crochet", "Crochet", "hand-made crochet", "texture", "mesh"],
+      ["ribbed", "Ribbed knit", "ribbed knit", "texture", "solid"],
+      ["velvet", "Velvet", "plush velvet", "texture", "solid"],
+      ["suede", "Suede", "soft suede", "texture", "solid"],
+      ["furry", "Faux fur", "fluffy faux fur", "texture", "solid"]] },
     { id: "camo", label: "Colorway", opts: [
       ["snow", "Winter white camo", "white-and-grey winter snow camo"],
       ["desert", "Desert tan", "desert tan camo"],
@@ -219,18 +280,82 @@
       ["pink", "Pink camo", "pink camo"],
       ["red", "Red ops", "black with red accents"],
       ["custom", "Custom colors", "custom colors"]] },
-    { id: "top", label: "Top", opts: [
-      ["puffer", "Cropped puffer + fur hood", "a cropped puffer jacket with a fur-trimmed hood"],
-      ["crop", "Tactical crop top", "a fitted strapless crop top"],
-      ["jacket", "Cropped field jacket", "a cropped military field jacket"],
-      ["hoodie", "Cropped hoodie", "a cropped hoodie"],
-      ["tank", "Fitted tank", "a fitted ribbed tank top"]] },
-    { id: "bottom", label: "Bottom", opts: [
-      ["bodysuit", "High-cut bodysuit", "a high-cut fitted bodysuit"],
-      ["shorts", "Biker shorts", "fitted biker shorts"],
-      ["cargo", "Cargo shorts", "short fitted cargo shorts"],
-      ["leggings", "Camo leggings", "fitted camo leggings"],
-      ["pants", "Cargo pants", "fitted low-rise cargo pants"]] },
+    { id: "top", label: "Top", pop: true, opts: [
+      ["puffer", "Cropped puffer + fur hood", "a cropped puffer jacket with a fur-trimmed hood", "street", "puffer", 1],
+      ["crop", "Tactical crop top", "a fitted strapless crop top", "tactical", "crop"],
+      ["jacket", "Cropped field jacket", "a cropped military field jacket", "tactical", "jacket", 1],
+      ["hoodie", "Cropped hoodie", "a cropped hoodie", "street", "hoodie", 1],
+      ["tank", "Fitted tank", "a fitted ribbed tank top", "street", "tank"],
+      ["babytee", "Baby tee", "a fitted cropped baby tee", "street", "tee"],
+      ["tube", "Tube top", "a stretchy strapless tube top", "street", "crop"],
+      ["halter", "Halter top", "a cropped halter-neck top", "street", "tank"],
+      ["offshoulder", "Off-shoulder top", "a fitted off-the-shoulder crop top", "street", "crop"],
+      ["knot", "Knotted tee", "an oversized tee knotted above her waist", "street", "tee"],
+      ["sweater", "Cropped sweater", "a cropped knit sweater", "street", "hoodie", 1],
+      ["denimjacket", "Cropped denim jacket", "a cropped denim jacket", "street", "jacket", 1],
+      ["moto", "Leather moto jacket", "a cropped leather moto jacket", "street", "jacket", 1],
+      ["varsity", "Cropped varsity jacket", "a cropped varsity jacket", "street", "jacket", 1],
+      ["furcoat", "Faux fur coat", "a cropped faux fur coat", "out", "puffer", 1],
+      ["tactank", "Tactical tank", "a fitted tactical tank top", "tactical", "tank"],
+      ["none", "No top (dress / one-piece)", "", "swim", "none"],
+      ["bikinitri", "Triangle bikini top", "a string triangle bikini top", "swim", "bikini"],
+      ["bandeau", "Bandeau bikini top", "a strapless bandeau bikini top", "swim", "bandeau"],
+      ["underwire", "Underwire bikini top", "an underwire bikini top", "swim", "bikini"],
+      ["halterbikini", "Halter bikini top", "a halter-neck bikini top", "swim", "bikini"],
+      ["sportbikini", "Sporty bikini top", "a sporty scoop-neck bikini top", "swim", "sportsbra"],
+      ["bralette", "Lace bralette", "a lace bralette", "lingerie", "bikini"],
+      ["pushup", "Push-up bra", "a push-up bra", "lingerie", "bikini"],
+      ["balconette", "Balconette bra", "a balconette bra", "lingerie", "bandeau"],
+      ["longline", "Longline bra", "a longline bra", "lingerie", "longline"],
+      ["corset", "Corset", "a fitted lace-up corset", "lingerie", "corset"],
+      ["bustier", "Bustier", "a strapless bustier", "lingerie", "corset"],
+      ["cami", "Satin cami", "a short satin camisole", "lingerie", "tank"],
+      ["corsettop", "Corset top", "a structured corset crop top", "out", "corset"],
+      ["sequintop", "Sparkly crop top", "a sparkly cropped going-out top", "out", "crop"],
+      ["meshtop", "Mesh long-sleeve top", "a fitted long-sleeve mesh top over a bralette", "out", "longsleeve"],
+      ["cutout", "Cut-out top", "a fitted cut-out crop top", "out", "crop"],
+      ["blazer", "Cropped blazer", "a cropped fitted blazer", "out", "jacket", 1],
+      ["sportsbra", "Sports bra", "a sports bra", "athletic", "sportsbra"],
+      ["longsleeve", "Long-sleeve crop", "a fitted long-sleeve crop top", "athletic", "longsleeve"],
+      ["track", "Cropped track jacket", "a cropped zip-up track jacket", "athletic", "jacket", 1]] },
+    { id: "bottom", label: "Bottom", pop: true, opts: [
+      ["bodysuit", "High-cut bodysuit", "a high-cut fitted bodysuit", "street", "bodysuit", 0, 1],
+      ["shorts", "Biker shorts", "fitted biker shorts", "athletic", "shorts", 0, 1],
+      ["cargo", "Cargo shorts", "short fitted cargo shorts", "tactical", "cargo"],
+      ["leggings", "Camo leggings", "fitted camo leggings", "tactical", "leggings"],
+      ["pants", "Cargo pants", "fitted low-rise cargo pants", "tactical", "pants"],
+      ["micro", "Denim micro shorts", "tiny low-rise denim micro shorts", "street", "cargo", 0, 1],
+      ["miniskirt", "Mini skirt", "a fitted mini skirt", "street", "shorts", 0, 1],
+      ["pleated", "Pleated mini skirt", "a pleated mini skirt", "street", "shorts", 0, 1],
+      ["jeans", "Low-rise jeans", "tight low-rise jeans", "street", "pants"],
+      ["flares", "Flare jeans", "high-waisted flare jeans", "street", "pants"],
+      ["joggers", "Joggers", "fitted joggers", "street", "pants"],
+      ["sweatshorts", "Sweat shorts", "short sweat shorts", "street", "shorts", 0, 1],
+      ["bikini", "Bikini bottoms", "bikini bottoms", "swim", "brief", 0, 1],
+      ["highcut", "High-cut bikini bottoms", "high-cut bikini bottoms", "swim", "brief", 0, 1],
+      ["cheeky", "Cheeky bikini bottoms", "cheeky bikini bottoms", "swim", "brief", 0, 1],
+      ["brazilian", "Brazilian bikini bottoms", "Brazilian-cut bikini bottoms", "swim", "brief", 0, 1],
+      ["thongbikini", "Thong bikini bottoms", "thong bikini bottoms", "swim", "brief", 0, 1],
+      ["stringbikini", "String bikini bottoms", "side-tie string bikini bottoms", "swim", "brief", 0, 1],
+      ["onepiece", "One-piece swimsuit", "a one-piece swimsuit", "swim", "bodysuit", 1, 1],
+      ["highcutone", "High-cut one-piece", "a high-cut one-piece swimsuit", "swim", "bodysuit", 1, 1],
+      ["monokini", "Monokini", "a cut-out monokini swimsuit", "swim", "bodysuit", 1, 1],
+      ["sarong", "Sarong + bikini", "bikini bottoms with a sheer sarong tied at her hip", "swim", "shorts", 0, 1],
+      ["panties", "Lace panties", "lace panties", "lingerie", "brief", 0, 1],
+      ["thong", "Thong", "a thong", "lingerie", "brief", 0, 1],
+      ["gstring", "G-string", "a G-string", "lingerie", "brief", 0, 1],
+      ["boyshorts", "Boy shorts", "lace boy shorts", "lingerie", "brief", 0, 1],
+      ["highwaist", "High-waist briefs", "high-waisted briefs", "lingerie", "brief", 0, 1],
+      ["teddy", "Lace teddy", "a lace teddy bodysuit", "lingerie", "bodysuit", 1, 1],
+      ["garter", "Garter belt + stockings", "a thong with a garter belt and sheer thigh-high stockings", "lingerie", "leggings"],
+      ["fishnets", "Fishnets + thong", "a thong over fishnet tights", "lingerie", "leggings"],
+      ["bodycon", "Bodycon mini dress", "a bodycon mini dress", "out", "bodysuit", 1, 1],
+      ["slipdress", "Slip dress", "a short satin slip dress", "out", "bodysuit", 1, 1],
+      ["leatherskirt", "Leather mini skirt", "a leather mini skirt", "out", "shorts", 0, 1],
+      ["latexleggings", "Latex leggings", "glossy latex leggings", "out", "leggings"],
+      ["yoga", "Yoga leggings", "high-waisted yoga leggings", "athletic", "leggings"],
+      ["booty", "Booty shorts", "tiny booty shorts", "athletic", "brief", 0, 1],
+      ["tennis", "Tennis skirt", "a pleated tennis skirt", "athletic", "shorts", 0, 1]] },
     { id: "gear", label: "Gear", multi: 4, opts: [
       ["vest", "Plate carrier", "a tactical plate carrier vest"],
       ["chest", "Chest rig", "a chest rig with magazine pouches"],
@@ -553,7 +678,7 @@
     if (!window.BADDIES_CAMERA) return null;
     try { var c = window.BADDIES_CAMERA(); return c && isFinite(c.az) && (!c.spin || sceneLock()) ? c.az : null; } catch (e) { return null; } }
   function needTurn() { var az = camAzAll(); return az !== null && Math.abs(az) >= 22 && state.view !== "sheet" && !(state.view === "cam" && !state["with"]); }
-  function prPrintName() { var p = (state.pick.print || [])[0]; return p && p !== "solid" && p !== "camo" ? p.replace(/_/g, " ") + " print" : p === "camo" ? "camo print" : ""; }
+  function prPrintName() { var p = (state.pick.print || [])[0]; return p && p !== "solid" ? opt("print") : ""; }
   function turnPrompt() {
     var az = camAzAll(), a = Math.abs(az), two = !!state["with"], scr = az > 0 ? "left" : "right";
     var dir = a < 67 ? "her body turned three-quarters toward the " + scr + " side of the picture, her " + scr + " shoulder away and her other shoulder toward the camera"
@@ -564,7 +689,7 @@
     return "Picture 1 is the photo to edit. Picture 2 is only a 3D posing guide: a gray 3D figure of the woman seen from the camera. Change ONLY the woman in Picture 1 so she stands exactly like the 3D figure in Picture 2: " + dir +
       ", with her hips, shoulders, head and eyes pointing the same way as the figure's, and the same pose of her arms, hands and legs. ANATOMY, most important: she has exactly two legs, two feet and one pair of boots, and two arms and two hands. Move her own two legs into the new stance; never add, duplicate or leave behind a leg, foot, knee pad or boot from Picture 1, and do not copy the 3D figure's legs in as extra limbs. " +
       "NECK: her head sits naturally upright on a relaxed straight neck, her eyes close to level, turned only as far as the figure's head; never cock or bend her head sharply sideways toward her shoulder, never twist her neck at an awkward angle. " +
-      "SKIN: the patterns and colors on the 3D figure are only a rough guide, not clothing: wherever her skin is bare in Picture 1 it stays bare skin with her tattoos as ink on the skin, the same tattoo designs with no snakeskin scales, lattice or mesh added to them; do not turn her skin into fabric, tights or a print, and her clothes cover exactly what they cover in Picture 1" + (prPrintName() ? " (the " + prPrintName() + " stays only on her clothes)" : "") + ". " +
+      "SKIN: the patterns and colors on the 3D figure are only a rough guide, not clothing: wherever her skin is bare in Picture 1 it stays bare skin with her tattoos as ink on the skin, the same tattoo designs with no snakeskin scales, lattice or mesh added to them; do not turn her skin into fabric, tights or a print, and her clothes cover exactly what they cover in Picture 1" + (prPrintName() ? " (the " + prPrintName() + " is only on her clothes)" : "") + ". " +
       ((state.pick.jewelry || []).indexOf("dogtags") >= 0 ? "Seen from behind, her necklace shows only as a thin silver chain at the back of her neck; nothing hangs on her back, waist, hips or bodysuit: no tags, pendant or charm anywhere on her back side. " : "") +
       "Keep her face, skin color, hair, body shape, outfit, tattoos, jewelry and boots exactly as in Picture 1" +
       (two ? ". Keep " + other + " exactly as they are: same place, same size, same pose, facing the camera" : "") +
@@ -759,7 +884,8 @@
   }
   function groupHtml(g) {
     return '<div class="bd-group" data-g="' + g.id + '"><div class="bd-row-lbl"><span>' + esc(g.label) + (g.multi ? " <small>up to " + g.multi + "</small>" : "") + "</span></div>" +
-      '<div class="bd-chips">' + g.opts.map(function (o) { return '<button type="button" data-gid="' + g.id + '" data-opt="' + o[0] + '">' + esc(o[1]) + "</button>"; }).join("") + "</div></div>";
+      (g.pop ? '<div class="bd-her bd-wear" data-pop="' + g.id + '"></div></div>' : "") +
+      (g.pop ? "" : '<div class="bd-chips">' + g.opts.map(function (o) { return '<button type="button" data-gid="' + g.id + '" data-opt="' + o[0] + '">' + esc(o[1]) + "</button>"; }).join("") + "</div></div>");
   }
   function chipRow(key, label, list) {
     return '<div class="bd-group"><div class="bd-row-lbl"><span>' + esc(label) + "</span></div>" +
@@ -770,7 +896,7 @@
     setTimeout(secSummaries, 0); ccSync();
     var skin = SKIN.filter(function (s) { return s[0] === state.skin; })[0] || SKIN[5];
     $("bdSkinName").textContent = skin[1];
-    renderHeritage();
+    renderHeritage(); renderPop();
     each($("bdSkin").children, function (b) { var on = b.getAttribute("data-skin") === state.skin; b.classList.toggle("is-on", on); b.setAttribute("aria-checked", on); });
     $("bdHeight").value = state.height; $("bdHeightVal").textContent = ftIn(state.height);
     $("bdExag").value = state.exag; $("bdExagVal").textContent = exagLabel(state.exag) + " · " + state.exag;
@@ -1059,6 +1185,14 @@
     });
     $("bdHerList").addEventListener("click", function (e) { var b = e.target.closest("[data-her]"); if (b) { state.heritage = b.getAttribute("data-her"); $("bdHerModal").hidden = true; sync(); } });
     $("bdHerSearch").addEventListener("input", renderHerList);
+    $("bdWearSearch").addEventListener("input", renderWearList);
+    $("bdWearX").addEventListener("click", function () { $("bdWearModal").hidden = true; });
+    $("bdWearModal").addEventListener("click", function (e) {
+      if (e.target === $("bdWearModal")) { $("bdWearModal").hidden = true; return; }
+      var c = e.target.closest("[data-wcat]"); if (c) { wearCat = c.getAttribute("data-wcat"); renderWearList(); return; }
+      var b = e.target.closest("[data-gid]"); if (b) { state.pick[b.getAttribute("data-gid")] = [b.getAttribute("data-opt")]; $("bdWearModal").hidden = true; sync(); }
+    });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("bdWearModal").hidden) $("bdWearModal").hidden = true; });
     $("bdHerX").addEventListener("click", function () { $("bdHerModal").hidden = true; });
     $("bdHerModal").addEventListener("click", function (e) { if (e.target === $("bdHerModal")) $("bdHerModal").hidden = true; });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("bdHerModal").hidden) $("bdHerModal").hidden = true; });
@@ -1071,6 +1205,7 @@
       state.shape = clone(p.v); state.exag = p.exag; state.gender = p.g; if (p.h) state.height = p.h; sync();
     });
     $("bdScroll").addEventListener("click", function (e) {
+      var mo = e.target.closest("[data-more]"); if (mo) { openWear(mo.getAttribute("data-more")); return; }
       var b = e.target.closest("[data-gid]");
       if (b) {
         var gid = b.getAttribute("data-gid"), opt = b.getAttribute("data-opt"), g = groupById(gid), cur = state.pick[gid] || [];
@@ -1168,7 +1303,7 @@
     var p = pick(BODY_PRESETS.filter(function (x) { return x.g === (state.gender || "female"); })); state.shape = clone(p.v); state.exag = p.exag;
     LOOK.concat(GEAR, INK).forEach(function (g) {
       if (g.multi) { var o = g.opts.slice().sort(function () { return Math.random() - 0.5; }); state.pick[g.id] = o.slice(0, 1 + Math.floor(Math.random() * g.multi)).map(function (x) { return x[0]; }); }
-      else state.pick[g.id] = [pick(g.opts.filter(function (o) { return o[0] !== "own"; }))[0]];
+      else state.pick[g.id] = [pick(g.opts.filter(function (o) { return o[0] !== "own" && o[3] !== "lingerie" && o[4] !== "none"; }))[0]];
     });
     if (state.char) { state.pick.hair = ["own"]; state.pick.haircolor = ["own"]; }
     state.hairTouched = true;
@@ -1183,7 +1318,7 @@
   function shapeWords(id) { var s = SHAPE.filter(function (x) { return x.id === id; })[0]; return (isMale() ? SHAPE_M[id] : s.words)[tier(state.shape[id])]; }
   var PRINT_COLORS = { snow: "white and grey", desert: "tan and brown", woodland: "olive green and brown", urban: "black and grey", navy: "navy blue", pink: "pink", red: "black and red" };
   // bodysuit / shorts leave her legs bare: a patterned fabric (snakeskin, leopard…) kept spreading onto her legs as tights or patterned skin
-  function bareLegs() { var b = (state.pick.bottom || [])[0], p = (state.pick.print || [])[0]; return (b === "bodysuit" || b === "shorts") && p && p !== "solid"; }
+  function bareLegs() { var b = wearOpt("bottom"), p = (state.pick.print || [])[0]; return !!(b && b[6]) && p && p !== "solid"; }
   // Text-to-image (Z-Image) reads "no lattice, no tights" as things to draw, so the create prompt says it positively;
   // the edit steps (Qwen / Klein) follow the longer "no ..." wording well.
   function bareWordsCreate() { var t = (state.pick.tattoos || [])[0]; return bareLegs() ? " (only the bodysuit fabric has the print; her legs, thighs and hips are smooth bare skin" + (t && t !== "none" ? " covered only by her " + (opt("inkstyle") || "full color") + " tattoos" : "") + ")" : ""; }
@@ -1232,7 +1367,7 @@
       "Show her alone, full body from head to toe, standing on a plain light gray studio background in soft even daylight");
     ch.push(hd.own ? "keep her own hair exactly as it is" : "replace her hair with " + hd.text);
     ch.push("keep her body " + exagWords(state.exag) + ", " + [shapeWords("waist"), shapeWords("hips"), shapeWords("glutes"), shapeWords("thighs"), shapeWords("bust"), shapeWords("tone")].join(", "));
-    var outfit = "dress her in " + [opt("top"), opt("bottom")].filter(Boolean).join(" and ") + " in " + fabricWords();
+    var outfit = "dress her in " + outfitItems().join(" and ") + " in " + fabricWords();
     var gear = opts("gear"); if (gear.length) outfit += ", with " + gear.join(", ");
     if (noVestWords()) outfit += ", " + noVestWords();
     if (opt("eyewear")) outfit += ", wearing " + opt("eyewear");
@@ -1257,7 +1392,7 @@
     ch.push("change her body to " + exagWords(state.exag) + ", " + [shapeWords("waist"), shapeWords("hips"), shapeWords("glutes"), shapeWords("thighs"), shapeWords("bust"), shapeWords("tone")].join(", "));
     var hw = heightWords(state.height); ch.push("she is " + hw.replace(/^about /, "about "));
     var camo = fabricWords();
-    var outfit = "remove all of her original clothes and dress her in " + [opt("top"), opt("bottom")].filter(Boolean).join(" and ") + " in " + camo + bareWords();
+    var outfit = "remove all of her original clothes and dress her in " + outfitItems().join(" and ") + " in " + camo + bareWords();
     var gear = opts("gear"); if (gear.length) outfit += ", with " + gear.join(", ");
     if (noVestWords()) outfit += ", " + noVestWords();
     if (opt("eyewear")) outfit += ", wearing " + opt("eyewear");
@@ -1325,7 +1460,7 @@
     if (!(o.duo && herAway())) parts.push(C || o.lora ? [opt("makeup") ? opt("makeup") + " applied to their own face" : "", opt("expr")].filter(Boolean).join(", ")
       : [opt("makeup"), opt("eyes"), opt("expr")].filter(Boolean).join(", "));
     var camo = fabricWords();
-    var outfit = "wearing " + [opt("top"), opt("bottom")].filter(Boolean).join(" and ") + " in " + camo + bareWordsCreate() + ", a stylish streetwear outfit" + (state.weapon === "none" ? "" : " with a military touch");
+    var outfit = "wearing " + outfitItems().join(" and ") + " in " + camo + bareWordsCreate() + (wearKind() === "swim" ? ", a stylish swimwear look" : wearKind() === "lingerie" ? ", a tasteful lingerie set" : ", a stylish streetwear outfit") + (state.weapon === "none" ? "" : " with a military touch");
     var gear = opts("gear"); if (gear.length) outfit += ", with " + gear.join(", ");
     if (noVestWords() && state.weapon !== "none") outfit += ", " + noVestWords();   // unarmed: naming the vest in a text-to-image prompt drew tactical gear
     if (opt("eyewear")) outfit += ", wearing " + opt("eyewear");
@@ -1575,7 +1710,7 @@
   }
   // FLUX edit models drift on clothes unless every step restates them (and Klein ignores negative prompts)
   function wearingLine() {
-    var camo = fabricWords(), bits = [[opt("top"), opt("bottom")].filter(Boolean).join(" and ") + (camo ? " in " + camo : "") + bareWords()];
+    var camo = fabricWords(), bits = [outfitItems().join(" and ") + (camo ? " in " + camo : "") + bareWords()];
     var gear = opts("gear"); if (gear.length) bits.push(gear.join(", "));
     if (noVestWords()) bits.push(noVestWords());
     if (unarmedWords()) bits.push(unarmedWords());
@@ -1584,7 +1719,7 @@
     var tat = opt("tattoos"); if (tat) bits.push(tat + " (" + (opt("inkstyle") || "full color") + ")");
     var jew = opts("jewelry"); if (jew.length) bits.push(jew.join(", ") + (tagsWords() ? " (" + tagsWords() + ")" : ""));
     return " She stays fully dressed in exactly this outfit, same colors and pattern as in Picture 1: " + bits.join("; ") +
-      ". Her bottoms stay fully on, covering her hips and crotch. Fully clothed, tasteful, no nudity.";
+      ". Her bottoms stay fully on, covering her hips and crotch. " + (wearKind() ? "Tasteful " + (wearKind() === "swim" ? "swimwear" : "lingerie") + " look, no nudity." : "Fully clothed, tasteful, no nudity.");
   }
   function editModel() { return state.editEngine || "klein9b_edit"; }
   function isFluxEdit() { return editModel() !== "qwen_edit2509"; }
@@ -1861,7 +1996,7 @@
     var token = await freshToken();
     if (!token) { hint("Your session expired. Log in again to keep creating.", true); return; }
     var name = $("bdName").value.trim() || autoName();
-    var plan = planSteps(), blobs = {}; herCount();
+    var plan = planSteps(), blobs = {}; herCount(); wearCount();
     $("bdGo").disabled = true; hint("");
     try {
       if (state.char) blobs.face = await charBlob(state.char);

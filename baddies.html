@@ -22,7 +22,7 @@
 <meta name="description" content="Design your own Baddie character on your GPU: pick skin tone, height, body shape and how exaggerated the curves are, then outfit, tattoos and a real-world weapon. Turnaround sheets in one click." />
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/video.css" />
-<link rel="stylesheet" href="css/baddies.css?v=20261207hq34" />
+<link rel="stylesheet" href="css/baddies.css?v=20261207hq35" />
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
@@ -263,6 +263,16 @@
   </div>
 </div>
 
+<div class="bd-hmodal" id="bdWearModal" hidden role="dialog" aria-modal="true" aria-label="Wardrobe">
+  <div class="bd-hmodal-box">
+    <div class="bd-hmodal-head"><h3 id="bdWearTitle">Pick one</h3><button type="button" class="bd-viewer-x" id="bdWearX" aria-label="Close">&times;</button></div>
+    <input type="search" id="bdWearSearch" placeholder="Search (bikini, lace, latex, jeans…)" autocomplete="off" />
+    <div class="bd-wear-cats" id="bdWearCats"></div>
+    <p class="bd-hmodal-note">Sorted by the ones you use most. The 3D preview shows the closest shape; the render follows your pick.</p>
+    <div class="bd-hmodal-list" id="bdWearList"></div>
+  </div>
+</div>
+
 <div class="bd-viewer" id="bdViewer" hidden role="dialog" aria-modal="true" aria-label="Baddie">
   <div class="bd-viewer-box">
     <button type="button" class="bd-viewer-x" id="bdViewerX" aria-label="Close">&times;</button>
@@ -311,7 +321,7 @@
 <script src="js/render-status.js"></script>
 <script src="js/baddies-thumbs.js?v=20261129m"></script>
 <script src="js/influencer-presets.js?v=20261127a"></script>
-<script src="js/baddies.js?v=20261207hq41"></script>
-<script type="module" src="js/baddies-3d.js?v=20261207p20"></script>
+<script src="js/baddies.js?v=20261207hq42"></script>
+<script type="module" src="js/baddies-3d.js?v=20261207p21"></script>
 </body>
 </html>

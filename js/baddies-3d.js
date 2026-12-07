@@ -592,7 +592,7 @@ function init() {
   };
   // ---- fabric prints (v4): the colourway's 4 colours drawn as a seamless 512 px tile, applied in 3D on every garment.
   // The tile spans about 43 cm of body, so sizes below are in that scale.
-  const PRINTS = ["camo", "digital", "tiger", "leopard", "zebra", "snake", "plaid", "denim", "solid"];
+  const PRINTS = ["camo", "digital", "tiger", "leopard", "zebra", "snake", "plaid", "denim", "solid", "dots", "mesh"];
   let PRINT = "camo";
   // custom colourway: pick.cc holds 4 hex colours (base, colour 2, colour 3, detail) and becomes the id "c:#..,#..,#..,#.."
   const HEX = /^#[0-9a-f]{6}$/i;
@@ -658,6 +658,14 @@ function init() {
       } else if (pr === "solid") {
         const m = fbm(4, 4, 3, seed0 + 71), c = col[0];
         for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) put(y * S + x, c, (0.97 + (m(x / S, y / S) - 0.5) * 0.06) * (1 + (gr() - 0.5) * 0.03));
+      } else if (pr === "dots") {   // polka dots / sequins / lace stand-in: staggered round dots of the second colour on the base
+        const base = col[0], dot = byL[0] === col[0] ? byL[3] : byL[0], n = 16, cs = S / n;
+        for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const row = Math.floor(y / cs), ox = (row % 2) * cs / 2, dx = ((x + ox) % cs) - cs / 2, dy = (y % cs) - cs / 2;
+          put(y * S + x, Math.hypot(dx, dy) < cs * 0.27 ? dot : base, 1 + (gr() - 0.5) * 0.05); }
+      } else if (pr === "mesh") {   // fishnet / crochet: a diamond net of the darkest colour over the base lining
+        const base = col[0], net = byL[3], cs = S / 24;
+        for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const a = ((x + y) % cs + cs) % cs, b = ((x - y) % cs + cs) % cs;
+          put(y * S + x, a < 2.2 || b < 2.2 ? net : base, 1 + (gr() - 0.5) * 0.05); }
       }
       if (pr !== "leopard") { g.putImageData(img, 0, 0); return; }
       // leopard: rosettes (broken dark rings round a darker centre) and small solid spots on the light base, drawn wrapped at the edges
@@ -1096,7 +1104,8 @@ function init() {
   function build(s) {
     pendingState = s;
     if (!body) return;
-    const P = s.pick || {}, one = (k) => (P[k] || [])[0];
+    // Top / Bottom / Fabric have many more options than the preview has garments: each names its closest stand-in
+    const P = s.pick || {}, one = (k) => { const v = (P[k] || [])[0]; return (k === "top" || k === "bottom" || k === "print") && v && window.BADDIES_GARMENT_AS ? window.BADDIES_GARMENT_AS(k, v) : v; };
     // the night-vision helmet replaces a cap or beanie (both were drawn, one through the other)
     const has = (k, v) => (k === "gear" && (v === "cap" || v === "beanie") && one("eyewear") === "nvg") ? false : (P[k] || []).indexOf(v) >= 0;
     const exag = (s.exag == null ? 80 : s.exag) / 100;
@@ -2237,14 +2246,23 @@ function init() {
     crop:   { hem: 1.065, sleeves: 0, neck: -1, open: 0, col: "camo", thick: 0.0028, rough: 0.82, sheen: 0.5 },
     jacket: { hem: 1.055, sleeves: 2, neck: 2, open: 0, col: "camo", thick: 0.0065, rough: 0.92, sheen: 0.4, zip: true, pockets: true },
     hoodie: { hem: 1.06, sleeves: 2, neck: 0, open: 0, col: "camo", thick: 0.0078, rough: 0.97, sheen: 0.9 },
-    tank:   { hem: 0.935, sleeves: 0, neck: 1, open: 0, col: "camo", thick: 0.0024, rough: 0.8, sheen: 0.5, knit: 0.06, strap: 0.096 }
+    tank:   { hem: 0.935, sleeves: 0, neck: 1, open: 0, col: "camo", thick: 0.0024, rough: 0.8, sheen: 0.5, knit: 0.06, strap: 0.096 },
+    tee:    { hem: 1.06, sleeves: 1, neck: 0, open: 0, col: "camo", thick: 0.0026, rough: 0.9, sheen: 0.6, knit: 0.04 },
+    longsleeve: { hem: 1.06, sleeves: 2, neck: 0, open: 0, col: "camo", thick: 0.0022, rough: 0.85, sheen: 0.5 },
+    bikini: { hem: 1.165, sleeves: 0, neck: 1, open: 0, col: "camo", thick: 0.0016, rough: 0.6, sheen: 0.5, strap: 0.06 },     // cups under the bust with thin straps
+    bandeau: { hem: 1.165, sleeves: 0, neck: -1, open: 0, col: "camo", thick: 0.0016, rough: 0.6, sheen: 0.5 },
+    sportsbra: { hem: 1.15, sleeves: 0, neck: 1, open: 0, col: "camo", thick: 0.0022, rough: 0.75, sheen: 0.5, strap: 0.085 },
+    longline: { hem: 1.11, sleeves: 0, neck: 1, open: 0, col: "camo", thick: 0.0018, rough: 0.6, sheen: 0.5, strap: 0.06 },
+    corset: { hem: 0.97, sleeves: 0, neck: -1, open: 0, col: "camo", thick: 0.003, rough: 0.55, sheen: 0.4, clearcoat: 0.2 },
+    none:   { none: true, hem: 9, sleeves: 0, neck: 0, open: 0, col: "camo", thick: 0.001, rough: 0.8, sheen: 0.4 }   // dress / one-piece: the bottom covers her
   };
   const BOTS = {
     bodysuit: { kind: 1, waist: 0, hem: 0, dip: 0, col: "camo", thick: 0.0014, rough: 0.6, sheen: 0.6 },
     shorts:   { kind: 2, waist: 0.985, hem: 0.66, dip: 0.012, col: "camo", thick: 0.0045, flare: 0.006, rough: 0.7, sheen: 0.5 },
     cargo:    { kind: 2, waist: 0.955, hem: 0.668, dip: 0, col: "camo", thick: 0.0085, flare: 0.007, pockets: 0.722, belt: true, rough: 0.95 },
     leggings: { kind: 2, waist: 0.99, hem: 0, dip: 0.012, col: "camo", thick: 0.0019, rough: 0.7, sheen: 0.5 },
-    pants:    { kind: 2, waist: 0.935, hem: 0, dip: 0, col: "camo", thick: 0.0095, loose: 0.005, pockets: 0.6, belt: true, rough: 0.95 }
+    pants:    { kind: 2, waist: 0.935, hem: 0, dip: 0, col: "camo", thick: 0.0095, loose: 0.005, pockets: 0.6, belt: true, rough: 0.95 },
+    brief:    { kind: 2, waist: 0.93, hem: 9, dip: 0.02, col: "camo", thick: 0.0014, rough: 0.6, sheen: 0.5 }   // bikini / panties / thong: hips only, the legs stay bare
   };
   const GEAR_BLACK = "#26272b";
   const domeCache = {};
@@ -2354,7 +2372,7 @@ function init() {
     const T = TOPS[top] || TOPS.puffer, Bt = BOTS[bottom] || BOTS.bodysuit;
     const colOf = (k) => k === "camo" ? new THREE.Vector4(1, 1, 1, 1) : (() => { const c = new THREE.Color(k === "main" ? SC[0] : SC[1]); return new THREE.Vector4(c.r, c.g, c.b, 0); })();
     // ---- the painted under-layer and the shells read the same uniforms
-    U.uTopA.value.set(T.hem, T.sleeves, T.neck, T.open); U.uTopB.value.set(1, T.strap || 0.096, 0, 0); U.uTopCol.value.copy(colOf(T.col));
+    U.uTopA.value.set(T.hem, T.sleeves, T.neck, T.open); U.uTopB.value.set(T.none ? 0 : 1, T.strap || 0.096, 0, 0); U.uTopCol.value.copy(colOf(T.col));
     U.uBotA.value.set(Bt.kind, Bt.waist, Bt.hem, Bt.dip); U.uBotCol.value.copy(colOf(Bt.col));
     const sneakers = one("boots") === "sneakers";
     U.uGearA.value.set(has("gear", "gloves") ? 1 : 0, has("gear", "pads") ? 1 : 0, M.cl_boots ? (sneakers || bottom === "leggings" || bottom === "pants" ? 0 : 0.28) : (sneakers ? 0.13 : 0.3), 0);
@@ -2377,7 +2395,7 @@ function init() {
     };
     const tc = colOf(T.col), bc = colOf(Bt.col);
     if (Bt.kind) mk({ name: "bottom", which: 1, mask: botJ, thick: botT, col: bc, rough: Bt.rough, sheen: Bt.sheen ?? 0.4 });
-    mk({ name: "top", which: 0, mask: topJ, thick: topT, col: tc, rough: T.rough, sheen: T.sheen, clearcoat: T.clearcoat, knit: T.knit, quilt: T.quilt, min: top === "puffer" ? 0.004 : -0.0012 });
+    if (!T.none) mk({ name: "top", which: 0, mask: topJ, thick: topT, col: tc, rough: T.rough, sheen: T.sheen, clearcoat: T.clearcoat, knit: T.knit, quilt: T.quilt, min: top === "puffer" ? 0.004 : -0.0012 });
     if (U.uGearA.value.x) mk({ name: "gloves", which: 2, mask: gloveJ, thick: () => 0.0016, col: new THREE.Vector4(0.028, 0.028, 0.031, 0), rough: 0.72, sheen: 0.08, min: 0.001 });   // deep black synthetic leather (the old sheen washed it to grey)
     if (U.uGearA.value.x) {   // tactical glove hardware: a hard knuckle guard over the back of the hand and a hook-and-loop wrist strap
       const restP = (nm) => { const i = skel.bones.findIndex((bb) => bb.name === nm); if (i < 0) return null; return new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().copy(body.bindMatrix).invert().multiply(new THREE.Matrix4().copy(skel.boneInverses[i]).invert())); };
