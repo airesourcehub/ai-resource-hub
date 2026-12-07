@@ -2144,12 +2144,13 @@ function init() {
     return c ? s / c : 0.03;
   }
   // a ring around the neck / chest at back height yb dropping to yf in front, lying on the surface
-  function neckRing(CS, yb, yf, off, N = 72, zc = 0.012) {
+  const JEWEL_AX = 0.085;   // necklaces lie round the base of the neck: the shoulder tops (and their drop in the natural poses) left the chain floating out at the shoulders
+  function neckRing(CS, yb, yf, off, N = 72, zc = 0.012, maxAx = 9) {
     const cand = [];
     const y0 = Math.min(yb, yf) - 0.04, y1 = Math.max(yb, yf) + 0.03;
     for (let i = 0; i < G.n; i++) {
       const y = CS.cur[i * 3 + 1]; if (y < y0 || y > y1 || gArmJ(i) > 0.4 || G.R1[i * 4] > 0.5) continue;
-      const x = CS.cur[i * 3], z = CS.cur[i * 3 + 2] - zc; cand.push(Math.atan2(x, z), Math.hypot(x, z), y);
+      const x = CS.cur[i * 3], z = CS.cur[i * 3 + 2] - zc; if (Math.abs(x) > maxAx) continue; cand.push(Math.atan2(x, z), Math.hypot(x, z), y);
     }
     const rs = [], ys = [];
     for (let k = 0; k < N; k++) {
@@ -2600,14 +2601,14 @@ function init() {
     };
     const jOff = 0.0032 + (T.neck === 1 ? 0 : (top === "puffer" ? 0.012 : T.thick));
     if (has("jewelry", "chain")) {
-      const pts = overPlate(neckRing(CS, 1.372, 1.3, jOff + 0.002, 72)), fr = ringFrames(pts, 0.0066);
+      const pts = overPlate(neckRing(CS, 1.372, 1.3, jOff + 0.002, 72, 0.012, JEWEL_AX)), fr = ringFrames(pts, 0.0066);
       const lg = new THREE.TorusGeometry(0.0041, 0.0016, 8, 18); lg.rotateX(Math.PI / 2); lg.scale(1.32, 1, 1);
       const gm = new THREE.MeshPhysicalMaterial({ color: 0xe8c36a, metalness: 1, roughness: 0.14, envMap: getEnv(), envMapIntensity: 1.7, clearcoat: 0.6 });
       const g = new THREE.Group(); g.add(instAlong(lg, gm, fr.map((f, k) => f.m.clone().multiply(new THREE.Matrix4().makeRotationX(k % 2 ? 0.55 : -0.55)))));
       ride(g, "spine_03");
     }
     if (has("jewelry", "tennis")) {
-      const pts = overPlate(neckRing(CS, 1.366, 1.312, jOff + 0.0018, 72)), fr = ringFrames(pts, 0.0047);
+      const pts = overPlate(neckRing(CS, 1.366, 1.312, jOff + 0.0018, 72, 0.012, JEWEL_AX)), fr = ringFrames(pts, 0.0047);
       const dm = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0, roughness: 0, ior: 2.4, specularIntensity: 1, clearcoat: 1, envMap: getEnv(), envMapIntensity: 4, emissive: 0x15161a });
       const wg = new THREE.MeshPhysicalMaterial({ color: 0xd9dce0, metalness: 1, roughness: 0.2, envMap: getEnv(), envMapIntensity: 1.4 });
       const cup = new THREE.CylinderGeometry(0.0027, 0.0021, 0.0022, 10);
@@ -2617,7 +2618,7 @@ function init() {
     }
     if (has("jewelry", "dogtags")) {
       // ball chain: tight darker steel beads so it reads over light tops; two stamped steel tags (one in a black rubber silencer) on a jump ring
-      const pts = overPlate(neckRing(CS, 1.374, 1.2, jOff + 0.0045, 96)), fr = ringFrames(pts, 0.0027);
+      const pts = overPlate(neckRing(CS, 1.374, 1.2, jOff + 0.0045, 96, 0.012, JEWEL_AX)), fr = ringFrames(pts, 0.0027);
       const bm = new THREE.MeshPhysicalMaterial({ color: 0x8f949b, metalness: 1, roughness: 0.3, envMap: getEnv(), envMapIntensity: 1.3 });
       const g = new THREE.Group(); g.add(instAlong(new THREE.SphereGeometry(0.00125, 10, 8), bm, fr.map((f) => f.m)));
       const W = 0.029, Hh = 0.05;
