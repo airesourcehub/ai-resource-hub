@@ -117,10 +117,16 @@
   function askDelete(id, forever) {
     var p = byId[id]; if (!p) return;
     pending = id; pendingForever = !!forever;
-    $("ioModalLead").textContent = forever ? "Are you sure you want to permanently delete " : "Are you sure you want to delete ";
-    $("ioModalText").textContent = forever
+    var lead = forever ? "Are you sure you want to permanently delete " : "Are you sure you want to delete ";
+    var txt = forever
       ? "This can't be undone. It won't be listed under Deleted anymore, and there's no Restore."
       : "It will be removed from the AI Influencer page for everyone. You can restore it later from the Deleted list.";
+    if (!$("ioModalLead")) {   // an older cached admin.html: build the title / text spots on the fly
+      var t = $("ioModalTitle"); t.innerHTML = '<span id="ioModalLead"></span><span id="ioModalName"></span>?';
+      var para = t.nextElementSibling; if (para && para.tagName === "P") para.id = "ioModalText";
+    }
+    $("ioModalLead").textContent = lead;
+    if ($("ioModalText")) $("ioModalText").textContent = txt;
     $("ioModalYes").textContent = forever ? "Yes, delete forever" : "Yes, delete";
     $("ioModalName").textContent = p.name;
     $("ioModalImg").style.backgroundImage = "url(img/influencer/pv/" + id + "-close.jpg)";
