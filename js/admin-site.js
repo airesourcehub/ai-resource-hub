@@ -13,11 +13,11 @@
     ["influencer", "AI Influencer"], ["mcp", "MCP"], ["prompts", "Prompts"]
   ];
   var SWATCHES = [
-    ["#ff6a1f", "Orange"], ["#d1fe17", "Lime"], ["#ffd21f", "Gold"], ["#ff3b6b", "Hot pink"],
+    ["#a1a1aa", "Grey"], ["#ff6a1f", "Orange"], ["#d1fe17", "Lime"], ["#ffd21f", "Gold"], ["#ff3b6b", "Hot pink"],
     ["#ef4444", "Red"], ["#a855f7", "Purple"], ["#3b82f6", "Blue"], ["#06b6d4", "Cyan"], ["#22c55e", "Green"], ["#f5f5f5", "White"]
   ];
   var DEF = window.AIRH_SITE ? JSON.parse(JSON.stringify(window.AIRH_SITE.defaults)) :
-    { accent: "#ff6a1f", accentLight: "", navOrder: SECTIONS.map(function (s) { return s[0]; }), nav: {}, cta: { label: "Start creating", href: "image-studio.html", visible: true }, showStatus: true, signupsOpen: false, hostGpuName: "" };
+    { accent: "#a1a1aa", accentLight: "", navOrder: SECTIONS.map(function (s) { return s[0]; }), nav: {}, cta: { label: "Start creating", href: "image-studio.html", visible: true }, showStatus: true, signupsOpen: false, hostGpuName: "" };
   var BG_DEF = { enabled: true, guests: true, fast: true, model: "best", maxBatch: 20 };
   var cur = JSON.parse(JSON.stringify(DEF));
 
@@ -86,7 +86,7 @@
       if (Object.keys(o).length) nav[key] = o;
     });
     cur.nav = nav;
-    cur.accent = norm($("ssAccentHex").value) || "#ff6a1f";
+    cur.accent = norm($("ssAccentHex").value) || "#a1a1aa";
     cur.accentLight = $("ssLightAuto").checked ? "" : $("ssAccentLight").value;
     cur.cta = { label: $("ssCtaLabel").value.trim() || DEF.cta.label, href: $("ssCtaHref").value.trim() || DEF.cta.href, visible: $("ssCtaShow").checked };
     cur.showStatus = $("ssStatusShow").checked;

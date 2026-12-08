@@ -94,7 +94,7 @@
         { t: "Add the server", d: "Codex reads the key from that variable:", code: "codex mcp add airh --url " + MCP_URL + " --bearer-token-env-var AIRH_MCP_KEY" },
         { t: "Start creating", d: "Start codex and ask for an image or video. The settings live in " + home("~/.codex/config.toml", "%USERPROFILE%\\.codex\\config.toml") + "." }
       ]; } },
-    { id: "other", name: "Any MCP app", ic: "+", color: "#ff6a1f",
+    { id: "other", name: "Any MCP app", ic: "+", color: "#a1a1aa",
       steps: function () { return [
         { t: "Apps that support remote servers", d: "Use Streamable HTTP with this URL and header:", code: MCP_URL + "\nAuthorization: " + bearer() },
         { t: "Apps that can't send headers", d: "Use the URL with your key built in (keep it private):", code: keyUrl() },

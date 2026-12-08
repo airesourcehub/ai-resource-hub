@@ -315,11 +315,11 @@ body.viewer-open { overflow: hidden; }
   --color-border: rgba(255,255,255,0.09);
   --color-text: #f3f3f1;
   --color-text-muted: #9a9aa3;
-  --color-accent: #ff6a1f;
-  --color-accent-hover: #ff8a4c;
-  --color-accent-soft: rgba(255,106,31,0.12);
+  --color-accent: #a1a1aa;
+  --color-accent-hover: #d4d4d8;
+  --color-accent-soft: rgba(161, 161, 170,0.12);
   --color-on-accent: #121214;
-  --color-primary: #ff6a1f;
+  --color-primary: #a1a1aa;
   color: var(--color-text);
   padding: 0;
   align-items: stretch;

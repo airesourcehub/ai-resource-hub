@@ -3298,7 +3298,7 @@ function init() {
       ruler.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([v3(X, y, 0), v3(X + len, y, 0)]), line));
       if (i % 6 === 0) ruler.add(label(ft(i), X + 0.13, y, "#9a9aa3", 0.05));
     }
-    const accent = getComputedStyle(document.documentElement).getPropertyValue("--color-accent").trim() || "#ff6a1f";
+    const accent = getComputedStyle(document.documentElement).getPropertyValue("--color-accent").trim() || "#a1a1aa";
     ruler.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([v3(X, h * IN, 0), v3(0.05, h * IN, 0)]), new THREE.LineBasicMaterial({ color: new THREE.Color(accent) })));
     ruler.add(label(ft(h), X + 0.33, h * IN + 0.04, accent, 0.065));
   }

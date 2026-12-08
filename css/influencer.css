@@ -198,7 +198,7 @@
   display: flex; flex-direction: column; justify-content: flex-end; gap: 4px;
   min-height: 118px; padding: 14px; margin-bottom: 14px;
   border-radius: 16px;
-  background: radial-gradient(120% 120% at 0% 100%, rgba(255, 106, 31, 0.55), transparent 60%), linear-gradient(135deg, #1b1b22, #0c0c10);
+  background: radial-gradient(120% 120% at 0% 100%, rgba(161, 161, 170, 0.55), transparent 60%), linear-gradient(135deg, #1b1b22, #0c0c10);
   color: #fff;
 }
 .inf-motion-kicker { font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; text-transform: uppercase; letter-spacing: -0.03em; line-height: 1; }
