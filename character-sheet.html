@@ -21,7 +21,7 @@
 <meta name="description" content="Upload a few photos of a character and get a matching turnaround sheet: front, three-quarter, side and back views on white." />
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/video.css" />
-<link rel="stylesheet" href="css/sheet.css?v=20261208a" />
+<link rel="stylesheet" href="css/sheet.css?v=20261208b" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
 </head>
@@ -59,6 +59,14 @@
           <small class="as-hint">Same person and outfit in every photo. One clear full-body shot plus a close-up of the face works best.</small></div>
         <div class="field"><label for="csNotes">Notes <small>(optional)</small></label>
           <textarea id="csNotes" rows="3" maxlength="400" placeholder="e.g. keep the sunglasses on, black heels, hands relaxed at the sides"></textarea></div>
+        <div class="field cs-build"><div class="cs-build-top"><span class="vs-label">Body build</span><button type="button" class="cs-build-reset" id="csBuildReset">Reset</button></div>
+          <div class="cs-slider"><div class="cs-slider-head"><span>Weight</span><b id="csWeightTxt">As in the photo</b></div>
+            <input type="range" id="csWeight" min="-5" max="5" step="1" value="0" aria-label="Weight" />
+            <div class="cs-slider-ends"><span>Unreal skinny</span><span>As photo</span><span>Unreal heavy</span></div></div>
+          <div class="cs-slider"><div class="cs-slider-head"><span>Muscle</span><b id="csMuscleTxt">As in the photo</b></div>
+            <input type="range" id="csMuscle" min="0" max="5" step="1" value="0" aria-label="Muscle" />
+            <div class="cs-slider-ends"><span>As photo</span><span>Unreal muscle</span></div></div>
+          <small class="as-hint">Change the body shape for every view. Push them all the way for cartoonishly extreme characters; mix both for a heavy strongman.</small></div>
         <label class="cs-check"><input type="checkbox" id="csUp" /> Upscale the sheet to 4K <small>(adds about a minute)</small></label>
         <div class="output-actions">
           <button class="btn btn-primary" id="csGo" type="button">Make character sheet</button>
@@ -105,6 +113,6 @@
 <script src="js/vs.js"></script>
 <script src="js/auth-nav.js"></script>
 <script src="js/render-status.js"></script>
-<script src="js/character-sheet.js?v=20261208a"></script>
+<script src="js/character-sheet.js?v=20261208b"></script>
 </body>
 </html>

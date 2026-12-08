@@ -57,6 +57,7 @@
     var fd = new FormData();
     st.files.forEach(function (f) { fd.append("images", f); });
     fd.append("notes", ($("csNotes").value || "").trim()); fd.append("upscale", $("csUp").checked ? "1" : "0");
+    fd.append("weight", $("csWeight").value); fd.append("muscle", $("csMuscle").value);
     var thumb = URL.createObjectURL(st.files[0]);
     $("csGo").disabled = true; status("Uploading your photos…");
     try {
@@ -64,12 +65,32 @@
       var d = await r.json().catch(function () { return {}; });
       if (r.status === 423 || r.status === 403) throw new Error("The GPU is reserved for another user right now.");
       if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
-      addJob({ id: d.job_id, thumb: thumb, status: "queued", progress: 2, stage: "Queued" });
+      addJob({ id: d.job_id, thumb: thumb, status: "queued", progress: 2, stage: "Queued", build: buildLabel() });
       st.files = []; paintThumbs(); $("csNotes").value = "";
       status("Added to the queue. Add photos of another character to queue more.", "success");
     } catch (e) { status(e.message.indexOf("HTTP") === 0 ? "Couldn’t reach the render PC. It may be offline." : e.message, "error"); }
     $("csGo").disabled = false;
   });
+
+  // ---- body build sliders (weight -5..+5, muscle 0..5; 0 = as in the photo)
+  var WEIGHT_TXT = { "-5": "Unrealistically skinny", "-4": "Extremely skinny", "-3": "Very thin", "-2": "Thin", "-1": "Slim", "0": "As in the photo",
+    "1": "A little heavier", "2": "Overweight", "3": "Very overweight", "4": "Extremely heavy", "5": "Unrealistically heavy" };
+  var MUSCLE_TXT = { "0": "As in the photo", "1": "Toned", "2": "Athletic", "3": "Bodybuilder", "4": "Massive bodybuilder", "5": "Unrealistically muscular" };
+  function paintBuild() {
+    $("csWeightTxt").textContent = WEIGHT_TXT[$("csWeight").value] || "";
+    $("csMuscleTxt").textContent = MUSCLE_TXT[$("csMuscle").value] || "";
+    var w = +$("csWeight").value;
+    $("csWeight").style.setProperty("--fill", ((w + 5) * 10) + "%");
+    $("csMuscle").style.setProperty("--fill", ($("csMuscle").value * 20) + "%");
+  }
+  ["csWeight", "csMuscle"].forEach(function (id) { $(id).addEventListener("input", paintBuild); });
+  $("csBuildReset").addEventListener("click", function () { $("csWeight").value = 0; $("csMuscle").value = 0; paintBuild(); });
+  paintBuild();
+  function buildLabel() {
+    var w = $("csWeight").value, m = $("csMuscle").value, out = [];
+    if (w !== "0") out.push(WEIGHT_TXT[w]); if (m !== "0") out.push(MUSCLE_TXT[m]);
+    return out.join(" + ");
+  }
 
   st.jobs = [];
   function queueBox() {
@@ -94,6 +115,7 @@
         var run = j.status === "queued" || j.status === "processing", pct = Math.max(2, Math.min(100, j.status === "done" ? 100 : (j.progress || 0)));
         var label = j.status === "done" ? "Ready" : j.status === "error" ? "Failed: " + (j.error || "unknown error") : j.status === "cancelled" ? "Cancelled" :
           (j.stage || "Working…") + (j.gpu && j.status === "processing" ? " · " + j.gpu : "");
+        if (j.build) label = j.build + " · " + label;
         return '<div class="cs-q-row cs-q-' + esc(j.status) + '" data-id="' + esc(j.id) + '">' +
           '<span class="cs-q-thumb">' + (j.thumb ? '<img alt="" src="' + esc(j.thumb) + '" />' : "") + "</span>" +
           '<div class="cs-q-main"><div class="cs-q-label">' + esc(label) + '</div><div class="cs-q-bar"><span style="width:' + pct + '%"></span></div></div>' +

@@ -50,3 +50,12 @@
 .cs-q-error .cs-q-label, .cs-q-cancelled .cs-q-label { color: var(--color-text-muted); }
 .cs-q-error .cs-q-bar span, .cs-q-cancelled .cs-q-bar span { background: var(--color-text-muted); opacity: .4; }
 .cs-q-btn { flex: 0 0 auto; padding: 6px 12px; font-size: 0.8rem; }
+
+/* body build sliders (2026-12-08) */
+.cs-build-top { display: flex; align-items: center; justify-content: space-between; }
+.cs-build-reset { background: none; border: 0; color: var(--color-text-muted); font-size: 0.8rem; cursor: pointer; text-decoration: underline; }
+.cs-slider { margin: 8px 0 12px; }
+.cs-slider-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 0.85rem; margin-bottom: 4px; }
+.cs-slider-head b { font-weight: 600; color: var(--color-accent); }
+.cs-slider input[type=range] { width: 100%; accent-color: var(--color-accent); cursor: pointer; }
+.cs-slider-ends { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--color-text-muted); }
