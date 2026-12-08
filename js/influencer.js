@@ -305,6 +305,8 @@
   } else setUser(null);
 
   function setUser(u) {
+    // getSession() and onAuthStateChange() can both report the same sign-in on load; only start once per user.
+    if (u && state.user && state.user.id === u.id) return;
     state.user = u;
     state.mine = []; state.offset = 0;
     $("mineSignin").hidden = !!u;
@@ -768,6 +770,7 @@
       var V = VIEWS[r.view] || VIEWS.full;
       r.w = j.width || V.w; r.h = j.height || V.h;
       if (r.status === "queued" || r.status === "processing" || r.status === "running") { r.pending = true; r.progress = 5; r.stage = "Working…"; poll(r, 0); }
+      if (state.mine.some(function (x) { return x.id === r.id; })) return;
       state.mine.push(r);
     });
     state.offset += rows.length;
