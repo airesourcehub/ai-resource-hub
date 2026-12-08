@@ -47,46 +47,100 @@
   })();
   function gate() {
     if (!st.user) { $("csGate").innerHTML = 'Character sheets render on the hub’s GPU. <a href="auth.html">Log in</a> to make one.'; $("csGate").style.display = ""; $("csForm").style.display = "none"; return; }
-    $("csGate").style.display = "none"; $("csForm").style.display = ""; loadList();
+    $("csGate").style.display = "none"; $("csForm").style.display = ""; loadList(); resumeJobs();
   }
 
-  // ---- generate
+  // ---- generate: every click queues another sheet; each one gets its own row with progress + Cancel
   $("csGo").addEventListener("click", async function () {
     if (!st.files.length) { status("Add at least one photo of your character.", "error"); return; }
     var tok = await token(); if (!tok) { status("Your session expired. Please log in again.", "error"); return; }
     var fd = new FormData();
     st.files.forEach(function (f) { fd.append("images", f); });
     fd.append("notes", ($("csNotes").value || "").trim()); fd.append("upscale", $("csUp").checked ? "1" : "0");
-    $("csGo").disabled = true; status("Uploading your photos…"); progress(2, "Uploading…"); $("csResult").hidden = true;
+    var thumb = URL.createObjectURL(st.files[0]);
+    $("csGo").disabled = true; status("Uploading your photos…");
     try {
       var r = await fetch(RENDER() + "/sheet-jobs", { method: "POST", headers: { Authorization: "Bearer " + tok }, body: fd });
       var d = await r.json().catch(function () { return {}; });
       if (r.status === 423 || r.status === 403) throw new Error("The GPU is reserved for another user right now.");
       if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
-      st.job = d.job_id; st.fails = 0; $("csCancel").style.display = ""; $("csCancel").disabled = false;
-      status("Making your sheet. Four views take about 2–6 minutes."); poll();
-    } catch (e) { status(e.message.indexOf("HTTP") === 0 ? "Couldn’t reach the render PC. It may be offline." : e.message, "error"); done(); }
+      addJob({ id: d.job_id, thumb: thumb, status: "queued", progress: 2, stage: "Queued" });
+      st.files = []; paintThumbs(); $("csNotes").value = "";
+      status("Added to the queue. Add photos of another character to queue more.", "success");
+    } catch (e) { status(e.message.indexOf("HTTP") === 0 ? "Couldn’t reach the render PC. It may be offline." : e.message, "error"); }
+    $("csGo").disabled = false;
   });
-  function poll() {
+
+  st.jobs = [];
+  function queueBox() {
+    var q = $("csQueue");
+    if (!q) {
+      q = document.createElement("div"); q.id = "csQueue"; q.className = "cs-queue";
+      var anchor = $("csProgress"); anchor.parentNode.insertBefore(q, anchor);
+    }
+    return q;
+  }
+  function addJob(j) {
+    if (st.jobs.some(function (x) { return x.id === j.id; })) return;
+    j.fails = 0; st.jobs.push(j); paintQueue(); pollAll();
+  }
+  function paintQueue() {
+    var q = queueBox(), live = st.jobs.filter(function (j) { return j.status === "queued" || j.status === "processing"; }).length;
+    if (!st.jobs.length) { q.hidden = true; return; }
+    q.hidden = false;
+    q.innerHTML = '<div class="cs-queue-head"><strong>Your queue</strong><span>' + (live ? live + " in progress" : "All finished") + "</span>" +
+      (st.jobs.some(function (j) { return j.status !== "queued" && j.status !== "processing"; }) ? '<button type="button" class="cs-q-clear" data-clear>Clear finished</button>' : "") + "</div>" +
+      st.jobs.map(function (j) {
+        var run = j.status === "queued" || j.status === "processing", pct = Math.max(2, Math.min(100, j.status === "done" ? 100 : (j.progress || 0)));
+        var label = j.status === "done" ? "Ready" : j.status === "error" ? "Failed: " + (j.error || "unknown error") : j.status === "cancelled" ? "Cancelled" :
+          (j.stage || "Working…") + (j.gpu && j.status === "processing" ? " · " + j.gpu : "");
+        return '<div class="cs-q-row cs-q-' + esc(j.status) + '" data-id="' + esc(j.id) + '">' +
+          '<span class="cs-q-thumb">' + (j.thumb ? '<img alt="" src="' + esc(j.thumb) + '" />' : "") + "</span>" +
+          '<div class="cs-q-main"><div class="cs-q-label">' + esc(label) + '</div><div class="cs-q-bar"><span style="width:' + pct + '%"></span></div></div>' +
+          (run ? '<button type="button" class="btn btn-danger cs-q-btn" data-cancel>Cancel</button>' :
+            j.status === "done" ? '<button type="button" class="btn btn-secondary cs-q-btn" data-open>Open</button>' : "") +
+          "</div>";
+      }).join("");
+  }
+  queueBox().addEventListener("click", async function (e) {
+    if (e.target.closest("[data-clear]")) { st.jobs = st.jobs.filter(function (j) { return j.status === "queued" || j.status === "processing"; }); paintQueue(); return; }
+    var row = e.target.closest(".cs-q-row"); if (!row) return;
+    var j = st.jobs.filter(function (x) { return x.id === row.getAttribute("data-id"); })[0]; if (!j) return;
+    if (e.target.closest("[data-open]")) { st.shown = j.id; show(j.urls || []); window.scrollTo({ top: $("csResult").offsetTop - 80, behavior: "smooth" }); return; }
+    if (e.target.closest("[data-cancel]")) {
+      if (!window.confirm("Cancel this character sheet?")) return;
+      e.target.disabled = true; j.stage = "Cancelling…"; paintQueue();
+      try { await fetch(RENDER() + "/jobs/" + j.id + "/cancel", { method: "POST", headers: { Authorization: "Bearer " + (await token()) } }); } catch (x) {}
+      pollAll(true);
+    }
+  });
+  function pollAll(now) {
     clearTimeout(st.timer);
     st.timer = setTimeout(async function () {
-      try {
-        var r = await fetch(RENDER() + "/jobs/" + st.job, { headers: { Authorization: "Bearer " + (await token()) } });
-        if (r.status === 404) { status("The render PC restarted and this job was lost. Please try again.", "error"); return done(); }
-        var j = await r.json(); st.fails = 0;
-        if (j.status === "done") { status("Your character sheet is ready.", "success"); done(); st.shown = st.job; show(j.urls || [j.result_url]); loadList(); return; }
-        if (j.status === "error") { status("It failed: " + (j.error || "unknown error"), "error"); return done(); }
-        if (j.status === "cancelled") { status("Cancelled.", "error"); return done(); }
-        progress(Math.max(3, Math.min(99, j.progress || 0)), j.stage || "Working…"); poll();
-      } catch (e) { if (++st.fails > 6) { status("Lost connection. Your sheet may still finish; it will show in My Images.", "error"); return done(); } poll(); }
-    }, 3000);
+      var active = st.jobs.filter(function (j) { return j.status === "queued" || j.status === "processing"; });
+      if (!active.length) return;
+      var tok = await token(), finished = false;
+      await Promise.all(active.map(async function (j) {
+        try {
+          var r = await fetch(RENDER() + "/jobs/" + j.id, { headers: { Authorization: "Bearer " + tok } });
+          if (r.status === 404) { j.status = "error"; j.error = "the render PC restarted and this sheet was lost"; return; }
+          var x = await r.json(); j.fails = 0;
+          j.status = x.status; j.progress = x.progress; j.stage = x.stage; j.gpu = x.gpu; j.error = x.error;
+          if (x.status === "done") { j.urls = x.urls || [x.result_url]; finished = true; if (!st.shown || $("csResult").hidden) { st.shown = j.id; show(j.urls); } }
+        } catch (e) { if (++j.fails > 10) { j.status = "error"; j.error = "lost connection (it may still finish and show below)"; } }
+      }));
+      paintQueue();
+      if (finished) { loadList(); status("A character sheet is ready.", "success"); }
+      pollAll();
+    }, now ? 400 : 3000);
   }
-  function progress(p, l) { $("csProgress").style.display = ""; $("csProgressFill").style.width = p + "%"; $("csProgressLabel").textContent = l || ""; }
-  function done() { clearTimeout(st.timer); $("csGo").disabled = false; $("csCancel").style.display = "none"; $("csProgress").style.display = "none"; }
-  $("csCancel").addEventListener("click", async function () {
-    this.disabled = true;
-    try { await fetch(RENDER() + "/jobs/" + st.job + "/cancel", { method: "POST", headers: { Authorization: "Bearer " + (await token()) } }); status("Cancelling…"); } catch (e) {}
-  });
+  // pick up sheets still running from an earlier visit
+  async function resumeJobs() {
+    if (!st.user) return;
+    var r = await client.from("image_jobs").select("id, status, created_at").eq("user_id", st.user.id).eq("model", "character_sheet")
+      .in("status", ["queued", "processing"]).order("created_at", { ascending: true }).limit(20);
+    (r.data || []).forEach(function (x) { addJob({ id: x.id, status: x.status, progress: 2, stage: "Reconnecting…" }); });
+  }
   function show(urls) {
     var u = urls.map(abs);
     $("csSheet").src = u[0]; $("csDl").href = u[0];

@@ -157,6 +157,20 @@
     else { stt = "Queued"; cls = "wait"; }
     return '<span class="lc-chip lc-' + cls + '" title="' + esc((t && t.error) || (t && t.stage) || "") + '"><b>' + esc(f.label) + "</b> " + esc(stt) + "</span>";
   }
+  function liveIds(c) {
+    return (c.jobs || []).filter(function (j) { return j.status === "queued" || j.status === "processing"; }).map(function (j) { return j.id; });
+  }
+  $("lcMine").addEventListener("click", async function (e) {
+    var b = e.target.closest("[data-cancel]"); if (!b) return;
+    if (!window.confirm("Cancel the training for " + (b.getAttribute("data-name") || "this character") + "? Anything still waiting in the queue is removed too.")) return;
+    b.disabled = true; b.textContent = "Cancelling…";
+    var tok = await token();
+    await Promise.all(b.getAttribute("data-cancel").split(",").filter(Boolean).map(function (id) {
+      return fetch(RENDER() + "/jobs/" + id + "/cancel", { method: "POST", headers: { Authorization: "Bearer " + tok } }).catch(function () {});
+    }));
+    status("Training cancelled.", "success");
+    setTimeout(loadMine, 1500);
+  });
   async function loadMine() {
     clearTimeout(st.timer);
     var tok = await token(); if (!tok) return;
@@ -170,6 +184,7 @@
         '<p class="lc-meta">Trigger <code>' + esc(c.trigger) + "</code>" + (c.dataset_images ? " · " + c.dataset_images + " training pictures" : "") + "</p>" +
         '<div class="lc-chips">' + (c.families || []).map(function (f) { return chip(f, c); }).join("") + "</div>" +
         (c.status === "ready" ? '<p class="lc-use">Type <b>@' + esc(c.handle) + '</b> in <a href="influencer.html#scene">Scene mode</a> or <a href="wan-video.html">Create Video</a>.</p>' : "") +
+        (liveIds(c).length ? '<p class="lc-cancel-row"><button type="button" class="btn btn-danger" style="padding:6px 12px;font-size:0.8rem;margin-top:8px;" data-cancel="' + esc(liveIds(c).join(",")) + '" data-name="' + esc(c.name) + '">Cancel training</button></p>' : "") +
         "</div></article>";
     }).join("") : '<p class="as-empty">Nothing trained yet. Your characters show up here with live progress.</p>';
     if (live) st.timer = setTimeout(loadMine, 15000);
