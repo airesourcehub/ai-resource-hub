@@ -19,7 +19,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="robots" content="noindex, nofollow" />
 <title>Admin — AI Resource Hub</title>
-<link rel="stylesheet" href="css/style.css?v=20261208a" />
+<link rel="stylesheet" href="css/style.css?v=20261208b" />
 <link rel="stylesheet" href="css/gpu.css" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
@@ -285,14 +285,14 @@
           <div class="io-grid" id="ioGrid"></div>
           <div class="io-deleted" id="ioDeletedWrap" hidden>
             <h4>Deleted <span class="io-count" id="ioDelCount"></span></h4>
-            <p class="model-note">These are gone from the AI Influencer page for everyone. Click <strong>Restore</strong> to bring one back.</p>
+            <p class="model-note">These are gone from the AI Influencer page for everyone. Click <strong>Restore</strong> to bring one back, or <strong>Delete forever</strong> to remove it for good.</p>
             <div class="io-grid" id="ioDeleted"></div>
           </div>
           <div class="io-modal" id="ioModal" hidden role="dialog" aria-modal="true" aria-labelledby="ioModalTitle">
             <div class="io-modal-box">
               <div class="io-modal-img" id="ioModalImg"></div>
-              <h4 id="ioModalTitle">Are you sure you want to delete <span id="ioModalName"></span>?</h4>
-              <p>It will be removed from the AI Influencer page for everyone. You can restore it later from the Deleted list.</p>
+              <h4 id="ioModalTitle"><span id="ioModalLead">Are you sure you want to delete </span><span id="ioModalName"></span>?</h4>
+              <p id="ioModalText">It will be removed from the AI Influencer page for everyone. You can restore it later from the Deleted list.</p>
               <div class="io-modal-acts">
                 <button type="button" class="btn btn-secondary" id="ioModalNo">Cancel</button>
                 <button type="button" class="btn io-modal-del" id="ioModalYes">Yes, delete</button>
@@ -433,7 +433,7 @@
 <script src="js/admin-thumbs.js"></script>
 <script src="js/admin-site.js?v=20261206a"></script>
 <script src="js/influencer-presets.js?v=20261021a"></script>
-<script src="js/admin-inforder.js?v=20261208a"></script>
+<script src="js/admin-inforder.js?v=20261208b"></script>
 <script src="js/admin-motionpresets.js?v=20261018c"></script>
 <script src="js/admin-contentguard.js?v=20261020a"></script>
 <script src="js/admin-handles.js?v=20261022a"></script>

@@ -2530,6 +2530,7 @@ video.upload-preview {
 .io-acts label { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem; cursor: pointer; }
 .io-acts .io-del { width: auto; padding: 0 8px; color: var(--color-red); }
 .io-acts .io-restore { width: auto; padding: 0 10px; }
+.io-acts .io-forever { margin-left: auto; }
 .io-deleted { margin-top: 28px; }
 .io-deleted h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
 .io-deleted .io-count { font-size: 0.75rem; padding: 1px 8px; border-radius: 999px; background: var(--color-surface-2); color: var(--color-text-muted); }

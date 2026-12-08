@@ -203,8 +203,8 @@
 
   // ---- preset order set by the admin (site_settings key "influencer": { order: [ids], hidden: [ids] })
   function applyPresetOrder(all, cfg) {
-    if (cfg && cfg.deleted && cfg.deleted.length) {     // admin-deleted presets are gone for everyone
-      var del = cfg.deleted;
+    if (cfg && ((cfg.deleted && cfg.deleted.length) || (cfg.purged && cfg.purged.length))) {   // admin-deleted presets are gone for everyone
+      var del = (cfg.deleted || []).concat(cfg.purged || []);
       all = all.filter(function (p) { return del.indexOf(p.id) < 0; });
     }
     if (!cfg || !cfg.order || !cfg.order.length) {
@@ -1452,7 +1452,8 @@
   function applyLinkParams() {
     var q; try { q = new URLSearchParams(location.search); } catch (e) { return; }
     var p = q.get("preset");
-    if (p && (((loadPresetOrderCache() || {}).deleted) || []).indexOf(p) > -1) p = null;   // deleted by the admin
+    var dc = loadPresetOrderCache() || {};
+    if (p && ((dc.deleted || []).concat(dc.purged || [])).indexOf(p) > -1) p = null;   // deleted by the admin
     if (p) { var pr = (window.AIRH_INF_PRESETS || PRESETS).filter(function (x) { return x.id === p; })[0]; if (pr) loadRecipe(pr.tier, pr.t, pr.name, pr.x, pr.view, pr.chains); }
     if (q.get("tab") === "mine") setStage("mine", true);
     if (q.get("tab") === "videos") setStage("videos", true);

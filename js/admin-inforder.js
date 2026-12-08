@@ -1,7 +1,8 @@
 // AI Resource Hub — Admin → Influencer Management.
-// Saves { order: [preset ids], hidden: [preset ids], deleted: [preset ids] } to site_settings key "influencer"
+// Saves { order: [preset ids], hidden: [preset ids], deleted: [preset ids], purged: [preset ids] } to site_settings key "influencer"
 // (public read, admin-only write). js/influencer.js applies it to the preset wall for every visitor.
 // Deleted presets are gone from the site for everyone; they stay listed under "Deleted" here so they can be restored.
+// "Delete forever" moves one to purged: gone from the site and from this panel, with no restore.
 (function () {
   if (!window.supabase || typeof SUPABASE_URL === "undefined") return;
   var $ = function (id) { return document.getElementById(id); };
@@ -10,7 +11,7 @@
   var ALL = window.AIRH_INF_PRESETS, byId = {};
   ALL.forEach(function (p) { byId[p.id] = p; });
   var TIER = { normal: "Average", freak: "Bold", total: "Extreme" };
-  var order = ALL.map(function (p) { return p.id; }), hidden = [], deleted = [], dirty = false, dragId = null;
+  var order = ALL.map(function (p) { return p.id; }), hidden = [], deleted = [], purged = [], dirty = false, dragId = null;
 
   load();
   async function load() {
@@ -22,12 +23,13 @@
       ALL.forEach(function (p) { if (!seen[p.id]) order.push(p.id); });
     }
     hidden = (v && v.hidden) || [];
-    deleted = ((v && v.deleted) || []).filter(function (id) { return byId[id]; });
+    purged = ((v && v.purged) || []).filter(function (id) { return byId[id]; });
+    deleted = ((v && v.deleted) || []).filter(function (id) { return byId[id] && purged.indexOf(id) < 0; });
     render();
   }
 
   function tierName(p) { return TIER[p.tier] || (p.tier.charAt(0).toUpperCase() + p.tier.slice(1)); }
-  function live() { return order.filter(function (id) { return deleted.indexOf(id) < 0; }); }
+  function live() { return order.filter(function (id) { return deleted.indexOf(id) < 0 && purged.indexOf(id) < 0; }); }
 
   function render() {
     var n = 0, list = live();
@@ -51,7 +53,8 @@
         return '<div class="io-card is-off" data-id="' + id + '">' +
           '<div class="io-img" style="background-image:url(img/influencer/pv/' + id + '-close.jpg)"></div>' +
           '<div class="io-meta"><strong>' + esc(p.name) + '</strong><small>' + esc(tierName(p)) + "</small></div>" +
-          '<div class="io-acts"><button type="button" class="io-restore" data-restore>Restore</button></div></div>';
+          '<div class="io-acts"><button type="button" class="io-restore" data-restore>Restore</button>' +
+          '<button type="button" class="io-del io-forever" data-forever title="Delete forever">Delete forever</button></div></div>';
       }).join("");
     }
   }
@@ -100,6 +103,8 @@
   function clearOver() { Array.prototype.forEach.call(grid.querySelectorAll(".is-over,.is-drag"), function (x) { x.classList.remove("is-over", "is-drag"); }); }
 
   if ($("ioDeleted")) $("ioDeleted").addEventListener("click", async function (e) {
+    var f = e.target.closest("[data-forever]");
+    if (f) { askDelete(f.closest(".io-card").getAttribute("data-id"), true); return; }
     var b = e.target.closest("[data-restore]"); if (!b) return;
     var id = b.closest(".io-card").getAttribute("data-id"), name = byId[id].name;
     deleted = deleted.filter(function (x) { return x !== id; });
@@ -108,23 +113,36 @@
   });
 
   // ---- "Are you sure?" popup ---------------------------------------------
-  var pending = null;
-  function askDelete(id) {
+  var pending = null, pendingForever = false;
+  function askDelete(id, forever) {
     var p = byId[id]; if (!p) return;
-    pending = id;
+    pending = id; pendingForever = !!forever;
+    $("ioModalLead").textContent = forever ? "Are you sure you want to permanently delete " : "Are you sure you want to delete ";
+    $("ioModalText").textContent = forever
+      ? "This can't be undone. It won't be listed under Deleted anymore, and there's no Restore."
+      : "It will be removed from the AI Influencer page for everyone. You can restore it later from the Deleted list.";
+    $("ioModalYes").textContent = forever ? "Yes, delete forever" : "Yes, delete";
     $("ioModalName").textContent = p.name;
     $("ioModalImg").style.backgroundImage = "url(img/influencer/pv/" + id + "-close.jpg)";
     $("ioModal").hidden = false;
     $("ioModalNo").focus();
   }
-  function closeModal() { $("ioModal").hidden = true; pending = null; }
+  function closeModal() { $("ioModal").hidden = true; pending = null; pendingForever = false; }
   $("ioModalNo").addEventListener("click", closeModal);
   $("ioModal").addEventListener("click", function (e) { if (e.target === $("ioModal")) closeModal(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("ioModal").hidden) closeModal(); });
   $("ioModalYes").addEventListener("click", async function () {
     var id = pending; if (!id) return;
-    var name = byId[id].name;
+    var name = byId[id].name, forever = pendingForever;
     closeModal();
+    if (forever) {
+      deleted = deleted.filter(function (x) { return x !== id; });
+      if (purged.indexOf(id) < 0) purged.push(id);
+      hidden = hidden.filter(function (x) { return x !== id; });
+      render();
+      if (await save()) status("Permanently deleted " + name + ".");
+      return;
+    }
     if (deleted.indexOf(id) < 0) deleted.push(id);
     hidden = hidden.filter(function (x) { return x !== id; });
     render();
@@ -134,7 +152,7 @@
   async function save() {
     status("Saving…");
     var u = await client.auth.getUser();
-    var v = { order: order.slice(), hidden: hidden.slice(), deleted: deleted.slice() };
+    var v = { order: order.slice(), hidden: hidden.slice(), deleted: deleted.slice(), purged: purged.slice() };
     var r = await client.from("site_settings").upsert({ key: "influencer", value: v, updated_at: new Date().toISOString(), updated_by: u.data && u.data.user ? u.data.user.id : null });
     if (r.error) { status("Couldn't save: " + r.error.message, true); return false; }
     try { localStorage.setItem("airh-inf-order", JSON.stringify(v)); } catch (e) {}
