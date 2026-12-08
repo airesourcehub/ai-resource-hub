@@ -2073,6 +2073,7 @@
     if (mdl === "flux2" || /_edit/.test(mdl)) { fd.append("lora", ""); fd.append("lora_strength", "1.0"); }
     if (st.post) fd.append("post_edit", genderize(st.post));
     if (st.placeBox) fd.append("place", JSON.stringify(st.placeBox));
+    fd.append("face_refine", window.AIRH_FACE_REFINE ? window.AIRH_FACE_REFINE() : "1");
     var r = await fetch(RENDER() + "/image-jobs", { method: "POST", headers: { Authorization: "Bearer " + token }, body: fd });
     var d = await r.json().catch(function () { return {}; });
     if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));

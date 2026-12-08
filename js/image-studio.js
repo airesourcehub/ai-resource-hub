@@ -731,6 +731,7 @@
     if (out) { fd.append("width", String(out.w)); fd.append("height", String(out.h)); }
     if (m.type === "edit" && out) fd.append("size", "custom");
     if (out && state.res === "4k") fd.append("res", "4k");
+    fd.append("face_refine", window.AIRH_FACE_REFINE ? window.AIRH_FACE_REFINE() : "1");
     if (m.lora) {
       fd.append("lora", $("loraPick").value || "");
       fd.append("lora_strength", ($("loraStrength").value / 10).toFixed(2));

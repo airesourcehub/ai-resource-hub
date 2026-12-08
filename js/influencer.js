@@ -692,6 +692,7 @@
     var exa = exaggerationEdit(state.view);
     if (exa) fd.append("post_edit", exa);
     if ((state.traits.headsize || [])[0] === "tiny") fd.append("shrink_head", "1");
+    fd.append("face_refine", window.AIRH_FACE_REFINE ? window.AIRH_FACE_REFINE() : "1");
 
     var card = { id: "tmp-" + Date.now(), name: name, tier: state.tier, traits: JSON.parse(JSON.stringify(state.traits)), view: view, model: model,
       prompt: prompt, from_photo: fromPhoto, created_at: new Date().toISOString(), status: "queued", pending: true, progress: 2, stage: "Sending to the GPU…", urls: [], w: V.w, h: V.h };
