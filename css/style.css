@@ -2528,6 +2528,22 @@ video.upload-preview {
 .io-acts button { width: 30px; height: 28px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--color-surface-2); color: var(--color-text); cursor: pointer; }
 .io-acts button:disabled { opacity: 0.35; cursor: default; }
 .io-acts label { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem; cursor: pointer; }
+.io-acts .io-del { width: auto; padding: 0 8px; color: var(--color-red); }
+.io-acts .io-restore { width: auto; padding: 0 10px; }
+.io-deleted { margin-top: 28px; }
+.io-deleted h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
+.io-deleted .io-count { font-size: 0.75rem; padding: 1px 8px; border-radius: 999px; background: var(--color-surface-2); color: var(--color-text-muted); }
+.io-deleted .model-note { margin: 0 0 12px; }
+.io-deleted .io-card { cursor: default; }
+.io-modal { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(3px); }
+.io-modal[hidden] { display: none; }
+.io-modal-box { width: 100%; max-width: 380px; padding: 22px; border-radius: 18px; border: 1px solid var(--color-border); background: var(--color-surface); text-align: center; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
+.io-modal-img { width: 96px; height: 96px; margin: 0 auto 14px; border-radius: 50%; background-size: cover; background-position: center top; background-color: var(--color-surface-2); }
+.io-modal-box h4 { margin: 0 0 8px; font-size: 1.05rem; line-height: 1.35; }
+.io-modal-box p { margin: 0 0 18px; font-size: 0.85rem; color: var(--color-text-muted); }
+.io-modal-acts { display: flex; gap: 10px; justify-content: center; }
+.io-modal-del { background: var(--color-red); border-color: var(--color-red); color: #fff; }
+.io-modal-del:hover { filter: brightness(1.1); }
 @media (max-width: 900px) { .io-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .io-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
