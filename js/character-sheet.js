@@ -58,6 +58,7 @@
     st.files.forEach(function (f) { fd.append("images", f); });
     fd.append("notes", ($("csNotes").value || "").trim()); fd.append("upscale", $("csUp").checked ? "1" : "0");
     fd.append("weight", $("csWeight").value); fd.append("muscle", $("csMuscle").value);
+    fd.append("stick", $("csStick") && $("csStick").checked ? "1" : "0");
     var thumb = URL.createObjectURL(st.files[0]);
     $("csGo").disabled = true; status("Uploading your photos…");
     try {
@@ -82,11 +83,15 @@
     var w = +$("csWeight").value;
     $("csWeight").style.setProperty("--fill", ((w + 5) * 10) + "%");
     $("csMuscle").style.setProperty("--fill", ($("csMuscle").value * 20) + "%");
+    var stick = $("csStick") && $("csStick").checked;
+    ["csWeight", "csMuscle"].forEach(function (id) { $(id).disabled = stick; $(id).closest(".cs-slider").classList.toggle("is-off", stick); });
   }
   ["csWeight", "csMuscle"].forEach(function (id) { $(id).addEventListener("input", paintBuild); });
-  $("csBuildReset").addEventListener("click", function () { $("csWeight").value = 0; $("csMuscle").value = 0; paintBuild(); });
+  if ($("csStick")) $("csStick").addEventListener("change", paintBuild);
+  $("csBuildReset").addEventListener("click", function () { $("csWeight").value = 0; $("csMuscle").value = 0; if ($("csStick")) $("csStick").checked = false; paintBuild(); });
   paintBuild();
   function buildLabel() {
+    if ($("csStick") && $("csStick").checked) return "Stick figure";
     var w = $("csWeight").value, m = $("csMuscle").value, out = [];
     if (w !== "0") out.push(WEIGHT_TXT[w]); if (m !== "0") out.push(MUSCLE_TXT[m]);
     return out.join(" + ");

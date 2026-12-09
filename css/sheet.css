@@ -59,3 +59,6 @@
 .cs-slider-head b { font-weight: 600; color: var(--color-accent); }
 .cs-slider input[type=range] { width: 100%; accent-color: var(--color-accent); cursor: pointer; }
 .cs-slider-ends { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--color-text-muted); }
+
+.cs-stick { margin: 2px 0 8px; }
+.cs-slider.is-off { opacity: 0.4; }
