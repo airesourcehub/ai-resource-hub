@@ -21,7 +21,7 @@
 <meta name="description" content="Upload a few photos of a character and get a matching turnaround sheet: front, three-quarter, side and back views on white." />
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/video.css" />
-<link rel="stylesheet" href="css/sheet.css?v=20261210d" />
+<link rel="stylesheet" href="css/sheet.css?v=20261210e" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
 </head>
@@ -68,6 +68,7 @@
             <div class="cs-slider-ends"><span>As photo</span><span>Unreal muscle</span></div></div>
           <label class="cs-check cs-stick"><input type="checkbox" id="csStick" /> Stick figure <small>(real head on a stick-figure body)</small></label>
           <small class="as-hint">Change the body shape for every view. Push them all the way for cartoonishly extreme characters; mix both for a heavy strongman.</small></div>
+        <label class="cs-model-pick">Model <select id="csEditModel"><option value="qwen2509">Qwen Image Edit 2509 (default)</option><option value="qwen2511">Qwen Image Edit 2511</option><option value="flux2">FLUX.2 Klein 9B</option><option value="flux3">FLUX 3 Klein</option></select></label>
         <label class="cs-check"><input type="checkbox" id="csUp" /> Upscale the sheet to 4K <small>(adds about a minute)</small></label>
         <div class="output-actions">
           <button class="btn btn-primary" id="csGo" type="button">Make character sheet</button>
@@ -86,7 +87,7 @@
       <div class="output-actions"><a class="btn btn-primary" id="csDl" download>Download sheet</a><a class="btn btn-secondary" href="image-gallery.html">Open My Images</a><a class="btn btn-secondary cs-train" id="csTrain" href="train-lora.html">Train this character</a><button type="button" class="btn btn-danger" id="csTrash">Delete</button></div>
       <p class="cs-train-note">Training turns this sheet into an @handle you can use in Scene mode, Create Video and, soon, Image Studio and Lip Sync.</p>
     </div>
-    <div class="cs-lib"><div class="cs-lib-head"><h2>Your character sheets</h2><button type="button" class="cs-sel-toggle" id="csSelToggle">Select</button></div><div class="cs-selbar" id="csSelBar" hidden><span id="csSelCount">0 selected</span><button type="button" class="cs-sel-btn" id="csSelPage">Select all on this page</button><button type="button" class="cs-sel-btn" id="csSelNone">Clear</button><button type="button" class="btn btn-danger cs-sel-del" id="csSelDel" disabled>Delete selected</button><button type="button" class="cs-sel-btn" id="csSelDone">Done</button></div><div class="cs-list" id="csList"><p class="as-empty">Your sheets will show up here.</p></div></div>
+    <div class="cs-lib"><div class="cs-lib-head"><h2>Your character sheets</h2><span class="cs-lib-tools"><button type="button" class="cs-sel-toggle" id="csModelToggle" aria-pressed="true" title="Show or hide which model made each sheet">Model labels: On</button><button type="button" class="cs-sel-toggle" id="csSelToggle">Select</button></span></div><div class="cs-selbar" id="csSelBar" hidden><span id="csSelCount">0 selected</span><button type="button" class="cs-sel-btn" id="csSelPage">Select all on this page</button><button type="button" class="cs-sel-btn" id="csSelNone">Clear</button><button type="button" class="btn btn-danger cs-sel-del" id="csSelDel" disabled>Delete selected</button><button type="button" class="cs-sel-btn" id="csSelDone">Done</button></div><div class="cs-list" id="csList"><p class="as-empty">Your sheets will show up here.</p></div></div>
   </section>
 </main>
 
@@ -115,6 +116,6 @@
 <script src="js/auth-nav.js"></script>
 <script src="js/render-status.js"></script>
 <script src="js/char-sort.js?v=20261210c"></script>
-<script src="js/character-sheet.js?v=20261210d"></script>
+<script src="js/character-sheet.js?v=20261210e"></script>
 </body>
 </html>

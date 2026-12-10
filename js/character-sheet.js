@@ -59,6 +59,7 @@
     fd.append("notes", ($("csNotes").value || "").trim()); fd.append("upscale", $("csUp").checked ? "1" : "0");
     fd.append("weight", $("csWeight").value); fd.append("muscle", $("csMuscle").value);
     fd.append("stick", $("csStick") && $("csStick").checked ? "1" : "0");
+    if ($("csEditModel")) fd.append("edit_model", $("csEditModel").value);
     var thumb = URL.createObjectURL(st.files[0]);
     $("csGo").disabled = true; status("Uploading your photos…");
     try {
@@ -201,9 +202,8 @@
     renderPager(pages, total);
     $("csList").innerHTML = rows.length ? rows.map(function (x) {
       return '<div class="cs-item' + (st.sel && st.sel[x.id] ? ' is-sel' : '') + '" data-id="' + esc(x.id) + '"><span class="cs-check" aria-hidden="true"></span><button type="button" class="cs-open" data-u="' + esc(JSON.stringify(x.urls || [])) + '" data-id="' + esc(x.id) + '" aria-label="Open this sheet"><img alt="" loading="lazy" src="' + esc(abs((x.urls || [])[0])) + '" /></button>' +
-        '<span class="cs-model" title="Made with ' + esc(modelName(x)) + '">' + esc(modelName(x)) + '</span>' +
         '<button type="button" class="cs-info" data-id="' + esc(x.id) + '" title="Details" aria-label="Details about this sheet">i</button>' +
-        '<div class="cs-item-bar"><span>' + new Date(x.created_at).toLocaleString() + '</span><a class="cs-item-train" href="train-lora.html?sheet=' + encodeURIComponent(x.id) + '" title="Train this character">Train</a><button type="button" class="cs-trash" data-id="' + esc(x.id) + '" title="Delete this sheet" aria-label="Delete this sheet"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></div></div>';
+        '<div class="cs-item-bar"><span class="cs-item-meta"><span>' + new Date(x.created_at).toLocaleString() + '</span><span class="cs-model" title="Made with ' + esc(modelName(x)) + '">' + esc(modelName(x)) + '</span></span><a class="cs-item-train" href="train-lora.html?sheet=' + encodeURIComponent(x.id) + '" title="Train this character">Train</a><button type="button" class="cs-trash" data-id="' + esc(x.id) + '" title="Delete this sheet" aria-label="Delete this sheet"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></div></div>';
     }).join("") : '<p class="as-empty">Your sheets will show up here.</p>';
   }
   // ---- which model made it (on each card) + the full details panel ("i")
@@ -244,6 +244,14 @@
       '<img alt="" src="' + esc(abs((x.urls || [])[0])) + '" /><h3>Sheet details</h3><table>' + rows.join("") + '</table></div>';
     ov.hidden = false;
   }
+  // Model labels on / off (remembered)
+  (function () {
+    var b = $("csModelToggle"); if (!b) return;
+    var on = true; try { on = localStorage.getItem("cs-model-labels") !== "0"; } catch (e) {}
+    function apply() { $("csList").classList.toggle("hide-models", !on); b.setAttribute("aria-pressed", String(on)); b.textContent = "Model labels: " + (on ? "On" : "Off"); b.classList.toggle("is-on", on); }
+    b.addEventListener("click", function () { on = !on; try { localStorage.setItem("cs-model-labels", on ? "1" : "0"); } catch (e) {} apply(); });
+    apply();
+  })();
   function renderPager(pages, total) {
     var el = $("csPager");
     if (!el) { el = document.createElement("nav"); el.id = "csPager"; el.className = "cs-pager"; el.setAttribute("aria-label", "Character sheet pages"); $("csList").insertAdjacentElement("afterend", el); }
