@@ -157,7 +157,7 @@
         } catch (e) { if (++j.fails > 10) { j.status = "error"; j.error = "lost connection (it may still finish and show below)"; } }
       }));
       paintQueue();
-      if (finished) { loadList(); status("A character sheet is ready.", "success"); }
+      if (finished) { loadList(1); status("A character sheet is ready.", "success"); }
       pollAll();
     }, now ? 400 : 3000);
   }
@@ -177,15 +177,46 @@
   }
 
   // ---- history
-  async function loadList() {
+  // pages of 24 sheets each (page 1 = newest), with a numbered pager under the list
+  var PER_PAGE = 24;
+  st.page = 1;
+  async function loadList(page) {
     if (!st.user) return;
-    var r = await client.from("image_jobs").select("id, urls, prompt, created_at").eq("user_id", st.user.id).eq("model", "character_sheet").eq("status", "done").order("created_at", { ascending: false }).limit(24);
+    if (page) st.page = page;
+    var from = (st.page - 1) * PER_PAGE;
+    var r = await client.from("image_jobs").select("id, urls, prompt, created_at", { count: "exact" }).eq("user_id", st.user.id).eq("model", "character_sheet").eq("status", "done").order("created_at", { ascending: false }).range(from, from + PER_PAGE - 1);
+    var total = r.count || 0, pages = Math.max(1, Math.ceil(total / PER_PAGE));
+    if (st.page > pages && total) return loadList(pages);   // e.g. the last sheet on the last page was deleted
     var rows = r.data || [];
+    renderPager(pages, total);
     $("csList").innerHTML = rows.length ? rows.map(function (x) {
       return '<div class="cs-item" data-id="' + esc(x.id) + '"><button type="button" class="cs-open" data-u="' + esc(JSON.stringify(x.urls || [])) + '" data-id="' + esc(x.id) + '" aria-label="Open this sheet"><img alt="" loading="lazy" src="' + esc(abs((x.urls || [])[0])) + '" /></button>' +
         '<div class="cs-item-bar"><span>' + new Date(x.created_at).toLocaleString() + '</span><a class="cs-item-train" href="train-lora.html?sheet=' + encodeURIComponent(x.id) + '" title="Train this character">Train</a><button type="button" class="cs-trash" data-id="' + esc(x.id) + '" title="Delete this sheet" aria-label="Delete this sheet"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></div></div>';
     }).join("") : '<p class="as-empty">Your sheets will show up here.</p>';
   }
+  function renderPager(pages, total) {
+    var el = $("csPager");
+    if (!el) { el = document.createElement("nav"); el.id = "csPager"; el.className = "cs-pager"; el.setAttribute("aria-label", "Character sheet pages"); $("csList").insertAdjacentElement("afterend", el); }
+    if (pages <= 1) { el.innerHTML = ""; el.hidden = true; return; }
+    el.hidden = false;
+    var p = st.page, nums = [], i;
+    for (i = 1; i <= pages; i++) if (i === 1 || i === pages || Math.abs(i - p) <= 2) nums.push(i);
+    var html = '<button type="button" class="cs-pg" data-p="' + (p - 1) + '"' + (p <= 1 ? " disabled" : "") + '>&lsaquo; Prev</button>', last = 0;
+    nums.forEach(function (n) {
+      if (n - last > 1) html += '<span class="cs-pg-gap">&hellip;</span>';
+      html += '<button type="button" class="cs-pg' + (n === p ? " is-on" : "") + '" data-p="' + n + '"' + (n === p ? ' aria-current="page"' : "") + '>' + n + '</button>';
+      last = n;
+    });
+    html += '<button type="button" class="cs-pg" data-p="' + (p + 1) + '"' + (p >= pages ? " disabled" : "") + '>Next &rsaquo;</button>';
+    html += '<span class="cs-pg-info">' + total + ' sheets &middot; page ' + p + ' of ' + pages + '</span>';
+    el.innerHTML = html;
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("#csPager .cs-pg"); if (!b || b.disabled) return;
+    loadList(parseInt(b.getAttribute("data-p"), 10) || 1).then(function () {
+      var lib = document.querySelector(".cs-lib"); if (lib) lib.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  });
   $("csList").addEventListener("click", async function (e) {
     var t = e.target.closest(".cs-trash");
     if (t) { await trash(t.getAttribute("data-id")); return; }
