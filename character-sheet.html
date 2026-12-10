@@ -67,6 +67,7 @@
             <input type="range" id="csMuscle" min="0" max="5" step="1" value="0" aria-label="Muscle" />
             <div class="cs-slider-ends"><span>As photo</span><span>Unreal muscle</span></div></div>
           <label class="cs-check cs-stick"><input type="checkbox" id="csStick" /> Stick figure <small>(real head on a stick-figure body)</small></label>
+          <label class="cs-model-pick cs-stick-mode" id="csStickModeRow" hidden>Stick style <select id="csStickMode"><option value="natural">Natural - the model draws the whole figure</option><option value="exact">Exact face - real head pasted on</option></select></label>
           <small class="as-hint">Change the body shape for every view. Push them all the way for cartoonishly extreme characters; mix both for a heavy strongman.</small></div>
         <label class="cs-model-pick">Model <select id="csEditModel"><option value="qwen2509">Qwen Image Edit 2509 (default)</option><option value="qwen2511">Qwen Image Edit 2511</option><option value="flux2">FLUX.2 Klein 9B</option><option value="flux3">FLUX 3 Klein</option></select></label>
         <label class="cs-check"><input type="checkbox" id="csUp" /> Upscale the sheet to 4K <small>(adds about a minute)</small></label>
@@ -116,6 +117,6 @@
 <script src="js/auth-nav.js"></script>
 <script src="js/render-status.js"></script>
 <script src="js/char-sort.js?v=20261210c"></script>
-<script src="js/character-sheet.js?v=20261210f"></script>
+<script src="js/character-sheet.js?v=20261210g"></script>
 </body>
 </html>

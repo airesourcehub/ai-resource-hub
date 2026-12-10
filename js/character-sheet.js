@@ -60,6 +60,7 @@
     fd.append("weight", $("csWeight").value); fd.append("muscle", $("csMuscle").value);
     fd.append("stick", $("csStick") && $("csStick").checked ? "1" : "0");
     if ($("csEditModel")) fd.append("edit_model", $("csEditModel").value);
+    if ($("csStickMode")) fd.append("stick_mode", $("csStickMode").value);
     var thumb = URL.createObjectURL(st.files[0]);
     $("csGo").disabled = true; status("Uploading your photos…");
     try {
@@ -244,6 +245,12 @@
       '<img alt="" src="' + esc(abs((x.urls || [])[0])) + '" /><h3>Sheet details</h3><table>' + rows.join("") + '</table></div>';
     ov.hidden = false;
   }
+  // stick style picker only shows when Stick figure is ticked
+  (function () {
+    var c = $("csStick"), row = $("csStickModeRow"); if (!c || !row) return;
+    function sync() { row.hidden = !c.checked; }
+    c.addEventListener("change", sync); sync();
+  })();
   // Model labels on / off (remembered)
   (function () {
     var b = $("csModelToggle"); if (!b) return;
