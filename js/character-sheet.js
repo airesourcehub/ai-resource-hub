@@ -157,7 +157,7 @@
         } catch (e) { if (++j.fails > 10) { j.status = "error"; j.error = "lost connection (it may still finish and show below)"; } }
       }));
       paintQueue();
-      if (finished) { loadList(1); status("A character sheet is ready.", "success"); }
+      if (finished) { loadList(1); loadAll().then(railPos); status("A character sheet is ready.", "success"); }
       pollAll();
     }, now ? 400 : 3000);
   }
@@ -174,6 +174,7 @@
     $("csViews").innerHTML = u.slice(1).map(function (x, i) { return '<a class="cs-view" href="' + esc(x) + '" download title="Download ' + VIEWS[i] + ' view"><img alt="" src="' + esc(x) + '" /><span>' + VIEWS[i] + "</span></a>"; }).join("");
     $("csResult").hidden = false;
     $("csTrain").href = "train-lora.html" + (st.shown ? "?sheet=" + encodeURIComponent(st.shown) : "");
+    if (idx(st.shown) < 0) loadAll().then(railPos); else railPos();
   }
 
   // ---- history
@@ -190,7 +191,7 @@
     var rows = r.data || [];
     renderPager(pages, total);
     $("csList").innerHTML = rows.length ? rows.map(function (x) {
-      return '<div class="cs-item" data-id="' + esc(x.id) + '"><button type="button" class="cs-open" data-u="' + esc(JSON.stringify(x.urls || [])) + '" data-id="' + esc(x.id) + '" aria-label="Open this sheet"><img alt="" loading="lazy" src="' + esc(abs((x.urls || [])[0])) + '" /></button>' +
+      return '<div class="cs-item' + (st.sel && st.sel[x.id] ? ' is-sel' : '') + '" data-id="' + esc(x.id) + '"><span class="cs-check" aria-hidden="true"></span><button type="button" class="cs-open" data-u="' + esc(JSON.stringify(x.urls || [])) + '" data-id="' + esc(x.id) + '" aria-label="Open this sheet"><img alt="" loading="lazy" src="' + esc(abs((x.urls || [])[0])) + '" /></button>' +
         '<div class="cs-item-bar"><span>' + new Date(x.created_at).toLocaleString() + '</span><a class="cs-item-train" href="train-lora.html?sheet=' + encodeURIComponent(x.id) + '" title="Train this character">Train</a><button type="button" class="cs-trash" data-id="' + esc(x.id) + '" title="Delete this sheet" aria-label="Delete this sheet"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></div></div>';
     }).join("") : '<p class="as-empty">Your sheets will show up here.</p>';
   }
@@ -218,17 +219,94 @@
     });
   });
   $("csList").addEventListener("click", async function (e) {
+    if (st.selecting) {
+      var it = e.target.closest(".cs-item"); if (!it) return;
+      e.preventDefault();
+      var id = it.getAttribute("data-id");
+      if (st.sel[id]) delete st.sel[id]; else st.sel[id] = true;
+      it.classList.toggle("is-sel", !!st.sel[id]); selCount(); return;
+    }
     var t = e.target.closest(".cs-trash");
     if (t) { await trash(t.getAttribute("data-id")); return; }
     var b = e.target.closest(".cs-open"); if (!b) return;
     try { st.shown = b.getAttribute("data-id"); show(JSON.parse(b.getAttribute("data-u"))); window.scrollTo({ top: 0, behavior: "smooth" }); } catch (x) {}
   });
-  async function trash(id) {
-    if (!id || !window.confirm("Delete this character sheet and its four views? This can't be undone.")) return;
+  async function removeSheet(id) {
     try { await fetch(RENDER() + "/jobs/" + id + "?table=image_jobs", { method: "DELETE", headers: { Authorization: "Bearer " + (await token()) } }); } catch (e) {}
     try { await client.from("image_jobs").delete().eq("id", id); } catch (e) {}
-    if (st.shown === id) { $("csResult").hidden = true; st.shown = null; }
+  }
+  async function trash(id, keepBrowsing) {
+    if (!id || !window.confirm("Delete this character sheet and its four views? This can't be undone.")) return;
+    var nb = keepBrowsing ? neighbour(id) : null;
+    await removeSheet(id);
+    st.all = (st.all || []).filter(function (x) { return x.id !== id; });
+    if (st.shown === id) {
+      if (nb) { st.shown = nb.id; show(nb.urls || []); } else { $("csResult").hidden = true; st.shown = null; }
+    }
     status("Sheet deleted.", "success"); loadList();
   }
-  $("csTrash").addEventListener("click", function () { trash(st.shown); });
+  $("csTrash").addEventListener("click", function () { trash(st.shown, true); });
+
+  // ---- browse sheets from the big view: next / previous arrows + trash on the right rail
+  async function loadAll() {
+    if (!st.user) return [];
+    var r = await client.from("image_jobs").select("id, urls, created_at").eq("user_id", st.user.id).eq("model", "character_sheet").eq("status", "done").order("created_at", { ascending: false }).limit(2000);
+    st.all = r.data || []; return st.all;
+  }
+  function idx(id) { var a = st.all || []; for (var i = 0; i < a.length; i++) if (a[i].id === id) return i; return -1; }
+  function neighbour(id) { var a = st.all || [], i = idx(id); if (i < 0) return null; return a[i + 1] || a[i - 1] || null; }
+  function railPos() {
+    var a = st.all || [], i = idx(st.shown);
+    $("csPos").textContent = i >= 0 ? (i + 1) + " / " + a.length : "";
+    $("csPrev").disabled = i <= 0; $("csNext").disabled = i < 0 || i >= a.length - 1;
+  }
+  async function step(d) {
+    if (!st.all || idx(st.shown) < 0) await loadAll();
+    var a = st.all || [], i = idx(st.shown), n = a[i + d];
+    if (!n) return;
+    st.shown = n.id; show(n.urls || []);
+  }
+  $("csNext").addEventListener("click", function () { step(1); });
+  $("csPrev").addEventListener("click", function () { step(-1); });
+  $("csRailTrash").addEventListener("click", function () { trash(st.shown, true); });
+  document.addEventListener("keydown", function (e) {
+    if ($("csResult").hidden || /INPUT|TEXTAREA|SELECT/.test((e.target.tagName || ""))) return;
+    if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
+  });
+
+  // ---- select several sheets and delete them together
+  st.sel = {}; st.selecting = false;
+  function selCount() {
+    var n = Object.keys(st.sel).length;
+    $("csSelCount").textContent = n + " selected"; $("csSelDel").disabled = !n;
+    $("csSelDel").textContent = n ? "Delete " + n + " selected" : "Delete selected";
+  }
+  function setSelecting(on) {
+    st.selecting = on; if (!on) st.sel = {};
+    $("csSelBar").hidden = !on; $("csList").classList.toggle("is-selecting", on);
+    $("csSelToggle").textContent = on ? "Cancel" : "Select";
+    document.querySelectorAll("#csList .cs-item").forEach(function (el) { el.classList.toggle("is-sel", !!st.sel[el.getAttribute("data-id")]); });
+    selCount();
+  }
+  $("csSelToggle").addEventListener("click", function () { setSelecting(!st.selecting); });
+  $("csSelDone").addEventListener("click", function () { setSelecting(false); });
+  $("csSelNone").addEventListener("click", function () { st.sel = {}; setSelecting(true); });
+  $("csSelPage").addEventListener("click", function () {
+    document.querySelectorAll("#csList .cs-item").forEach(function (el) { st.sel[el.getAttribute("data-id")] = true; el.classList.add("is-sel"); });
+    selCount();
+  });
+  $("csSelDel").addEventListener("click", async function () {
+    var ids = Object.keys(st.sel); if (!ids.length) return;
+    if (!window.confirm("Delete " + ids.length + " character sheet" + (ids.length > 1 ? "s" : "") + "? This can't be undone.")) return;
+    $("csSelDel").disabled = true;
+    var done = 0;
+    for (var i = 0; i < ids.length; i += 4) {
+      await Promise.all(ids.slice(i, i + 4).map(function (id) { return removeSheet(id).then(function () { done++; status("Deleting… " + done + " / " + ids.length); }); }));
+    }
+    if (st.shown && st.sel[st.shown]) { $("csResult").hidden = true; st.shown = null; }
+    st.all = (st.all || []).filter(function (x) { return !st.sel[x.id]; });
+    setSelecting(false);
+    status(done + " sheet" + (done > 1 ? "s" : "") + " deleted.", "success"); loadList();
+  });
 })();

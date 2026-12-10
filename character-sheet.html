@@ -21,7 +21,7 @@
 <meta name="description" content="Upload a few photos of a character and get a matching turnaround sheet: front, three-quarter, side and back views on white." />
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/video.css" />
-<link rel="stylesheet" href="css/sheet.css?v=20261210a" />
+<link rel="stylesheet" href="css/sheet.css?v=20261210b" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
 </head>
@@ -81,12 +81,12 @@
     <header class="vs-stage-head"><div><h1 class="vs-title">Character Sheet</h1><p>Upload a few photos of the same character and get a matching turnaround: front, three-quarter, side and back, on white. Every view comes from one render, so the face, body and outfit stay the same.</p></div></header>
     <div class="blend-progress" id="csProgress" style="display:none;"><div class="blend-progress-bar"><span id="csProgressFill"></span></div><p class="blend-progress-label" id="csProgressLabel"></p></div>
     <div class="cs-result" id="csResult" hidden>
-      <img id="csSheet" alt="Character sheet" />
+      <div class="cs-sheet-wrap"><img id="csSheet" alt="Character sheet" /><div class="cs-rail" aria-label="Browse your sheets"><button type="button" class="cs-rail-btn" id="csPrev" title="Previous (newer) sheet" aria-label="Previous sheet"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><button type="button" class="cs-rail-btn cs-rail-next" id="csNext" title="Next sheet" aria-label="Next sheet"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button><span class="cs-rail-pos" id="csPos"></span><button type="button" class="cs-rail-btn cs-rail-trash" id="csRailTrash" title="Delete this sheet" aria-label="Delete this sheet"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></div></div>
       <div class="cs-views" id="csViews"></div>
       <div class="output-actions"><a class="btn btn-primary" id="csDl" download>Download sheet</a><a class="btn btn-secondary" href="image-gallery.html">Open My Images</a><a class="btn btn-secondary cs-train" id="csTrain" href="train-lora.html">Train this character</a><button type="button" class="btn btn-danger" id="csTrash">Delete</button></div>
       <p class="cs-train-note">Training turns this sheet into an @handle you can use in Scene mode, Create Video and, soon, Image Studio and Lip Sync.</p>
     </div>
-    <div class="cs-lib"><h2>Your character sheets</h2><div class="cs-list" id="csList"><p class="as-empty">Your sheets will show up here.</p></div></div>
+    <div class="cs-lib"><div class="cs-lib-head"><h2>Your character sheets</h2><button type="button" class="cs-sel-toggle" id="csSelToggle">Select</button></div><div class="cs-selbar" id="csSelBar" hidden><span id="csSelCount">0 selected</span><button type="button" class="cs-sel-btn" id="csSelPage">Select all on this page</button><button type="button" class="cs-sel-btn" id="csSelNone">Clear</button><button type="button" class="btn btn-danger cs-sel-del" id="csSelDel" disabled>Delete selected</button><button type="button" class="cs-sel-btn" id="csSelDone">Done</button></div><div class="cs-list" id="csList"><p class="as-empty">Your sheets will show up here.</p></div></div>
   </section>
 </main>
 
@@ -114,6 +114,6 @@
 <script src="js/vs.js"></script>
 <script src="js/auth-nav.js"></script>
 <script src="js/render-status.js"></script>
-<script src="js/character-sheet.js?v=20261210a"></script>
+<script src="js/character-sheet.js?v=20261210b"></script>
 </body>
 </html>
