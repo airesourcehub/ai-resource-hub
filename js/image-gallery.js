@@ -6,6 +6,11 @@
   if (!host) return;
   var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   var user = null;
+  // "Sort by character": pick a character's thumbnail to see only the images they're in
+  var chs = window.CharSort ? window.CharSort.attach({
+    client: client, render: RENDER_ENDPOINT, table: "image_jobs", before: host, key: "images",
+    scope: function (q) { return q.eq("status", "done"); }, onChange: function () { load(); }
+  }) : null;
 
   init();
   async function init() {
@@ -17,11 +22,13 @@
 
   async function load() {
     if (!user) { host.innerHTML = '<p class="model-note">Please <a href="auth.html">log in</a> to see your images.</p>'; return; }
-    var res = await client.from("image_jobs").select("id, model, prompt, urls, created_at, is_public")
-      .eq("user_id", user.id).eq("status", "done").order("created_at", { ascending: false }).limit(200);
+    var q = client.from("image_jobs").select("id, model, prompt, urls, created_at, is_public")
+      .eq("user_id", user.id).eq("status", "done");
+    if (chs) q = chs.apply(q);
+    var res = await q.order("created_at", { ascending: false }).limit(chs && chs.handle ? 1000 : 200);
     if (res.error) { host.innerHTML = '<p class="model-note">Couldn’t load your images.</p>'; return; }
     var rows = res.data || [];
-    if (!rows.length) { host.innerHTML = '<p class="model-note">No images yet — head to the Image Studio to make some.</p>'; return; }
+    if (!rows.length) { host.innerHTML = '<p class="model-note">' + (chs && chs.handle ? "No images of this character yet." : "No images yet — head to the Image Studio to make some.") + '</p>'; return; }
     var cells = [];
     rows.forEach(function (row) {
       (row.urls || []).forEach(function (u, i) {

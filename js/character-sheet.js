@@ -157,7 +157,7 @@
         } catch (e) { if (++j.fails > 10) { j.status = "error"; j.error = "lost connection (it may still finish and show below)"; } }
       }));
       paintQueue();
-      if (finished) { loadList(1); loadAll().then(railPos); status("A character sheet is ready.", "success"); }
+      if (finished) { loadList(1); loadAll().then(railPos); if (chs) setTimeout(function () { chs.refresh(); }, 8000); status("A character sheet is ready.", "success"); }
       pollAll();
     }, now ? 400 : 3000);
   }
@@ -178,6 +178,14 @@
   }
 
   // ---- history
+  // "Sort by character": thumbnails of the characters in your sheets; pick one to see only theirs
+  var chs = window.CharSort ? window.CharSort.attach({
+    client: client, render: RENDER, table: "image_jobs", before: $("csList"), key: "sheets",
+    scope: function (q) { return q.eq("model", "character_sheet").eq("status", "done"); },
+    alsoHide: function () { return [$("csPager")]; },
+    onChange: function () { st.all = null; loadList(1); }
+  }) : null;
+  function chq(q) { return chs ? chs.apply(q) : q; }
   // pages of 24 sheets each (page 1 = newest), with a numbered pager under the list
   var PER_PAGE = 24;
   st.page = 1;
@@ -185,7 +193,7 @@
     if (!st.user) return;
     if (page) st.page = page;
     var from = (st.page - 1) * PER_PAGE;
-    var r = await client.from("image_jobs").select("id, urls, prompt, created_at", { count: "exact" }).eq("user_id", st.user.id).eq("model", "character_sheet").eq("status", "done").order("created_at", { ascending: false }).range(from, from + PER_PAGE - 1);
+    var r = await chq(client.from("image_jobs").select("id, urls, prompt, created_at", { count: "exact" }).eq("user_id", st.user.id).eq("model", "character_sheet").eq("status", "done")).order("created_at", { ascending: false }).range(from, from + PER_PAGE - 1);
     var total = r.count || 0, pages = Math.max(1, Math.ceil(total / PER_PAGE));
     if (st.page > pages && total) return loadList(pages);   // e.g. the last sheet on the last page was deleted
     var rows = r.data || [];
@@ -250,7 +258,7 @@
   // ---- browse sheets from the big view: next / previous arrows + trash on the right rail
   async function loadAll() {
     if (!st.user) return [];
-    var r = await client.from("image_jobs").select("id, urls, created_at").eq("user_id", st.user.id).eq("model", "character_sheet").eq("status", "done").order("created_at", { ascending: false }).limit(2000);
+    var r = await chq(client.from("image_jobs").select("id, urls, created_at").eq("user_id", st.user.id).eq("model", "character_sheet").eq("status", "done")).order("created_at", { ascending: false }).limit(2000);
     st.all = r.data || []; return st.all;
   }
   function idx(id) { var a = st.all || []; for (var i = 0; i < a.length; i++) if (a[i].id === id) return i; return -1; }

@@ -25,6 +25,13 @@
   var user = null, folders = [], selected = "all";
   var CACHE_BUST = Date.now(); // refreshed each load so stale cached videos don't stick
   try { selected = localStorage.getItem(LS_KEY) || "all"; } catch (e) {}
+  // "Sort by character": pick a character's thumbnail to see only the videos they're in (this tool only)
+  var chs = window.CharSort ? window.CharSort.attach({
+    client: client, render: RENDER_ENDPOINT, table: "render_jobs", before: folderBar || cfg, key: "video-" + TOOL,
+    scope: function (q) { return q.eq("render_type", RENDER_TYPE).eq("status", "done"); },
+    alsoHide: function () { return folderBar ? [cfg] : []; },
+    onChange: function () { loadRenders(); }
+  }) : null;
 
   init();
   window.reloadRenderArchive = init;
@@ -91,8 +98,9 @@
   async function loadRenders() {
     var q = client.from("render_jobs")
       .select("id,status,mode,prompt,result_url,result_mov_url,created_at,folder_id,is_public")
-      .eq("user_id", user.id).eq("render_type", RENDER_TYPE).eq("status", "done")
-      .order("created_at", { ascending: false });
+      .eq("user_id", user.id).eq("render_type", RENDER_TYPE).eq("status", "done");
+    if (chs) q = chs.apply(q);
+    q = q.order("created_at", { ascending: false });
     if (strip && !fullList) q = q.limit(RECENT_LIMIT);
 
     var res = await q;
@@ -104,7 +112,7 @@
       else if (selected !== "all") rows = rows.filter(function (r) { return r.folder_id === selected; });
     }
     if (!rows.length) {
-      setMsg(fullList ? "Nothing in this view yet." : "No renders yet — your finished results will appear here automatically.");
+      setMsg((chs && chs.handle) ? "No videos of this character here yet." : fullList ? "Nothing in this view yet." : "No renders yet — your finished results will appear here automatically.");
       return;
     }
     var html = rows.map(card).join("");

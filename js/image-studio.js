@@ -821,14 +821,25 @@
   }
 
   // ------------------------------------------------------------- history
+  // "Sort by character": pick a character's thumbnail to see only the images they're in
+  var chs = (window.CharSort && client && $("studioToolbar")) ? window.CharSort.attach({
+    client: client, render: RENDER_ENDPOINT, table: "image_jobs", before: $("studioToolbar"), key: "images",
+    scope: function (q) { return q.eq("status", "done"); },
+    alsoHide: function () { return [$("studioFeed"), $("studioMore")]; },
+    onChange: function () {
+      state.jobs = state.jobs.filter(function (j) { return j.pending; });
+      state.offset = 0; renderFeed(); loadHistory();
+    }
+  }) : null;
   async function loadHistory() {
     if (!state.user || !client) return;
     var btn = $("studioMore");
     btn.disabled = true;
-    var res = await client.from("image_jobs")
+    var res = client.from("image_jobs")
       .select("id, model, mode, prompt, negative, status, urls, width, height, batch, lora, error, created_at, is_public")
-      .eq("user_id", state.user.id).in("status", ["done", "error"])
-      .order("created_at", { ascending: false })
+      .eq("user_id", state.user.id).in("status", (chs && chs.handle) ? ["done"] : ["done", "error"]);
+    if (chs) res = chs.apply(res);
+    res = await res.order("created_at", { ascending: false })
       .range(state.offset, state.offset + PAGE - 1);
     btn.disabled = false;
     if (res.error) return;
