@@ -193,15 +193,56 @@
     if (!st.user) return;
     if (page) st.page = page;
     var from = (st.page - 1) * PER_PAGE;
-    var r = await chq(client.from("image_jobs").select("id, urls, prompt, created_at", { count: "exact" }).eq("user_id", st.user.id).eq("model", "character_sheet").eq("status", "done")).order("created_at", { ascending: false }).range(from, from + PER_PAGE - 1);
+    var r = await chq(client.from("image_jobs").select("id, urls, prompt, created_at, updated_at, model, meta, characters, width, height", { count: "exact" }).eq("user_id", st.user.id).eq("model", "character_sheet").eq("status", "done")).order("created_at", { ascending: false }).range(from, from + PER_PAGE - 1);
     var total = r.count || 0, pages = Math.max(1, Math.ceil(total / PER_PAGE));
     if (st.page > pages && total) return loadList(pages);   // e.g. the last sheet on the last page was deleted
     var rows = r.data || [];
+    st.rows = {}; rows.forEach(function (x) { st.rows[x.id] = x; });
     renderPager(pages, total);
     $("csList").innerHTML = rows.length ? rows.map(function (x) {
       return '<div class="cs-item' + (st.sel && st.sel[x.id] ? ' is-sel' : '') + '" data-id="' + esc(x.id) + '"><span class="cs-check" aria-hidden="true"></span><button type="button" class="cs-open" data-u="' + esc(JSON.stringify(x.urls || [])) + '" data-id="' + esc(x.id) + '" aria-label="Open this sheet"><img alt="" loading="lazy" src="' + esc(abs((x.urls || [])[0])) + '" /></button>' +
+        '<span class="cs-model" title="Made with ' + esc(modelName(x)) + '">' + esc(modelName(x)) + '</span>' +
+        '<button type="button" class="cs-info" data-id="' + esc(x.id) + '" title="Details" aria-label="Details about this sheet">i</button>' +
         '<div class="cs-item-bar"><span>' + new Date(x.created_at).toLocaleString() + '</span><a class="cs-item-train" href="train-lora.html?sheet=' + encodeURIComponent(x.id) + '" title="Train this character">Train</a><button type="button" class="cs-trash" data-id="' + esc(x.id) + '" title="Delete this sheet" aria-label="Delete this sheet"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></div></div>';
     }).join("") : '<p class="as-empty">Your sheets will show up here.</p>';
+  }
+  // ---- which model made it (on each card) + the full details panel ("i")
+  var MODEL_NAMES = { character_sheet: "Qwen Image Edit 2509", zimage: "Z-Image Turbo", flux2: "FLUX.2", flux2_edit: "FLUX.2 Edit",
+    klein9b: "FLUX.2 Klein 9B", klein9b_edit: "FLUX.2 Klein 9B Edit", qwen2512: "Qwen Image 2512", qwen_edit2509: "Qwen Image Edit 2509",
+    qwen_edit2511: "Qwen Image Edit 2511", seedvr2: "SeedVR2 4K upscale", firered: "FireRed Edit", flux3: "FLUX.3", krea2: "Krea 2", hidream: "HiDream" };
+  function modelName(x) { return (x.meta && x.meta.model) || MODEL_NAMES[x.model] || x.model || "Unknown model"; }
+  function charName(h) { var c = document.querySelector('.chs-card[data-h="' + h + '"] .chs-name'); return c ? c.textContent : h; }
+  function dur(sec) { sec = Math.round(sec); return sec < 90 ? sec + " s" : Math.floor(sec / 60) + " min " + (sec % 60) + " s"; }
+  function showInfo(id) {
+    var x = (st.rows || {})[id]; if (!x) return;
+    var m = x.meta || {}, rows = [];
+    function row(k, v) { if (v !== undefined && v !== null && v !== "") rows.push('<tr><th>' + esc(k) + '</th><td>' + v + '</td></tr>'); }
+    row("Made", esc(new Date(x.created_at).toLocaleString()));
+    var secs = m.seconds || (x.updated_at ? (new Date(x.updated_at) - new Date(x.created_at)) / 1000 : 0);
+    if (secs > 0) row("Took", esc(dur(secs)));
+    row("Model", '<b>' + esc(modelName(x)) + '</b>');
+    if (m.models && m.models.length) row("Models used", m.models.map(esc).join("<br>"));
+    row("Type", esc(m.type || ""));
+    if (m.weight || m.muscle) row("Body build", "weight " + esc(m.weight || 0) + ", muscle " + esc(m.muscle || 0));
+    if (m.upscale_4k !== undefined) row("4K upscale", m.upscale_4k ? "Yes" : "No");
+    if (m.photos) row("Reference photos", esc(m.photos));
+    row("Characters", (x.characters || []).length ? (x.characters || []).map(function (h) { return esc(charName(h)); }).join(", ") : "None recognised");
+    row("Notes", esc(x.prompt || ""));
+    row("Outfit (as read)", esc(m.outfit || ""));
+    if (m.front_face_score) row("Front face score", esc(m.front_face_score));
+    if (x.width && x.height) row("Size", esc(x.width + " × " + x.height + " px"));
+    row("Views", esc(Math.max(0, (x.urls || []).length - 1)) + " + full sheet");
+    row("Job ID", '<code>' + esc(x.id) + '</code>');
+    var ov = $("csInfo");
+    if (!ov) {
+      ov = document.createElement("div"); ov.id = "csInfo"; ov.className = "cs-info-ov";
+      ov.addEventListener("click", function (e) { if (e.target === ov || e.target.closest(".cs-info-x")) ov.hidden = true; });
+      document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ov) ov.hidden = true; });
+      document.body.appendChild(ov);
+    }
+    ov.innerHTML = '<div class="cs-info-box" role="dialog" aria-label="Sheet details"><button type="button" class="cs-info-x" aria-label="Close">&times;</button>' +
+      '<img alt="" src="' + esc(abs((x.urls || [])[0])) + '" /><h3>Sheet details</h3><table>' + rows.join("") + '</table></div>';
+    ov.hidden = false;
   }
   function renderPager(pages, total) {
     var el = $("csPager");
@@ -236,6 +277,8 @@
     }
     var t = e.target.closest(".cs-trash");
     if (t) { await trash(t.getAttribute("data-id")); return; }
+    var inf = e.target.closest(".cs-info");
+    if (inf) { showInfo(inf.getAttribute("data-id")); return; }
     var b = e.target.closest(".cs-open"); if (!b) return;
     try { st.shown = b.getAttribute("data-id"); show(JSON.parse(b.getAttribute("data-u"))); window.scrollTo({ top: 0, behavior: "smooth" }); } catch (x) {}
   });
