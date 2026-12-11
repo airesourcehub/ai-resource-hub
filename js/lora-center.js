@@ -30,6 +30,19 @@
       '<span class="lc-fam-uses">' + f.uses.map(esc).join(" · ") + "</span></label>";
   }).join("");
 
+  // ---- "Train everything": one name + one @handle, every model trained from the same dataset
+  (function () {
+    var box = document.createElement("label"); box.className = "lc-all";
+    box.innerHTML = '<input type="checkbox" id="lcAll" /> <b>Train everything</b> <span>All four models under one name and @handle, from one dataset (about 8–11 h in total, one after another)</span>';
+    $("lcFams").parentNode.insertBefore(box, $("lcFams"));
+    var all = $("lcAll");
+    function boxes() { return Array.prototype.slice.call(document.querySelectorAll('input[name="fam"]:not([disabled])')); }
+    function sync() { var b = boxes(); all.checked = b.length && b.every(function (x) { return x.checked; }); }
+    all.addEventListener("change", function () { boxes().forEach(function (x) { x.checked = all.checked; }); });
+    $("lcFams").addEventListener("change", sync);
+    sync();
+  })();
+
   // ---- source tabs
   document.querySelectorAll("[data-src]").forEach(function (b) {
     b.addEventListener("click", function () {

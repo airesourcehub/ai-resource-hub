@@ -54,3 +54,8 @@
 .lc-pbadge{position:absolute;top:6px;left:6px;font-size:.68rem;background:rgba(46,204,113,.9);color:#05210f;padding:2px 7px;border-radius:999px;font-weight:700}
 .lc-preset.is-on{border-color:var(--color-accent);box-shadow:0 0 0 3px rgba(139,124,255,.3)}
 .lc-tabs button.is-on .lc-admin{background:rgba(0,0,0,.28);color:#fff}
+
+.lc-all{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding:12px 14px;border:1px solid var(--color-border,#333);border-radius:12px;background:var(--color-surface,rgba(255,255,255,.03));cursor:pointer}
+.lc-all input{width:18px;height:18px;accent-color:var(--color-accent,#22c55e)}
+.lc-all b{font-size:1rem}
+.lc-all span{font-size:.85rem;color:var(--color-text-muted,#999)}
