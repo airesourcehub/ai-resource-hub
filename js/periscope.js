@@ -66,7 +66,6 @@
     root.scrollIntoView({ behavior: "smooth", block: "start" });
   });
   window.AIRH_PERISCOPE = { open: function (jobId) { setOpen(true); if (jobId) pick(jobId); } };
-  try { if (localStorage.getItem("airh-periscope") === "1") setOpen(true); } catch (e) {}
 
   function setOpen(on) {
     st.open = on;
@@ -426,5 +425,8 @@
       var u = await p; st.blobs[key] = u; return u;
     } catch (e) { delete st.blobs[key]; return null; }
   }
+  // reopen if it was open last time (after everything above exists)
+  try { if (localStorage.getItem("airh-periscope") === "1") setTimeout(function () { setOpen(true); }, 0); } catch (e) {}
+
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 })();
