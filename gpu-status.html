@@ -20,6 +20,7 @@
 <meta name="robots" content="noindex, nofollow" />
 <title>System Status — AI Resource Hub</title>
 <link rel="stylesheet" href="css/style.css" />
+<link rel="stylesheet" href="css/periscope.css?v=20261211a" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
 </head>
@@ -93,9 +94,52 @@
               <pre id="jobLog" style="margin:6px 0 0;padding:12px;border-radius:8px;background:rgba(0,0,0,.25);font-size:12px;line-height:1.5;overflow:auto;max-height:180px;white-space:pre-wrap;"></pre>
             </div>
             <div class="output-actions" style="margin-top:16px;">
+              <button type="button" class="btn btn-secondary" id="psWatch">Watch in Periscope</button>
               <button type="button" class="btn btn-danger" id="jobCancelBtn" style="display:none;">Cancel this render</button>
             </div>
             <div class="form-status" id="jobMsg"></div>
+          </div>
+        </div>
+
+        <!-- Periscope: watch everything a render does behind the scenes -->
+        <div class="status-card" id="periscope" style="margin-top:28px;">
+          <div class="ps-head">
+            <div>
+              <h2>Periscope</h2>
+              <p>See what happens behind the text: the pictures that go into each step, the model &ldquo;dreaming&rdquo; the image step by step, what each step made, the prompts and models it was given, and what the checks answered. Every frame is labelled with its phase, so you can point at the exact moment it went off.</p>
+            </div>
+            <button type="button" class="btn btn-primary" id="psToggle" aria-expanded="false" aria-controls="psBody">Open Periscope</button>
+          </div>
+          <div id="psBody" style="display:none;">
+            <div class="ps-jobs" id="psJobs"><p class="model-note">Loading your renders&hellip;</p></div>
+            <div class="ps-bar">
+              <button type="button" class="ps-filter active" data-f="all">Everything</button>
+              <button type="button" class="ps-filter" data-f="pictures">Pictures only</button>
+              <button type="button" class="ps-filter" data-f="preview">Dreaming</button>
+              <button type="button" class="ps-filter" data-f="output">Results</button>
+              <button type="button" class="ps-filter" data-f="input">Inputs</button>
+              <button type="button" class="ps-filter" data-f="note">Notes</button>
+              <span class="grow"></span>
+              <span class="ps-status" id="psStatus"></span>
+            </div>
+            <div class="ps-strip" id="psStrip" aria-label="Frames, oldest first"></div>
+            <div class="ps-bar">
+              <button type="button" class="ps-ctl" id="psPrev" title="Previous frame (left arrow)">&#9664; Prev</button>
+              <button type="button" class="ps-ctl" id="psPlay" title="Play through the frames">&#9654; Play</button>
+              <button type="button" class="ps-ctl" id="psNext" title="Next frame (right arrow)">Next &#9654;</button>
+              <label class="ps-follow"><input type="checkbox" id="psFollow" checked> Follow live</label>
+              <span class="grow"></span>
+              <span class="ps-status" id="psCount"></span>
+              <button type="button" class="ps-ctl" id="psCopy" title="Copy a line that points at this exact frame">Copy reference</button>
+            </div>
+            <div class="ps-view" id="psView"></div>
+            <div class="ps-legend">
+              <span style="--c:#64748b">Input &mdash; went into a step</span>
+              <span style="--c:#3b82f6">Dreaming &mdash; live preview, step by step</span>
+              <span style="--c:#16a34a">Result &mdash; what a step made</span>
+              <span style="--c:#9333ea">Picture &mdash; a fix or layout made by the pipeline</span>
+              <span style="--c:#ca8a04">Note &mdash; prompt, models, check answers</span>
+            </div>
           </div>
         </div>
 
@@ -145,5 +189,6 @@
 <script src="js/auth-nav.js"></script>
 <script src="js/render-status.js"></script>
 <script src="js/gpu-status.js"></script>
+<script src="js/periscope.js?v=20261211a"></script>
 </body>
 </html>
