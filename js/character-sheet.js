@@ -335,6 +335,47 @@
   $("csNext").addEventListener("click", function () { step(1); });
   $("csPrev").addEventListener("click", function () { step(-1); });
   $("csRailTrash").addEventListener("click", function () { trash(st.shown, true); });
+
+  // ---- "Reuse photo": load the photo(s) this sheet was made from (and its settings) back into the form
+  var EDIT_IDS = { "Qwen Image Edit 2509": "qwen2509", "Qwen Image Edit 2511": "qwen2511", "FLUX.2 Klein 9B": "flux2", "FLUX 3 Klein": "flux3" };
+  async function reusePhoto(id) {
+    if (!id) return;
+    var b = $("csRailReuse"); if (b) b.disabled = true;
+    try {
+      var tok = await token();
+      var r = await fetch(RENDER() + "/sheet-jobs/" + id + "/photos", { headers: { Authorization: "Bearer " + tok } });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      var d = await r.json();
+      if (!(d.photos || []).length) { status("The photo for this sheet wasn't kept, so it can't be reused.", "error"); return; }
+      var files = [];
+      for (var i = 0; i < d.photos.length && i < 4; i++) {
+        var pr = await fetch(RENDER() + "/sheet-jobs/" + id + "/photo/" + d.photos[i], { headers: { Authorization: "Bearer " + tok } });
+        if (!pr.ok) continue;
+        var blob = await pr.blob();
+        files.push(new File([blob], "reuse_" + (i + 1) + ".png", { type: "image/png" }));
+      }
+      if (!files.length) { status("Couldn't load the photo for this sheet.", "error"); return; }
+      st.files = files; paintThumbs();
+      // the settings it was made with
+      var x = (st.rows || {})[id];
+      if (!x) { var q = await client.from("image_jobs").select("prompt, meta").eq("id", id).single(); x = q.data || {}; }
+      var m = x.meta || {}, type = m.type || "";
+      if ($("csNotes")) $("csNotes").value = x.prompt || "";
+      if ($("csStick")) $("csStick").checked = /stick/i.test(type);
+      if ($("csStickMode")) $("csStickMode").value = /pasted|exact/i.test(type) ? "exact" : "natural";
+      if (!/stick/i.test(type)) { $("csWeight").value = m.weight || 0; $("csMuscle").value = m.muscle || 0; }
+      if ($("csUp") && m.upscale_4k !== undefined) $("csUp").checked = !!m.upscale_4k;
+      if ($("csEditModel") && EDIT_IDS[m.model]) $("csEditModel").value = EDIT_IDS[m.model];
+      if ($("csStick")) $("csStick").dispatchEvent(new Event("change"));
+      paintBuild();
+      var form = $("csForm"); if (form) form.scrollIntoView({ behavior: "smooth", block: "start" });
+      status(d.original ? "Photo loaded with the same settings. Change anything you like, then press Make character sheet."
+        : "This older sheet didn't keep the original photo, so its photo-real front view is loaded instead. Press Make character sheet when ready.", "success");
+    } catch (e) {
+      status("Couldn't load the photo: " + (e.message || e), "error");
+    } finally { if (b) b.disabled = false; }
+  }
+  if ($("csRailReuse")) $("csRailReuse").addEventListener("click", function () { reusePhoto(st.shown); });
   document.addEventListener("keydown", function (e) {
     if ($("csResult").hidden || /INPUT|TEXTAREA|SELECT/.test((e.target.tagName || ""))) return;
     if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
