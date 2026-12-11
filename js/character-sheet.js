@@ -61,6 +61,7 @@
     fd.append("stick", $("csStick") && $("csStick").checked ? "1" : "0");
     if ($("csEditModel")) fd.append("edit_model", $("csEditModel").value);
     if ($("csStickMode")) fd.append("stick_mode", $("csStickMode").value);
+    if ($("csHd")) fd.append("hd_finish", ($("csHd").checked && !($("csStick") && $("csStick").checked)) ? "1" : "0");
     var thumb = URL.createObjectURL(st.files[0]);
     $("csGo").disabled = true; status("Uploading your photos…");
     try {
@@ -226,6 +227,7 @@
     row("Type", esc(m.type || ""));
     if (m.weight || m.muscle) row("Body build", "weight " + esc(m.weight || 0) + ", muscle " + esc(m.muscle || 0));
     if (m.upscale_4k !== undefined) row("4K upscale", m.upscale_4k ? "Yes" : "No");
+    if (m.hd_finish !== undefined) row("HD finish", m.hd_finish ? "Yes" : "No");
     if (m.photos) row("Reference photos", esc(m.photos));
     row("Characters", (x.characters || []).length ? (x.characters || []).map(function (h) { return esc(charName(h)); }).join(", ") : "None recognised");
     row("Notes", esc(x.prompt || ""));
@@ -247,8 +249,8 @@
   }
   // stick style picker only shows when Stick figure is ticked
   (function () {
-    var c = $("csStick"), row = $("csStickModeRow"); if (!c || !row) return;
-    function sync() { row.hidden = !c.checked; }
+    var c = $("csStick"), row = $("csStickModeRow"), hd = $("csHdRow"); if (!c || !row) return;
+    function sync() { row.hidden = !c.checked; if (hd) hd.hidden = c.checked; }   // HD finish is for regular sheets
     c.addEventListener("change", sync); sync();
   })();
   // Model labels on / off (remembered)
@@ -365,6 +367,7 @@
       if ($("csStickMode")) $("csStickMode").value = /pasted|exact/i.test(type) ? "exact" : "natural";
       if (!/stick/i.test(type)) { $("csWeight").value = m.weight || 0; $("csMuscle").value = m.muscle || 0; }
       if ($("csUp") && m.upscale_4k !== undefined) $("csUp").checked = !!m.upscale_4k;
+      if ($("csHd")) $("csHd").checked = !!m.hd_finish;
       if ($("csEditModel") && EDIT_IDS[m.model]) $("csEditModel").value = EDIT_IDS[m.model];
       if ($("csStick")) $("csStick").dispatchEvent(new Event("change"));
       paintBuild();

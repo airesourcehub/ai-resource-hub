@@ -71,6 +71,7 @@
           <small class="as-hint">Change the body shape for every view. Push them all the way for cartoonishly extreme characters; mix both for a heavy strongman.</small></div>
         <label class="cs-model-pick">Model <select id="csEditModel"><option value="qwen2509">Qwen Image Edit 2509 (default)</option><option value="qwen2511">Qwen Image Edit 2511</option><option value="flux2">FLUX.2 Klein 9B</option><option value="flux3">FLUX 3 Klein</option></select></label>
         <label class="cs-check"><input type="checkbox" id="csUp" /> Upscale the sheet to 4K <small>(adds about a minute)</small></label>
+        <label class="cs-check" id="csHdRow"><input type="checkbox" id="csHd" /> HD finish <small>(sharper skin, hair and beard, matched on every view; your trained character's look when we recognise them; adds about 30 seconds)</small></label>
         <div class="output-actions">
           <button class="btn btn-primary" id="csGo" type="button">Make character sheet</button>
           <button class="btn btn-danger" id="csCancel" style="display:none;" type="button">Cancel</button>
@@ -117,6 +118,6 @@
 <script src="js/auth-nav.js"></script>
 <script src="js/render-status.js"></script>
 <script src="js/char-sort.js?v=20261210c"></script>
-<script src="js/character-sheet.js?v=20261210h"></script>
+<script src="js/character-sheet.js?v=20261211a"></script>
 </body>
 </html>

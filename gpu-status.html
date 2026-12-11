@@ -20,7 +20,7 @@
 <meta name="robots" content="noindex, nofollow" />
 <title>System Status — AI Resource Hub</title>
 <link rel="stylesheet" href="css/style.css" />
-<link rel="stylesheet" href="css/periscope.css?v=20261211a" />
+<link rel="stylesheet" href="css/periscope.css?v=20261211c" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
 </head>
@@ -101,44 +101,57 @@
           </div>
         </div>
 
-        <!-- Periscope: watch everything a render does behind the scenes -->
-        <div class="status-card" id="periscope" style="margin-top:28px;">
+        <!-- Periscope: a portal into what a render is doing behind the scenes -->
+        <div class="status-card ps-card" id="periscope" style="margin-top:28px;">
           <div class="ps-head">
             <div>
-              <h2>Periscope</h2>
-              <p>See what happens behind the text: the pictures that go into each step, the model &ldquo;dreaming&rdquo; the image step by step, what each step made, the prompts and models it was given, and what the checks answered. Every frame is labelled with its phase, so you can point at the exact moment it went off.</p>
+              <h2 class="ps-title">Periscope</h2>
+              <p>Look through the portal while a render works: the pictures it starts from, the image forming step by step, what each step makes and what it was told. Every frame keeps its phase, so you can point at the exact moment it went off.</p>
             </div>
             <button type="button" class="btn btn-primary" id="psToggle" aria-expanded="false" aria-controls="psBody">Open Periscope</button>
           </div>
           <div id="psBody" style="display:none;">
             <div class="ps-jobs" id="psJobs"><p class="model-note">Loading your renders&hellip;</p></div>
-            <div class="ps-bar">
-              <button type="button" class="ps-filter active" data-f="all">Everything</button>
-              <button type="button" class="ps-filter" data-f="pictures">Pictures only</button>
-              <button type="button" class="ps-filter" data-f="preview">Dreaming</button>
-              <button type="button" class="ps-filter" data-f="output">Results</button>
-              <button type="button" class="ps-filter" data-f="input">Inputs</button>
-              <button type="button" class="ps-filter" data-f="note">Notes</button>
-              <span class="grow"></span>
-              <span class="ps-status" id="psStatus"></span>
+
+            <div class="ps-portal" id="psPortal" aria-label="Periscope portal">
+              <canvas class="ps-canvas" id="psCanvas" aria-hidden="true"></canvas>
+              <svg class="ps-arc" id="psArc" viewBox="0 0 1000 1000" aria-hidden="true">
+                <defs><path id="psArcPath" d="M 140,500 A 360,360 0 0 1 860,500"></path></defs>
+                <text><textPath href="#psArcPath" startOffset="50%" text-anchor="middle" id="psArcText"></textPath></text>
+              </svg>
+              <div class="ps-orbit" id="psOrbit"></div>
+              <div class="ps-lens" id="psLens">
+                <div class="ps-lens-rim"></div>
+                <img class="ps-lens-img" id="psLensImg" alt="">
+                <div class="ps-lens-text" id="psLensText"></div>
+                <div class="ps-lens-empty" id="psLensEmpty">Choose a render above to look inside.</div>
+              </div>
+              <div class="ps-glyphs" id="psGlyphs" aria-hidden="true"></div>
+              <div class="ps-live" id="psStatus"></div>
             </div>
-            <div class="ps-strip" id="psStrip" aria-label="Frames, oldest first"></div>
-            <div class="ps-bar">
-              <button type="button" class="ps-ctl" id="psPrev" title="Previous frame (left arrow)">&#9664; Prev</button>
-              <button type="button" class="ps-ctl" id="psPlay" title="Play through the frames">&#9654; Play</button>
-              <button type="button" class="ps-ctl" id="psNext" title="Next frame (right arrow)">Next &#9654;</button>
-              <label class="ps-follow"><input type="checkbox" id="psFollow" checked> Follow live</label>
-              <span class="grow"></span>
-              <span class="ps-status" id="psCount"></span>
-              <button type="button" class="ps-ctl" id="psCopy" title="Copy a line that points at this exact frame">Copy reference</button>
-            </div>
-            <div class="ps-view" id="psView"></div>
-            <div class="ps-legend">
-              <span style="--c:#64748b">Input &mdash; went into a step</span>
-              <span style="--c:#3b82f6">Dreaming &mdash; live preview, step by step</span>
-              <span style="--c:#16a34a">Result &mdash; what a step made</span>
-              <span style="--c:#9333ea">Picture &mdash; a fix or layout made by the pipeline</span>
-              <span style="--c:#ca8a04">Note &mdash; prompt, models, check answers</span>
+
+            <div class="ps-dock">
+              <div class="ps-caption" id="psView"></div>
+              <div class="ps-controls">
+                <button type="button" class="ps-ctl" id="psPrev" title="Previous frame (left arrow)">&#9664;</button>
+                <button type="button" class="ps-ctl ps-play" id="psPlay" title="Play the frames through the portal">&#9654; Play</button>
+                <button type="button" class="ps-ctl" id="psNext" title="Next frame (right arrow)">&#9654;</button>
+                <label class="ps-follow"><input type="checkbox" id="psFollow" checked> Follow live</label>
+                <span class="ps-count" id="psCount"></span>
+                <button type="button" class="ps-ctl" id="psCopy" title="Copy a line that points at this exact frame">Copy reference</button>
+                <button type="button" class="ps-ctl" id="psTimelineBtn" aria-expanded="false" aria-controls="psTimeline">Timeline</button>
+              </div>
+              <div class="ps-filters">
+                <button type="button" class="ps-filter active" data-f="all">Everything</button>
+                <button type="button" class="ps-filter ps-f-preview" data-f="preview">Forming</button>
+                <button type="button" class="ps-filter ps-f-output" data-f="output">Results</button>
+                <button type="button" class="ps-filter ps-f-input" data-f="input">Inputs</button>
+                <button type="button" class="ps-filter ps-f-image" data-f="image">Fixes</button>
+                <button type="button" class="ps-filter ps-f-note" data-f="note">Notes</button>
+              </div>
+              <div class="ps-timeline" id="psTimeline" hidden>
+                <div class="ps-strip" id="psStrip" aria-label="Frames, oldest first"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -189,6 +202,6 @@
 <script src="js/auth-nav.js"></script>
 <script src="js/render-status.js"></script>
 <script src="js/gpu-status.js"></script>
-<script src="js/periscope.js?v=20261211b"></script>
+<script src="js/periscope.js?v=20261211c"></script>
 </body>
 </html>
