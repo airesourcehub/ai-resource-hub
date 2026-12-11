@@ -93,7 +93,7 @@
       st.jobs = d.jobs || [];
       paintJobs();
       if (!st.job && st.jobs.length) pick(st.jobs[0].id);
-      if (!st.jobs.length) {
+      if (!st.jobs.length && !st.job) {
         view.innerHTML = '<p class="model-note">Nothing to watch yet. Start a render (a character sheet, an image, a video) and it shows up here live.</p>';
       }
     } catch (e) {
