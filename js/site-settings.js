@@ -87,13 +87,26 @@
     if (status) status.style.display = s.showStatus === false ? "none" : "";
   }
 
+  // ---------------------------------------------------------------- menu bar theme
+  var NT_CSS = "/css/nav-themes.css?v=20261212a";
+  function applyNavTheme(s) {
+    var t = s && s.navTheme && s.navTheme !== "default" ? String(s.navTheme).replace(/[^a-z0-9-]/gi, "") : "";
+    if (t && !document.getElementById("airhNavThemes")) {
+      var l = document.createElement("link");
+      l.id = "airhNavThemes"; l.rel = "stylesheet"; l.href = NT_CSS;
+      document.head.appendChild(l);
+    }
+    if (t) document.documentElement.setAttribute("data-nav-theme", t);
+    else document.documentElement.removeAttribute("data-nav-theme");
+  }
+
   // ---------------------------------------------------------------- boot
   var cached = read();
-  if (cached) applyColors(cached);
+  if (cached) { applyColors(cached); applyNavTheme(cached); }
 
   window.AIRH_SITE = {
-    defaults: { accent: "#a1a1aa", accentLight: "", navOrder: DEFAULT_NAV.slice(), nav: {}, cta: { label: "Start creating", href: "image-studio.html", visible: true }, showStatus: true, signupsOpen: false, hostGpuName: "" },
-    apply: function (s) { applyColors(s); applyNav(s); },
+    defaults: { accent: "#a1a1aa", accentLight: "", navTheme: "default", navOrder: DEFAULT_NAV.slice(), nav: {}, cta: { label: "Start creating", href: "image-studio.html", visible: true }, showStatus: true, signupsOpen: false, hostGpuName: "" },
+    apply: function (s) { applyColors(s); applyNavTheme(s); applyNav(s); },
     colorCss: colorCss
   };
 
@@ -105,12 +118,12 @@
     }).then(function (r) { return r.ok ? r.json() : []; }).then(function (rows) {
       var v = rows && rows[0] ? rows[0].value : null;
       if (!v) {
-        if (cached) { try { localStorage.removeItem(CACHE); } catch (e) {} v = window.AIRH_SITE.defaults; applyColors({}); applyNav(v); }
+        if (cached) { try { localStorage.removeItem(CACHE); } catch (e) {} v = window.AIRH_SITE.defaults; applyColors({}); applyNavTheme(v); applyNav(v); }
         return;
       }
       var changed = JSON.stringify(v) !== JSON.stringify(cached);
       write(v);
-      if (changed) { applyColors(v); applyNav(v); }
+      if (changed) { applyColors(v); applyNavTheme(v); applyNav(v); }
     }).catch(function () {});
   });
 })();

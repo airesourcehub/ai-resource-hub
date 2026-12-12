@@ -17,7 +17,26 @@
     ["#ef4444", "Red"], ["#a855f7", "Purple"], ["#3b82f6", "Blue"], ["#06b6d4", "Cyan"], ["#22c55e", "Green"], ["#f5f5f5", "White"]
   ];
   var DEF = window.AIRH_SITE ? JSON.parse(JSON.stringify(window.AIRH_SITE.defaults)) :
-    { accent: "#a1a1aa", accentLight: "", navOrder: SECTIONS.map(function (s) { return s[0]; }), nav: {}, cta: { label: "Start creating", href: "image-studio.html", visible: true }, showStatus: true, signupsOpen: false, hostGpuName: "" };
+    { accent: "#a1a1aa", accentLight: "", navTheme: "default", navOrder: SECTIONS.map(function (s) { return s[0]; }), nav: {}, cta: { label: "Start creating", href: "image-studio.html", visible: true }, showStatus: true, signupsOpen: false, hostGpuName: "" };
+  var NAV_THEMES = [
+    ["default", "Default", "The site's normal bar"],
+    ["neon", "Miami Neon", "Black, magenta and cyan glow"],
+    ["midnight", "Midnight", "Deep navy glass"],
+    ["sunset", "Sunset", "Orange to pink to purple"],
+    ["synthwave", "Synthwave", "Purple, pink neon, caps"],
+    ["aurora", "Aurora", "Slowly moving northern lights"],
+    ["ocean", "Ocean", "Teal to deep blue"],
+    ["gold", "Gold Luxe", "Black and gold, serif logo"],
+    ["crimson", "Crimson", "Deep red velvet"],
+    ["carbon", "Carbon", "Brushed dark grey, silver"],
+    ["terminal", "Terminal", "Green code font on black"],
+    ["hazard", "Hazard", "Bold yellow, black caps"],
+    ["white", "Clean White", "White bar, dark text"],
+    ["candy", "Candy", "Pastel pink and lilac"],
+    ["glass", "Frosted Glass", "See-through frosted bar"],
+    ["pill", "Floating Pill", "Rounded capsule that floats"],
+    ["underline", "Underline", "Current section underlined"]
+  ];
   var BG_DEF = { enabled: true, guests: true, fast: true, model: "best", maxBatch: 20 };
   var cur = JSON.parse(JSON.stringify(DEF));
 
@@ -49,6 +68,15 @@
         '<input type="text" data-f="label" maxlength="20" placeholder="' + def + '" value="' + esc(c.label || "") + '" aria-label="' + def + ' label" />' +
         '<input type="text" data-f="badge" maxlength="8" placeholder="Badge" value="' + esc(c.badge || "") + '" aria-label="' + def + ' badge" class="ss-badge-in" />' +
         '<span class="ss-def">' + def + "</span></div>";
+    }).join("");
+    var nt = cur.navTheme || "default";
+    $("ssNavTheme").innerHTML = NAV_THEMES.map(function (t) {
+      var on = t[0] === nt;
+      return '<button type="button" class="nt-opt' + (on ? " is-on" : "") + '" role="radio" aria-checked="' + on + '" data-nt="' + t[0] + '">' +
+        '<div class="nt-stage"><div class="ntp" data-nt="' + t[0] + '"><span class="ntp-logo">AI</span><span class="ntp-brand">AI Resource Hub</span>' +
+        '<span class="ntp-link">Explore</span><span class="ntp-link is-cur">Image</span><span class="ntp-link">Video</span>' +
+        '<span class="ntp-cta">Start creating</span></div></div>' +
+        '<div class="nt-name"><span>' + t[1] + "</span>" + (on ? "<small>Selected</small>" : "") + '</div><p class="nt-desc">' + t[2] + "</p></button>";
     }).join("");
     $("ssCtaLabel").value = (cur.cta && cur.cta.label) || DEF.cta.label;
     $("ssCtaHref").value = (cur.cta && cur.cta.href) || DEF.cta.href;
@@ -115,6 +143,8 @@
   $("admin-site").addEventListener("click", function (e) {
     var sw = e.target.closest(".ss-sw");
     if (sw) { cur.accent = sw.getAttribute("data-c"); $("ssAccent").value = cur.accent; $("ssAccentHex").value = cur.accent; collect(); render(); return; }
+    var ntb = e.target.closest(".nt-opt");
+    if (ntb) { collect(); cur.navTheme = ntb.getAttribute("data-nt"); render(); window.scrollTo({ top: 0, behavior: "smooth" }); status("Showing the " + ntb.querySelector(".nt-name span").textContent + " bar. Click Save to make it live for everyone."); return; }
     var mv = e.target.closest("[data-mv]");
     if (mv) {
       collect();
