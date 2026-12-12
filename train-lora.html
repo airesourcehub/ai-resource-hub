@@ -24,6 +24,18 @@
 <link rel="stylesheet" href="css/lora-center.css?v=20261210b" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
+<style>
+.lc-card { position: relative; }
+.lc-card .lc-body { padding-right: 100px; min-width: 0; }
+@media (max-width: 640px) { .lc-card .lc-body { padding-right: 40px; } }
+.lc-del { position: absolute; top: 14px; right: 14px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px;
+  border: 1px solid var(--color-border); background: transparent; color: var(--color-text-muted); font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer;
+  transition: color .15s, border-color .15s, background .15s; }
+.lc-del:hover, .lc-del:focus-visible { color: #ff6b6b; border-color: #ff6b6b; background: rgba(255, 80, 80, .08); }
+.lc-del:disabled { opacity: .6; cursor: wait; }
+.lc-card.is-gone { opacity: 0; transform: scale(.98); transition: opacity .3s, transform .3s; }
+@media (max-width: 640px) { .lc-del span { display: none; } .lc-del { padding: 7px; } }
+</style>
 </head>
 <body>
 
@@ -204,7 +216,7 @@
 <script src="js/auth-nav.js"></script>
 <script src="js/render-status.js"></script>
 <script src="js/influencer-presets.js"></script>
-<script src="js/lora-center.js?v=20261210b"></script>
+<script src="js/lora-center.js?v=20261212a"></script>
 <script src="js/train-lora.js"></script>
 </body>
 </html>

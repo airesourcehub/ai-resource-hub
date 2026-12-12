@@ -175,6 +175,8 @@
     return (c.jobs || []).filter(function (j) { return j.status === "queued" || j.status === "processing"; }).map(function (j) { return j.id; });
   }
   $("lcMine").addEventListener("click", async function (e) {
+    var del = e.target.closest("[data-del]");
+    if (del) { delChar(del); return; }
     var b = e.target.closest("[data-cancel]"); if (!b) return;
     if (!window.confirm("Cancel the training for " + (b.getAttribute("data-name") || "this character") + "? Anything still waiting in the queue is removed too.")) return;
     b.disabled = true; b.textContent = "Cancelling…";
@@ -185,6 +187,28 @@
     status("Training cancelled.", "success");
     setTimeout(loadMine, 1500);
   });
+  // ---- delete a trained character (its files go to a _deleted folder on the GPU PC, so it can be restored)
+  async function delChar(b) {
+    var name = b.getAttribute("data-name"), handle = b.getAttribute("data-handle"), hub = b.getAttribute("data-hub") === "1";
+    var msg = "Delete " + name + " (@" + handle + ")?\n\n" +
+      (b.getAttribute("data-live") === "1" ? "Its training stops. " : "") +
+      "It leaves this list and your @mentions. Its trained files are moved to a _deleted folder on the GPU PC, not erased." +
+      (hub ? "\n\n@" + handle + " is also a hub character that everyone can @mention. That stays working: only this training entry goes." : "");
+    if (!window.confirm(msg)) return;
+    b.disabled = true; b.textContent = "Deleting…";
+    try {
+      var tok = await token();
+      var r = await fetch(RENDER() + "/my-loras/" + encodeURIComponent(b.getAttribute("data-del")), { method: "DELETE", headers: { Authorization: "Bearer " + tok } });
+      var d = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
+      var card = b.closest(".lc-card");
+      if (card) { card.classList.add("is-gone"); setTimeout(function () { card.remove(); if (!$("lcMine").querySelector(".lc-card")) loadMine(); }, 350); }
+      status(name + " deleted." + ((d.kept_for_hub || []).length ? " Files the hub @" + handle + " uses were kept." : ""), "success");
+    } catch (err) {
+      b.disabled = false; b.textContent = "Delete";
+      status("Couldn't delete " + name + ": " + (err.message || err), "error");
+    }
+  }
   async function loadMine() {
     clearTimeout(st.timer);
     var tok = await token(); if (!tok) return;
@@ -199,7 +223,10 @@
         '<div class="lc-chips">' + (c.families || []).map(function (f) { return chip(f, c); }).join("") + "</div>" +
         (c.status === "ready" ? '<p class="lc-use">Type <b>@' + esc(c.handle) + '</b> in <a href="influencer.html#scene">Scene mode</a> or <a href="wan-video.html">Create Video</a>.</p>' : "") +
         (liveIds(c).length ? '<p class="lc-cancel-row"><button type="button" class="btn btn-danger" style="padding:6px 12px;font-size:0.8rem;margin-top:8px;" data-cancel="' + esc(liveIds(c).join(",")) + '" data-name="' + esc(c.name) + '">Cancel training</button></p>' : "") +
-        "</div></article>";
+        "</div>" +
+        '<button type="button" class="lc-del" data-del="' + esc(c.id) + '" data-name="' + esc(c.name) + '" data-handle="' + esc(c.handle) + '" data-hub="' + (c.hub ? 1 : 0) + '" data-live="' + (liveIds(c).length ? 1 : 0) + '" title="Delete ' + esc(c.name) + '" aria-label="Delete ' + esc(c.name) + '">' +
+        '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg><span>Delete</span></button>' +
+        "</article>";
     }).join("") : '<p class="as-empty">Nothing trained yet. Your characters show up here with live progress.</p>';
     if (live) st.timer = setTimeout(loadMine, 15000);
   }
