@@ -20,7 +20,7 @@
 <meta name="robots" content="noindex, nofollow" />
 <title>System Status — AI Resource Hub</title>
 <link rel="stylesheet" href="css/style.css" />
-<link rel="stylesheet" href="css/periscope.css?v=20261212a" />
+<link rel="stylesheet" href="css/periscope.css?v=20261212b" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
 </head>
@@ -116,6 +116,13 @@
             <div class="ps-stage" id="psStage">
               <div class="ps-portal" id="psPortal" aria-label="Periscope portal">
                 <canvas class="ps-canvas" id="psCanvas" aria-hidden="true"></canvas>
+                <svg class="ps-defs" aria-hidden="true" focusable="false">
+                  <filter id="psRipple" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+                    <feTurbulence id="psRippleNoise" type="turbulence" baseFrequency="0.006 0.009" numOctaves="1" seed="7" result="n"></feTurbulence>
+                    <feDisplacementMap id="psRippleMap" in="SourceGraphic" in2="n" scale="0" xChannelSelector="R" yChannelSelector="G"></feDisplacementMap>
+                  </filter>
+                </svg>
+                <div class="ps-rays" id="psRays" aria-hidden="true"></div>
                 <svg class="ps-arc" id="psArc" viewBox="0 0 1000 1000" aria-hidden="true">
                   <defs>
                     <path id="psArcPath" d="M 140,500 A 360,360 0 0 1 860,500"></path>
@@ -224,6 +231,6 @@
 <script src="js/auth-nav.js"></script>
 <script src="js/render-status.js"></script>
 <script src="js/gpu-status.js"></script>
-<script src="js/periscope.js?v=20261212a"></script>
+<script src="js/periscope.js?v=20261212b"></script>
 </body>
 </html>

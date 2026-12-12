@@ -38,13 +38,16 @@
 @keyframes psPulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 
 /* ---- the portal ---- */
-.ps-portal { position: relative; height: clamp(440px, 62vw, 640px); border-radius: 28px; overflow: hidden; isolation: isolate;
+.ps-portal { position: relative; height: clamp(440px, 62vw, 640px); border-radius: 28px; overflow: hidden; isolation: isolate; perspective: 1400px;
   background: radial-gradient(120% 90% at 50% 50%, #120a33 0%, var(--ps-void) 55%, #020108 100%); }
 .ps-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
-.ps-arc { position: absolute; left: 50%; top: 50%; width: min(78%, 660px); aspect-ratio: 1; transform: translate(-50%, -50%); z-index: 6;
+.ps-arc { position: absolute; left: 50%; top: 50%; width: min(78%, 660px); aspect-ratio: 1; z-index: 6;
+  transform: translate(-50%, -50%) translate(calc(var(--px, 0) * 9px), calc(var(--py, 0) * 7px));
   pointer-events: none; overflow: visible; }
 .ps-arc text { font-family: "Cinzel", serif; font-size: 30px; font-weight: 500; letter-spacing: .32em; fill: rgba(208, 196, 255, .78);
   paint-order: stroke; stroke: rgba(5, 3, 17, .6); stroke-width: 6px; }
+.ps-arc text.reveal { animation: psReveal 1.3s cubic-bezier(.2, .8, .2, 1); }
+@keyframes psReveal { from { opacity: 0; letter-spacing: .9em; filter: blur(5px); } to { opacity: 1; letter-spacing: .32em; filter: none; } }
 .ps-arc .ps-arc-low { font-size: 22px; letter-spacing: .4em; fill: rgba(150, 190, 255, .8); }
 .ps-orbit { position: absolute; inset: 0; z-index: 2; }
 .ps-orb { position: absolute; left: 0; top: 0; width: 74px; height: 74px; margin: -37px 0 0 -37px; border-radius: 50%; padding: 0;
@@ -57,7 +60,9 @@
   color: #e9e4ff; background: rgba(5, 3, 17, .85); padding: 3px 8px; border-radius: 8px; opacity: 0; pointer-events: none; transition: opacity .15s; }
 .ps-orb:hover .ps-orb-tip, .ps-orb:focus-visible .ps-orb-tip { opacity: 1; }
 
-.ps-lens { position: absolute; left: 50%; top: 50%; width: min(46%, 380px); aspect-ratio: 1; transform: translate(-50%, -50%);
+.ps-lens { position: absolute; left: 50%; top: 50%; width: min(46%, 380px); aspect-ratio: 1; transform-style: preserve-3d;
+  transform: translate(-50%, -50%) translate3d(calc(var(--px, 0) * 12px), calc(var(--py, 0) * 9px), 0)
+             rotateY(calc(var(--px, 0) * 7deg)) rotateX(calc(var(--py, 0) * -7deg));
   border-radius: 50%; z-index: 4; display: grid; place-items: center; }
 .ps-lens-rim { position: absolute; inset: -10px; border-radius: 50%; z-index: 0;
   background: conic-gradient(from 0deg, var(--ps-violet), var(--ps-cyan), var(--ps-k, var(--ps-violet)), var(--ps-violet));
@@ -203,3 +208,32 @@
 .ps-stage.is-full .ps-dock { flex: 0 0 auto; }
 .ps-stage.is-full .ps-timeline, .ps-stage.is-full .ps-note-text { display: none; }
 .ps-stage.is-full .ps-fs svg { transform: rotate(180deg); }
+
+/* ---- v4: light rays, glass orbs, the forming scan ---- */
+.ps-rays { position: absolute; left: 50%; top: 50%; width: min(150%, 1300px); aspect-ratio: 1; z-index: 1; pointer-events: none;
+  transform: translate(-50%, -50%) translate(calc(var(--px, 0) * 12px), calc(var(--py, 0) * 9px));
+  opacity: .55; transition: opacity .8s ease; }
+.ps-rays::before { content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, transparent 0deg 7deg, color-mix(in srgb, var(--ps-k, #7b5cff) 22%, transparent) 9deg, transparent 12deg 19deg,
+              color-mix(in srgb, var(--ps-k, #7b5cff) 12%, transparent) 21deg, transparent 23deg 30deg);
+  -webkit-mask: radial-gradient(circle, transparent 17%, #000 22%, rgba(0, 0, 0, .35) 38%, transparent 62%);
+          mask: radial-gradient(circle, transparent 17%, #000 22%, rgba(0, 0, 0, .35) 38%, transparent 62%);
+  animation: psSpin 90s linear infinite; }
+.ps-rays.is-burst { animation: psRays 1.6s ease-out; }
+@keyframes psRays { 0% { opacity: .55; transform: translate(-50%, -50%) scale(.9); } 18% { opacity: 1; } 100% { opacity: .55; transform: translate(-50%, -50%) scale(1.06); } }
+
+.ps-orb::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 32% 24%, rgba(255, 255, 255, .5), rgba(255, 255, 255, 0) 30%),
+              radial-gradient(circle at 50% 50%, transparent 55%, rgba(5, 3, 17, .5) 100%); }
+.ps-orb.active::before { content: ""; position: absolute; inset: -8px; border-radius: 50%; border: 2px solid var(--ps-c, var(--ps-steel));
+  animation: psRipple 1.6s ease-out infinite; pointer-events: none; }
+
+.ps-lens.forming .ps-lens-well::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 32%; pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(79, 140, 255, .22) 35%, rgba(200, 230, 255, .42) 50%, rgba(79, 140, 255, .22) 65%, transparent);
+  mix-blend-mode: screen; animation: psScan 1.9s linear infinite; }
+@keyframes psScan { from { transform: translateY(-100%); } to { transform: translateY(320%); } }
+.ps-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ps-rays::before, .ps-rays.is-burst, .ps-orb.active::before, .ps-lens.forming .ps-lens-well::after, .ps-arc text.reveal { animation: none; }
+}

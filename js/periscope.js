@@ -29,6 +29,7 @@
   var toggle = $("psToggle"), body = $("psBody"), jobsEl = $("psJobs"), strip = $("psStrip"), cap = $("psView");
   var stage = $("psStage"), portal = $("psPortal"), canvas = $("psCanvas"), lens = $("psLens");
   var lensImg = $("psLensImg"), lensAmb = $("psLensAmb"), lensText = $("psLensText");
+  var well = lens.querySelector(".ps-lens-well"), rays = $("psRays"), arcTextEl = $("psArcText").parentNode;
   var glyphs = $("psGlyphs"), arcText = $("psArcText"), arcLow = $("psArcLowText"), orbitEl = $("psOrbit"), progBar = $("psProgBar");
 
   // two orbit layers: behind the lens and in front of it
@@ -207,7 +208,11 @@
           if (!first && f.kind === "note") glyph(f);
         });
         if (first) rebuildOrbs();
-        if (!first) Vortex.surge(fresh[fresh.length - 1].kind);
+        if (!first) {
+          Vortex.surge(fresh[fresh.length - 1].kind);
+          var landed = fresh.filter(function (f) { return f.kind === "output" || f.kind === "image"; }).pop();
+          if (landed) setTimeout(function () { Vortex.burst(landed.kind, 1); }, 250);
+        }
         if (st.follow || st.sel === null) selectLast();
         $("psCount").textContent = st.frames.length + " frames";
         Scrub.paint();
@@ -246,9 +251,9 @@
   }
   function markActive() { orbs.forEach(function (o) { o.el.classList.toggle("active", o.f.i === st.sel); }); }
   function orbitShape(W, H) { return { cx: W / 2, cy: H / 2, rx: Math.min(W * 0.43, H * 0.95), ry: H * 0.36 }; }
-  function layoutOrbs(t, W, H, spin) {
+  function layoutOrbs(t, W, H, spin, ox, oy) {
     var n = orbs.length; if (!n) return null;
-    var O = orbitShape(W, H), cx = O.cx, cy = O.cy, active = null;
+    var O = orbitShape(W, H), cx = O.cx + (ox || 0), cy = O.cy + (oy || 0), active = null;
     for (var i = 0; i < n; i++) {
       var o = orbs[i];
       var a = spin + (i / n) * Math.PI * 2;
@@ -279,6 +284,16 @@
   var Vortex = (function () {
     var ctx = canvas.getContext("2d"), raf = null, parts = [], stars = [], waves = [], last = 0, spin = 0, surgeT = 0, W = 0, H = 0, dpr = 1;
     var col = [123, 92, 255], target = [123, 92, 255], neb = null, nebA = 0;
+    var sparks = [], flashT = -1e9, flashC = [255, 255, 255], bolt = null, boltT = 0;
+    // depth: the mouse (or, when it rests, a slow drift) shifts each layer by a different amount
+    var par = { x: 0, y: 0, tx: 0, ty: 0, mouseT: -1e9 };
+    portal.addEventListener("pointermove", function (e) {
+      if (e.pointerType === "touch") return;
+      var r = portal.getBoundingClientRect();
+      par.tx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - 0.5) * 2));
+      par.ty = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height - 0.5) * 2));
+      par.mouseT = performance.now();
+    });
     var RUNES = "ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ";
     var visibleNow = true;
     // The page can report "hidden" then "visible" in one batch (Periscope reopening on load), so read the newest entry.
@@ -324,8 +339,17 @@
       var dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
       var surge = Math.max(0, surgeT - now) / 1200, boost = 1 + surge * 2;
       for (var c = 0; c < 3; c++) col[c] += (target[c] - col[c]) * Math.min(1, dt * 2.5);
-      var cx = W / 2, cy = H / 2, R = Math.hypot(W, H) * 0.55, lensR = lens.clientWidth / 2;
       var tt = now / 1000;
+      if (!REDUCED) {
+        if (now - par.mouseT > 2500) {   // resting: drift slowly (wider in full screen, like a screensaver)
+          var amp = stage.classList.contains("is-full") ? 0.6 : 0.28;
+          par.tx = Math.sin(tt * 0.11) * amp; par.ty = Math.cos(tt * 0.083) * amp * 0.8;
+        }
+        par.x += (par.tx - par.x) * Math.min(1, dt * 2.2); par.y += (par.ty - par.y) * Math.min(1, dt * 2.2);
+        portal.style.setProperty("--px", par.x.toFixed(3)); portal.style.setProperty("--py", par.y.toFixed(3));
+      }
+      var lx = par.x * 12, ly = par.y * 9;   // the lens layer (CSS uses the same numbers)
+      var cx = W / 2 + lx, cy = H / 2 + ly, R = Math.hypot(W, H) * 0.55, lensR = lens.clientWidth / 2;
       // trails: fade the last frame instead of clearing it
       ctx.globalCompositeOperation = "source-over";
       ctx.fillStyle = "rgba(5,3,17," + (REDUCED ? 1 : 0.22) + ")"; ctx.fillRect(0, 0, W, H);
@@ -334,14 +358,14 @@
       if (neb) {
         var dx = REDUCED ? 0 : Math.sin(tt * 0.05) * W * 0.06, dy = REDUCED ? 0 : Math.cos(tt * 0.037) * H * 0.06;
         ctx.save(); ctx.globalAlpha = 0.06 + 0.015 * Math.sin(tt * 0.4); ctx.globalCompositeOperation = "lighter";
-        ctx.drawImage(neb, -W * 0.1 + dx, -H * 0.1 + dy, W * 1.2, H * 1.2); ctx.restore();
+        ctx.drawImage(neb, -W * 0.1 + dx - par.x * 22, -H * 0.1 + dy - par.y * 16, W * 1.2, H * 1.2); ctx.restore();
       }
       // stars: twinkle in place
       ctx.globalCompositeOperation = "lighter";
       for (var s = 0; s < stars.length; s++) {
         var S = stars[s], tw = REDUCED ? 0.6 : 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(tt * S.sp + S.ph));
         ctx.fillStyle = "rgba(225,220,255," + (tw * 0.16).toFixed(3) + ")";
-        ctx.fillRect(S.x, S.y, S.r, S.r);
+        ctx.fillRect(S.x - par.x * 7 * S.r, S.y - par.y * 5 * S.r, S.r, S.r);
       }
       // soft core glow
       ctx.globalCompositeOperation = "source-over";
@@ -379,6 +403,22 @@
         ctx.strokeStyle = rgba(wv.c, (1 - e) * 0.55); ctx.lineWidth = 2 + (1 - e) * 6;
         ctx.beginPath(); ctx.ellipse(cx, cy, wr, wr * (1 - q * 0.25), 0, 0, Math.PI * 2); ctx.stroke();
       }
+      // a result landing: a flash of light and sparks flying out of the lens
+      var fl = Math.max(0, 1 - (now - flashT) / 650);
+      if (fl > 0) {
+        var fg = ctx.createRadialGradient(cx, cy, lensR * 0.8, cx, cy, lensR * 2.4);
+        fg.addColorStop(0, rgba(flashC, 0.5 * fl)); fg.addColorStop(0.45, rgba(flashC, 0.16 * fl)); fg.addColorStop(1, rgba(flashC, 0));
+        ctx.fillStyle = fg; ctx.fillRect(0, 0, W, H);
+      }
+      for (var k = sparks.length - 1; k >= 0; k--) {
+        var sp = sparks[k]; sp.life -= dt;
+        if (sp.life <= 0) { sparks.splice(k, 1); continue; }
+        var ox0 = sp.x, oy0 = sp.y, drag = Math.pow(0.12, dt);
+        sp.vx *= drag; sp.vy *= drag; sp.x += sp.vx * dt; sp.y += sp.vy * dt;
+        var la = Math.min(1, sp.life / sp.max * 1.6);
+        ctx.strokeStyle = rgba(sp.c, la); ctx.lineWidth = sp.w * la;
+        ctx.beginPath(); ctx.moveTo(ox0 - sp.vx * 0.025, oy0 - sp.vy * 0.025); ctx.lineTo(sp.x, sp.y); ctx.stroke();
+      }
       // rune rings
       spin += dt * (REDUCED ? 0 : 0.12) * boost;
       ctx.globalCompositeOperation = "source-over";
@@ -389,18 +429,46 @@
       var O = orbitShape(W, H);
       ctx.strokeStyle = rgba(col, 0.13); ctx.lineWidth = 1; ctx.setLineDash([]);
       ctx.beginPath(); ctx.ellipse(O.cx, O.cy, O.rx, O.ry, 0, 0, Math.PI * 2); ctx.stroke();
-      var active = layoutOrbs(now, W, H, spin * 0.9);
-      // a tether of light from the picked frame to the lens
+      var active = layoutOrbs(now, W, H, spin * 0.9, par.x * 20, par.y * 14);
+      // a crackling bolt of light from the picked frame to the lens
       if (active) {
-        var ang = Math.atan2(active.y - cy, active.x - cx), ex = cx + Math.cos(ang) * lensR * 1.02, ey = cy + Math.sin(ang) * lensR * 1.02;
-        var lg = ctx.createLinearGradient(active.x, active.y, ex, ey);
-        lg.addColorStop(0, rgba(col, 0.75)); lg.addColorStop(1, rgba(col, 0.05));
+        var ang = Math.atan2(active.y - cy, active.x - cx), ex = cx + Math.cos(ang) * lensR * 1.03, ey = cy + Math.sin(ang) * lensR * 1.03;
+        if (!bolt || now - boltT > (REDUCED ? 1e9 : 70)) { bolt = zap(active.x, active.y, ex, ey); boltT = now; }
+        else { bolt.dx = active.x - bolt.x0; bolt.dy = active.y - bolt.y0; }
         ctx.globalCompositeOperation = "lighter";
-        ctx.strokeStyle = lg; ctx.lineWidth = 2; ctx.setLineDash([2, 6]); ctx.lineDashOffset = -tt * 30;
-        ctx.beginPath(); ctx.moveTo(active.x, active.y); ctx.lineTo(ex, ey); ctx.stroke();
-        ctx.setLineDash([]);
+        ctx.lineJoin = "round";
+        drawBolt(bolt, active.x, active.y, ex, ey, 7, rgba(col, 0.16));
+        drawBolt(bolt, active.x, active.y, ex, ey, 1.6, "rgba(235,240,255,0.85)");
+        var eg = ctx.createRadialGradient(ex, ey, 0, ex, ey, 18);
+        eg.addColorStop(0, rgba(col, 0.6)); eg.addColorStop(1, rgba(col, 0));
+        ctx.fillStyle = eg; ctx.fillRect(ex - 18, ey - 18, 36, 36);
         ctx.globalCompositeOperation = "source-over";
       }
+    }
+    // A jagged path as offsets along the line (0..1) and across it, plus a small fork now and then.
+    function zap(x0, y0, x1, y1) {
+      var n = 11, pts = [], len = Math.hypot(x1 - x0, y1 - y0), amp = Math.min(22, len * 0.07);
+      for (var i = 0; i <= n; i++) {
+        var u = i / n, taper = Math.sin(u * Math.PI);
+        pts.push([u, (i === 0 || i === n) ? 0 : (Math.random() * 2 - 1) * amp * taper]);
+      }
+      var fork = Math.random() < 0.35 ? { at: 3 + Math.floor(Math.random() * 5), a: (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.6), l: 0.12 + Math.random() * 0.14 } : null;
+      return { pts: pts, fork: fork, x0: x0, y0: y0 };
+    }
+    function drawBolt(b, x0, y0, x1, y1, w, style) {
+      var dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+      ctx.strokeStyle = style; ctx.lineWidth = w;
+      ctx.beginPath();
+      for (var i = 0; i < b.pts.length; i++) {
+        var u = b.pts[i][0], o = b.pts[i][1], x = x0 + dx * u + nx * o, y = y0 + dy * u + ny * o;
+        if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+      }
+      if (b.fork) {
+        var p = b.pts[b.fork.at], fx = x0 + dx * p[0] + nx * p[1], fy = y0 + dy * p[0] + ny * p[1];
+        var a = Math.atan2(dy, dx) + b.fork.a, fl = len * b.fork.l;
+        ctx.moveTo(fx, fy); ctx.lineTo(fx + Math.cos(a) * fl * 0.5 + nx * 5, fy + Math.sin(a) * fl * 0.5 + ny * 5); ctx.lineTo(fx + Math.cos(a) * fl, fy + Math.sin(a) * fl);
+      }
+      ctx.stroke();
     }
     function ring(cx, cy, r, rot, a, dash) {
       ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot);
@@ -426,6 +494,19 @@
       resize: function () { if (raf) size(); },
       surge: function (kind) { surgeT = performance.now() + 1200; var k = KIND[kind]; if (k) target = k.rgb.slice(); },
       tint: function (kind) { var k = KIND[kind]; if (k) target = k.rgb.slice(); },
+      burst: function (kind, power) {
+        if (REDUCED || !W) return;
+        var k = KIND[kind], c = k ? k.rgb : col, n = Math.round(120 * (power || 1));
+        var cx = W / 2 + par.x * 12, cy = H / 2 + par.y * 9, lr = lens.clientWidth / 2;
+        flashT = performance.now(); flashC = c.map(function (v) { return v + (255 - v) * 0.35; });
+        for (var i = 0; i < n; i++) {
+          var a = Math.random() * Math.PI * 2, sp = (180 + Math.random() * 520) * (0.6 + 0.4 * (power || 1)), life = 0.5 + Math.random() * 0.9;
+          var pick = Math.random(), cc = pick < 0.55 ? c : pick < 0.8 ? [255, 255, 255] : [243, 182, 75];
+          sparks.push({ x: cx + Math.cos(a) * lr, y: cy + Math.sin(a) * lr, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: life, max: life, c: cc, w: 1 + Math.random() * 1.8 });
+        }
+        if (sparks.length > 400) sparks.splice(0, sparks.length - 400);
+        rays.classList.remove("is-burst"); void rays.offsetWidth; rays.classList.add("is-burst");
+      },
       wave: function (kind) { if (REDUCED) return; var k = KIND[kind]; waves.push({ t: performance.now(), c: k ? k.rgb : col.slice() }); if (waves.length > 4) waves.shift(); }
     };
   })();
@@ -533,10 +614,16 @@
     var k = KIND[f.kind] || KIND.note;
     Vortex.tint(f.kind);
     if (changed && !st.playing) Vortex.wave(f.kind);
+    if (changed && !auto && (f.kind === "output" || f.kind === "image")) Vortex.burst(f.kind, 0.55);
+    if (changed && st.playing && f.kind === "output") Vortex.burst(f.kind, 0.7);
     lens.style.setProperty("--ps-k", "rgb(" + k.rgb.join(",") + ")");
+    rays.style.setProperty("--ps-k", "rgb(" + k.rgb.join(",") + ")");
     lens.className = "ps-lens has" + (f.kind === "note" && !f.file ? " note" : "") + (f.kind === "preview" ? " forming" : "");
     setProgress(f);
-    arcText.textContent = f.stage || "";
+    if (arcText.textContent !== (f.stage || "")) {
+      arcText.textContent = f.stage || "";
+      arcTextEl.classList.remove("reveal"); arcTextEl.getBoundingClientRect(); arcTextEl.classList.add("reveal");
+    }
     var when = new Date(f.t * 1000).toLocaleTimeString();
     cap.innerHTML = '<div class="ps-meta"><span class="ps-badge ps-k-' + f.kind + '" title="' + esc(k.tip) + '">' + k.name + '</span>' +
       '<span class="ps-num">#' + f.i + '</span><span class="ps-label">' + esc(f.label) + '</span></div>' +
@@ -549,7 +636,7 @@
       if (st.sel !== i || !u) return;
       if (lensImg.getAttribute("src") !== u) {
         lensImg.classList.remove("on"); lensAmb.classList.remove("on");
-        lensImg.onload = function () { if (st.sel === i) { lensImg.classList.add("on"); lensAmb.classList.add("on"); } };
+        lensImg.onload = function () { if (st.sel === i) { lensImg.classList.add("on"); lensAmb.classList.add("on"); if (!st.playing || f.kind !== "preview") ripple(); } };
         lensImg.src = u; lensAmb.src = u;
       } else { lensImg.classList.add("on"); lensAmb.classList.add("on"); }
     } else {
@@ -560,6 +647,22 @@
       var t = strip.querySelector('.ps-thumb[data-i="' + i + '"]');
       if (t) { t.classList.add("active"); t.scrollIntoView({ block: "nearest", inline: "center" }); }
     }
+  }
+
+  // The picture ripples like water as it arrives (an SVG displacement filter that settles to nothing).
+  var rippleRaf = null, rMap = $("psRippleMap"), rNoise = $("psRippleNoise");
+  function ripple() {
+    if (REDUCED || !rMap) return;
+    cancelAnimationFrame(rippleRaf);
+    var t0 = performance.now(), seed = Math.floor(Math.random() * 90);
+    rNoise.setAttribute("seed", seed);
+    well.style.filter = "url(#psRipple)";
+    (function tick(now) {
+      var e = Math.min(1, (now - t0) / 950), q = Math.pow(1 - e, 2.2);
+      rMap.setAttribute("scale", (24 * q).toFixed(1));
+      rNoise.setAttribute("baseFrequency", (0.005 + 0.004 * e).toFixed(4) + " " + (0.008 + 0.005 * e).toFixed(4));
+      if (e < 1) rippleRaf = requestAnimationFrame(tick); else { well.style.filter = ""; rMap.setAttribute("scale", "0"); }
+    })(t0);
   }
 
   function play() {
