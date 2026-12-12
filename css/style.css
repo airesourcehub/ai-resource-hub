@@ -2580,3 +2580,15 @@ video.upload-preview {
 
 /* Baddies Generator is for signed-in, approved members only */
 html.is-guest a[href^="baddies"], html.is-guest a[href*="/baddies"] { display: none !important; }
+
+/* Logo mark: a lightning bolt in the accent color (header and footer) */
+.nav-brand .logo-mark,
+html[data-nav-theme] .site-header .nav-brand .logo-mark {
+  width: 24px;
+  height: 32px;
+  border-radius: 0;
+  font-size: 0;
+  color: transparent;
+  -webkit-clip-path: polygon(58% 0, 12% 58%, 44% 58%, 32% 100%, 88% 38%, 56% 38%, 76% 0);
+  clip-path: polygon(58% 0, 12% 58%, 44% 58%, 32% 100%, 88% 38%, 56% 38%, 76% 0);
+}
