@@ -69,9 +69,10 @@ html[data-nav-theme] .site-header .nav-toggle {
   html[data-nav-theme] .site-header .nav-auth-email,
   html[data-nav-theme] .site-header .nav-auth-activity { color: var(--nb-muted); }
 
+  html[data-nav-theme] .site-header .theme-toggle { background: var(--nb-toggle-bg, rgba(0, 0, 0, 0.28)); }
+  html[data-nav-theme] .site-header .nav-auth-signout { background: transparent; }
   html[data-nav-theme] .site-header .nav-auth-signout,
   html[data-nav-theme] .site-header .theme-toggle {
-    background: transparent;
     color: var(--nb-muted);
     border-color: var(--nb-line);
     border-radius: var(--nb-btn-radius, 999px);
@@ -152,7 +153,7 @@ html[data-nav-theme="gold"] .site-header, .ntp[data-nt="gold"] {
 html[data-nav-theme="white"] .site-header, .ntp[data-nt="white"] {
   --nb-bg: rgba(255, 255, 255, 0.96); --nb-border: 1px solid #e4e4e7;
   --nb-text: #0b0b0f; --nb-muted: #52525b; --nb-hover: #f1f1f3; --nb-active: #0b0b0f; --nb-active-bg: #e7e7ea; --nb-line: #d4d4d8;
-  --nb-logo-bg: #0b0b0f; --nb-logo-fg: #fff; --nb-cta: #0b0b0f; --nb-cta-fg: #fff;
+  --nb-logo-bg: #0b0b0f; --nb-logo-fg: #fff; --nb-cta: #0b0b0f; --nb-cta-fg: #fff; --nb-toggle-bg: #0b0b0f;
 }
 
 /* Frosted Glass: see-through frosted bar */
@@ -176,7 +177,7 @@ html[data-nav-theme="hazard"] .site-header, .ntp[data-nt="hazard"] {
   --nb-shadow: 0 4px 0 #0b0b0f;
   --nb-text: #0b0b0f; --nb-muted: #27272a; --nb-hover: rgba(0, 0, 0, 0.1); --nb-active: #fde047; --nb-active-bg: #0b0b0f; --nb-line: #0b0b0f;
   --nb-case: uppercase; --nb-weight: 800; --nb-track: 0.03em; --nb-link-radius: 4px; --nb-btn-radius: 4px; --nb-brand-font: var(--font-display);
-  --nb-logo-bg: #0b0b0f; --nb-logo-fg: #fde047; --nb-logo-radius: 4px; --nb-cta: #0b0b0f; --nb-cta-fg: #fde047;
+  --nb-logo-bg: #0b0b0f; --nb-logo-fg: #fde047; --nb-logo-radius: 4px; --nb-toggle-bg: #0b0b0f; --nb-cta: #0b0b0f; --nb-cta-fg: #fde047;
 }
 
 /* Crimson: deep red velvet */
@@ -209,7 +210,7 @@ html[data-nav-theme="carbon"] .site-header, .ntp[data-nt="carbon"] {
 html[data-nav-theme="candy"] .site-header, .ntp[data-nt="candy"] {
   --nb-bg: linear-gradient(90deg, #ffe4f1 0%, #f3e8ff 100%); --nb-border: 1px solid #f9c6e0;
   --nb-text: #4a1d3f; --nb-muted: #8b4a7a; --nb-hover: rgba(236, 72, 153, 0.12); --nb-active: #db2777; --nb-active-bg: #ffffff; --nb-line: #f0abd0;
-  --nb-logo-bg: #ec4899; --nb-logo-fg: #fff; --nb-logo-radius: 50%; --nb-cta: #ec4899; --nb-cta-fg: #fff;
+  --nb-logo-bg: #ec4899; --nb-logo-fg: #fff; --nb-logo-radius: 50%; --nb-toggle-bg: #4a1d3f; --nb-cta: #ec4899; --nb-cta-fg: #fff;
 }
 
 /* Floating Pill: the bar floats as a rounded capsule */
@@ -260,7 +261,7 @@ html[data-nav-theme="underline"] .site-header, .ntp[data-nt="underline"] {
 /* Checkerboard behind the mini bar so see-through themes read as see-through */
 .nt-stage { border-radius: 10px; overflow: hidden; background: linear-gradient(135deg, #2b2f3a, #121318 60%, #3a2440); }
 .ntp {
-  display: flex; align-items: center; gap: 7px; padding: 9px 10px; overflow: hidden;
+  display: flex; align-items: center; gap: 5px; padding: 9px 8px; overflow: hidden;
   background: var(--nb-bg, var(--color-header-bg)); border-bottom: var(--nb-border, 1px solid var(--color-border));
   box-shadow: var(--nb-shadow, none); font-family: var(--nb-font, var(--font-body));
 }
@@ -268,7 +269,7 @@ html[data-nav-theme="underline"] .site-header, .ntp[data-nt="underline"] {
   flex: none; display: grid; place-items: center; width: 18px; height: 18px; font-size: 0.55rem; font-weight: 900;
   border-radius: var(--nb-logo-radius, 5px); background: var(--nb-logo-bg, var(--color-gold)); color: var(--nb-logo-fg, #121214);
 }
-.ntp-brand { font-size: 0.7rem; font-weight: 800; color: var(--nb-brand, var(--nb-text, var(--color-text))); font-family: var(--nb-brand-font, inherit); text-shadow: var(--nb-glow, none); white-space: nowrap; }
+.ntp-brand { font-size: 0.66rem; font-weight: 800; color: var(--nb-brand, var(--nb-text, var(--color-text))); font-family: var(--nb-brand-font, inherit); text-shadow: var(--nb-glow, none); white-space: nowrap; }
 .ntp-link {
   font-size: 0.62rem; padding: 3px 6px; white-space: nowrap; border-radius: var(--nb-link-radius, 999px);
   color: var(--nb-muted, var(--color-text-muted)); text-transform: var(--nb-case, none); letter-spacing: var(--nb-track, normal); font-weight: var(--nb-weight, 500);

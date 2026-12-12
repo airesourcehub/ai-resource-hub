@@ -88,7 +88,7 @@
   }
 
   // ---------------------------------------------------------------- menu bar theme
-  var NT_CSS = "/css/nav-themes.css?v=20261212a";
+  var NT_CSS = "/css/nav-themes.css?v=20261212b";
   function applyNavTheme(s) {
     var t = s && s.navTheme && s.navTheme !== "default" ? String(s.navTheme).replace(/[^a-z0-9-]/gi, "") : "";
     if (t && !document.getElementById("airhNavThemes")) {
