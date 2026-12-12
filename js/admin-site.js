@@ -75,7 +75,7 @@
       return '<button type="button" class="nt-opt' + (on ? " is-on" : "") + '" role="radio" aria-checked="' + on + '" data-nt="' + t[0] + '">' +
         '<div class="nt-stage"><div class="ntp" data-nt="' + t[0] + '"><span class="ntp-logo">AI</span><span class="ntp-brand">AI Resource Hub</span>' +
         '<span class="ntp-link">Explore</span><span class="ntp-link is-cur">Image</span>' +
-        '<span class="ntp-cta">Start creating</span></div></div>' +
+        '<span class="ntp-cta">Create</span></div></div>' +
         '<div class="nt-name"><span>' + t[1] + "</span>" + (on ? "<small>Selected</small>" : "") + '</div><p class="nt-desc">' + t[2] + "</p></button>";
     }).join("");
     $("ssCtaLabel").value = (cur.cta && cur.cta.label) || DEF.cta.label;
