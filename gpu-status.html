@@ -20,7 +20,7 @@
 <meta name="robots" content="noindex, nofollow" />
 <title>System Status — AI Resource Hub</title>
 <link rel="stylesheet" href="css/style.css" />
-<link rel="stylesheet" href="css/periscope.css?v=20261211c" />
+<link rel="stylesheet" href="css/periscope.css?v=20261212a" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
 </head>
@@ -113,44 +113,66 @@
           <div id="psBody" style="display:none;">
             <div class="ps-jobs" id="psJobs"><p class="model-note">Loading your renders&hellip;</p></div>
 
-            <div class="ps-portal" id="psPortal" aria-label="Periscope portal">
-              <canvas class="ps-canvas" id="psCanvas" aria-hidden="true"></canvas>
-              <svg class="ps-arc" id="psArc" viewBox="0 0 1000 1000" aria-hidden="true">
-                <defs><path id="psArcPath" d="M 140,500 A 360,360 0 0 1 860,500"></path></defs>
-                <text><textPath href="#psArcPath" startOffset="50%" text-anchor="middle" id="psArcText"></textPath></text>
-              </svg>
-              <div class="ps-orbit" id="psOrbit"></div>
-              <div class="ps-lens" id="psLens">
-                <div class="ps-lens-rim"></div>
-                <img class="ps-lens-img" id="psLensImg" alt="">
-                <div class="ps-lens-text" id="psLensText"></div>
-                <div class="ps-lens-empty" id="psLensEmpty">Choose a render above to look inside.</div>
+            <div class="ps-stage" id="psStage">
+              <div class="ps-portal" id="psPortal" aria-label="Periscope portal">
+                <canvas class="ps-canvas" id="psCanvas" aria-hidden="true"></canvas>
+                <svg class="ps-arc" id="psArc" viewBox="0 0 1000 1000" aria-hidden="true">
+                  <defs>
+                    <path id="psArcPath" d="M 140,500 A 360,360 0 0 1 860,500"></path>
+                    <path id="psArcLow" d="M 140,500 A 360,360 0 0 0 860,500"></path>
+                  </defs>
+                  <text><textPath href="#psArcPath" startOffset="50%" text-anchor="middle" id="psArcText"></textPath></text>
+                  <text class="ps-arc-low"><textPath href="#psArcLow" startOffset="50%" text-anchor="middle" id="psArcLowText"></textPath></text>
+                </svg>
+                <div class="ps-orbit" id="psOrbit"></div>
+                <div class="ps-lens" id="psLens">
+                  <div class="ps-lens-rim"></div>
+                  <svg class="ps-prog" id="psProg" viewBox="0 0 100 100" aria-hidden="true">
+                    <circle class="ps-prog-track" cx="50" cy="50" r="47"></circle>
+                    <circle class="ps-prog-bar" id="psProgBar" cx="50" cy="50" r="47" pathLength="100"></circle>
+                  </svg>
+                  <div class="ps-lens-well">
+                    <img class="ps-lens-amb" id="psLensAmb" alt="" aria-hidden="true">
+                    <img class="ps-lens-img" id="psLensImg" alt="">
+                  </div>
+                  <div class="ps-lens-glass" aria-hidden="true"></div>
+                  <div class="ps-lens-text" id="psLensText"></div>
+                  <div class="ps-lens-empty" id="psLensEmpty">Choose a render above to look inside.</div>
+                </div>
+                <div class="ps-glyphs" id="psGlyphs" aria-hidden="true"></div>
+                <div class="ps-live" id="psStatus"></div>
+                <button type="button" class="ps-fs" id="psFull" title="Full screen (F)" aria-label="Full screen">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+                </button>
               </div>
-              <div class="ps-glyphs" id="psGlyphs" aria-hidden="true"></div>
-              <div class="ps-live" id="psStatus"></div>
-            </div>
 
-            <div class="ps-dock">
-              <div class="ps-caption" id="psView"></div>
-              <div class="ps-controls">
-                <button type="button" class="ps-ctl" id="psPrev" title="Previous frame (left arrow)">&#9664;</button>
-                <button type="button" class="ps-ctl ps-play" id="psPlay" title="Play the frames through the portal">&#9654; Play</button>
-                <button type="button" class="ps-ctl" id="psNext" title="Next frame (right arrow)">&#9654;</button>
-                <label class="ps-follow"><input type="checkbox" id="psFollow" checked> Follow live</label>
-                <span class="ps-count" id="psCount"></span>
-                <button type="button" class="ps-ctl" id="psCopy" title="Copy a line that points at this exact frame">Copy reference</button>
-                <button type="button" class="ps-ctl" id="psTimelineBtn" aria-expanded="false" aria-controls="psTimeline">Timeline</button>
-              </div>
-              <div class="ps-filters">
-                <button type="button" class="ps-filter active" data-f="all">Everything</button>
-                <button type="button" class="ps-filter ps-f-preview" data-f="preview">Forming</button>
-                <button type="button" class="ps-filter ps-f-output" data-f="output">Results</button>
-                <button type="button" class="ps-filter ps-f-input" data-f="input">Inputs</button>
-                <button type="button" class="ps-filter ps-f-image" data-f="image">Fixes</button>
-                <button type="button" class="ps-filter ps-f-note" data-f="note">Notes</button>
-              </div>
-              <div class="ps-timeline" id="psTimeline" hidden>
-                <div class="ps-strip" id="psStrip" aria-label="Frames, oldest first"></div>
+              <div class="ps-dock">
+                <div class="ps-caption" id="psView"></div>
+                <div class="ps-scrub" id="psScrub" role="slider" tabindex="0" aria-label="Frames" aria-valuemin="1" aria-valuemax="1" aria-valuenow="1">
+                  <canvas class="ps-scrub-cv" id="psScrubCv" aria-hidden="true"></canvas>
+                  <span class="ps-scrub-head" id="psScrubHead"></span>
+                  <span class="ps-scrub-tip" id="psScrubTip"></span>
+                </div>
+                <div class="ps-controls">
+                  <button type="button" class="ps-ctl" id="psPrev" title="Previous frame (left arrow)">&#9664;</button>
+                  <button type="button" class="ps-ctl ps-play" id="psPlay" title="Play the frames through the portal (space)">&#9654; Play</button>
+                  <button type="button" class="ps-ctl" id="psNext" title="Next frame (right arrow)">&#9654;</button>
+                  <label class="ps-follow"><input type="checkbox" id="psFollow" checked> Follow live</label>
+                  <span class="ps-count" id="psCount"></span>
+                  <button type="button" class="ps-ctl" id="psCopy" title="Copy a line that points at this exact frame">Copy reference</button>
+                  <button type="button" class="ps-ctl" id="psTimelineBtn" aria-expanded="false" aria-controls="psTimeline">Timeline</button>
+                </div>
+                <div class="ps-filters">
+                  <button type="button" class="ps-filter active" data-f="all">Everything</button>
+                  <button type="button" class="ps-filter ps-f-preview" data-f="preview">Forming</button>
+                  <button type="button" class="ps-filter ps-f-output" data-f="output">Results</button>
+                  <button type="button" class="ps-filter ps-f-input" data-f="input">Inputs</button>
+                  <button type="button" class="ps-filter ps-f-image" data-f="image">Fixes</button>
+                  <button type="button" class="ps-filter ps-f-note" data-f="note">Notes</button>
+                </div>
+                <div class="ps-timeline" id="psTimeline" hidden>
+                  <div class="ps-strip" id="psStrip" aria-label="Frames, oldest first"></div>
+                </div>
               </div>
             </div>
           </div>
@@ -202,6 +224,6 @@
 <script src="js/auth-nav.js"></script>
 <script src="js/render-status.js"></script>
 <script src="js/gpu-status.js"></script>
-<script src="js/periscope.js?v=20261211d"></script>
+<script src="js/periscope.js?v=20261212a"></script>
 </body>
 </html>
