@@ -237,3 +237,16 @@
 @media (prefers-reduced-motion: reduce) {
   .ps-rays::before, .ps-rays.is-burst, .ps-orb.active::before, .ps-lens.forming .ps-lens-well::after, .ps-arc text.reveal { animation: none; }
 }
+
+/* ---- v5: depth of field, the iris ---- */
+.ps-orb { transition: filter .5s ease; }
+.ps-orb.far { filter: blur(1.8px) saturate(.75) brightness(.8); }
+.ps-orb.far:hover, .ps-orb.far:focus-visible, .ps-orb.far.active { filter: none; }
+.ps-portal.opening { animation: psIris 1.25s cubic-bezier(.16, .84, .3, 1); }
+@keyframes psIris {
+  0% { clip-path: circle(0% at 50% 50%); filter: brightness(2.4) saturate(1.4); }
+  35% { filter: brightness(1.5) saturate(1.2); }
+  100% { clip-path: circle(75% at 50% 50%); filter: none; } }
+.ps-portal.opening .ps-lens { animation: psLensIn 1.25s cubic-bezier(.16, .84, .3, 1); }
+@keyframes psLensIn { from { opacity: 0; scale: .6; } to { opacity: 1; scale: 1; } }
+@media (prefers-reduced-motion: reduce) { .ps-portal.opening, .ps-portal.opening .ps-lens { animation: none; } .ps-orb { transition: none; } }

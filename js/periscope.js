@@ -83,7 +83,14 @@
     toggle.setAttribute("aria-expanded", on ? "true" : "false");
     try { localStorage.setItem("airh-periscope", on ? "1" : "0"); } catch (e) {}
     clearTimeout(st.listTimer); clearTimeout(st.timer);
-    if (on) { loadJobs(); Vortex.start(); Scrub.paint(); } else { stopPlay(); Vortex.stop(); }
+    if (on) { loadJobs(); Vortex.start(); Scrub.paint(); iris(); } else { stopPlay(); Vortex.stop(); }
+  }
+
+  // The portal opens like an iris (the first time and each time you switch renders).
+  function iris() {
+    if (REDUCED) return;
+    portal.classList.remove("opening"); void portal.offsetWidth; portal.classList.add("opening");
+    setTimeout(function () { portal.classList.remove("opening"); }, 1400);
   }
 
   function fullscreen() {
@@ -181,6 +188,7 @@
     arcText.textContent = ""; arcLow.textContent = ""; setProgress(null);
     $("psLensEmpty").textContent = "Opening the portal…";
     paintJobs(); Scrub.paint();
+    if (st.open) { Vortex.warp(); iris(); }
     loadFrames();
   }
 
@@ -275,6 +283,8 @@
       o.el.style.opacity = op.toFixed(3);
       o.el.style.zIndex = Math.round(depth * 100);
       o.x = x; o.y = y; o.depth = depth;
+      var far = depth < 0.32 && !o.born;   // the back of the orbit goes soft, like a camera's depth of field
+      if (far !== o.far) { o.el.classList.toggle("far", far); o.far = far; }
       if (o.f.i === st.sel && !o.born) active = o;
     }
     return active;
@@ -284,6 +294,7 @@
   var Vortex = (function () {
     var ctx = canvas.getContext("2d"), raf = null, parts = [], stars = [], waves = [], last = 0, spin = 0, surgeT = 0, W = 0, H = 0, dpr = 1;
     var col = [123, 92, 255], target = [123, 92, 255], neb = null, nebA = 0;
+    var disk = [], warpT = -1e9, mx = -1, my = -1;
     var sparks = [], flashT = -1e9, flashC = [255, 255, 255], bolt = null, boltT = 0;
     // depth: the mouse (or, when it rests, a slow drift) shifts each layer by a different amount
     var par = { x: 0, y: 0, tx: 0, ty: 0, mouseT: -1e9 };
@@ -293,6 +304,7 @@
       par.tx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - 0.5) * 2));
       par.ty = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height - 0.5) * 2));
       par.mouseT = performance.now();
+      mx = e.clientX - r.left; my = e.clientY - r.top;
     });
     var RUNES = "ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ";
     var visibleNow = true;
@@ -307,6 +319,9 @@
       var n = W < 640 ? 170 : 320;
       parts = [];
       for (var i = 0; i < n; i++) parts.push(spawn(Math.random()));
+      disk = [];
+      var nd = W < 640 ? 140 : 260;
+      for (var d = 0; d < nd; d++) disk.push({ a: Math.random() * Math.PI * 2, rr: 1.18 + Math.pow(Math.random(), 1.6) * 1.2, s: 0.5 + Math.random() * 1.5, sp: 0.8 + Math.random() * 0.5 });
       stars = [];
       var ns = Math.round(W * H / 5200);
       for (var j = 0; j < ns; j++) stars.push({ x: Math.random() * W, y: Math.random() * H, r: Math.random() < 0.9 ? 0.6 + Math.random() * 0.6 : 1.3 + Math.random() * 0.8, ph: Math.random() * 6.3, sp: 0.6 + Math.random() * 1.8 });
@@ -337,7 +352,7 @@
       raf = requestAnimationFrame(frame);
       if (!visibleNow || document.hidden || !W) { last = now; return; }
       var dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
-      var surge = Math.max(0, surgeT - now) / 1200, boost = 1 + surge * 2;
+      var surge = Math.min(1.6, Math.max(0, surgeT - now) / 1200), boost = 1 + surge * 2;
       for (var c = 0; c < 3; c++) col[c] += (target[c] - col[c]) * Math.min(1, dt * 2.5);
       var tt = now / 1000;
       if (!REDUCED) {
@@ -367,6 +382,12 @@
         ctx.fillStyle = "rgba(225,220,255," + (tw * 0.16).toFixed(3) + ")";
         ctx.fillRect(S.x - par.x * 7 * S.r, S.y - par.y * 5 * S.r, S.r, S.r);
       }
+      // a soft light that follows the cursor through the void
+      if (mx >= 0 && now - par.mouseT < 2500 && !REDUCED) {
+        var cg = ctx.createRadialGradient(mx, my, 0, mx, my, 170), ca = 0.05 * (1 - (now - par.mouseT) / 2500);
+        cg.addColorStop(0, rgba(col, ca)); cg.addColorStop(1, rgba(col, 0));
+        ctx.fillStyle = cg; ctx.fillRect(mx - 170, my - 170, 340, 340);
+      }
       // soft core glow
       ctx.globalCompositeOperation = "source-over";
       var g = ctx.createRadialGradient(cx, cy, lensR * 0.6, cx, cy, lensR * 2.6);
@@ -395,6 +416,43 @@
           ctx.beginPath(); ctx.arc(x, y, p.s * (0.6 + near), 0, Math.PI * 2); ctx.fill();
         }
       }
+      // accretion disk: a tilted, swirling ring of light that passes behind the lens; the side turning toward
+      // us is brighter and bluer (Doppler), and a thin ring of bent light hugs the lens rim
+      var tilt = 0.27 + par.y * 0.05, warm = [255, 190, 110];
+      var dc = [col[0] * 0.55 + warm[0] * 0.45, col[1] * 0.55 + warm[1] * 0.45, col[2] * 0.55 + warm[2] * 0.45];
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(1, tilt);
+      var dg = ctx.createRadialGradient(0, 0, lensR * 1.05, 0, 0, lensR * 2.5);
+      dg.addColorStop(0, rgba(dc, 0.16 + surge * 0.1)); dg.addColorStop(0.35, rgba(dc, 0.07)); dg.addColorStop(1, rgba(dc, 0));
+      ctx.fillStyle = dg; ctx.beginPath(); ctx.arc(0, 0, lensR * 2.5, 0, Math.PI * 2); ctx.arc(0, 0, lensR * 1.05, 0, Math.PI * 2, true); ctx.fill();
+      ctx.restore();
+      // fine streaked rings give the disk its body; each fades from bright (left) to dim (right)
+      var lgD = ctx.createLinearGradient(cx - lensR * 2.4, cy, cx + lensR * 2.4, cy);
+      lgD.addColorStop(0, rgba([255, 245, 230], 0.5)); lgD.addColorStop(0.3, rgba(dc, 0.38)); lgD.addColorStop(0.7, rgba(dc, 0.16)); lgD.addColorStop(1, rgba(dc, 0.05));
+      ctx.strokeStyle = lgD;
+      for (var rg = 0; rg < 14; rg++) {
+        var rf = 1.16 + rg * 0.085 + 0.02 * Math.sin(tt * 0.7 + rg * 1.3);
+        ctx.globalAlpha = Math.max(0, (1 - rg / 14) * 0.55 + surge * 0.15);
+        ctx.lineWidth = rg % 3 === 0 ? 1.6 : 0.8;
+        ctx.beginPath(); ctx.ellipse(cx, cy, rf * lensR, rf * lensR * tilt, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      for (var dd = 0; dd < disk.length; dd++) {
+        var q0 = disk[dd];
+        if (!REDUCED) q0.a += dt * q0.sp * 1.1 / Math.pow(q0.rr, 1.5) * boost;
+        var ca2 = Math.cos(q0.a), sa2 = Math.sin(q0.a);
+        var dxp = cx + ca2 * q0.rr * lensR, dyp = cy + sa2 * q0.rr * lensR * tilt;
+        var dop = 0.45 + 0.55 * Math.max(0, -ca2 * 0.9 + 0.1);         // left side (moving toward us) glows
+        var hot = 1 - (q0.rr - 1.18) / 1.2;
+        var pc = ca2 < 0 ? [dc[0] * 0.8 + 40, dc[1] * 0.9 + 30, Math.min(255, dc[2] + 70)] : dc;
+        ctx.fillStyle = rgba(pc, Math.min(1, (0.18 + hot * 0.6) * dop));
+        ctx.beginPath(); ctx.arc(dxp, dyp, q0.s * (0.6 + hot * 0.8), 0, Math.PI * 2); ctx.fill();
+      }
+      // the photon ring: light bent around the lens, brighter on the left
+      var pr = lensR * 1.075, pg = ctx.createLinearGradient(cx - pr, cy, cx + pr, cy);
+      pg.addColorStop(0, rgba([255, 240, 220], 0.55 + surge * 0.3)); pg.addColorStop(0.5, rgba(dc, 0.3)); pg.addColorStop(1, rgba(dc, 0.12));
+      ctx.strokeStyle = pg; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(cx, cy, pr, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 7; ctx.strokeStyle = rgba(dc, 0.06); ctx.stroke();
       // shockwaves when the lens changes
       for (var w = waves.length - 1; w >= 0; w--) {
         var wv = waves[w], e = (now - wv.t) / 1100;
@@ -410,6 +468,21 @@
         fg.addColorStop(0, rgba(flashC, 0.5 * fl)); fg.addColorStop(0.45, rgba(flashC, 0.16 * fl)); fg.addColorStop(1, rgba(flashC, 0));
         ctx.fillStyle = fg; ctx.fillRect(0, 0, W, H);
       }
+      // anamorphic flare: a thin horizontal streak through the lens (always faint, bright on a burst) and ghosts
+      var fa = 0.07 + fl * 0.75 + surge * 0.05;
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(1, 0.018);
+      var sg = ctx.createRadialGradient(0, 0, 0, 0, 0, W * 0.62);
+      sg.addColorStop(0, rgba([190, 225, 255], fa)); sg.addColorStop(0.25, rgba([90, 160, 255], fa * 0.45)); sg.addColorStop(1, "rgba(60,120,255,0)");
+      ctx.fillStyle = sg; ctx.fillRect(-W, -W * 0.62, W * 2, W * 1.24); ctx.restore();
+      if (fl > 0) {
+        var gx = -par.x * 0.9 - 0.25, gy = -par.y * 0.9 - 0.15;
+        [[0.55, 26, 0.16], [0.95, 44, 0.1], [1.35, 16, 0.2], [1.75, 64, 0.06]].forEach(function (gh) {
+          var hx = cx + gx * gh[0] * lensR * 1.6, hy = cy + gy * gh[0] * lensR * 1.6;
+          var hg = ctx.createRadialGradient(hx, hy, gh[1] * 0.6, hx, hy, gh[1]);
+          hg.addColorStop(0, rgba(flashC, gh[2] * fl * 0.4)); hg.addColorStop(0.85, rgba(flashC, gh[2] * fl)); hg.addColorStop(1, rgba(flashC, 0));
+          ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(hx, hy, gh[1], 0, Math.PI * 2); ctx.fill();
+        });
+      }
       for (var k = sparks.length - 1; k >= 0; k--) {
         var sp = sparks[k]; sp.life -= dt;
         if (sp.life <= 0) { sparks.splice(k, 1); continue; }
@@ -422,7 +495,6 @@
       // rune rings
       spin += dt * (REDUCED ? 0 : 0.12) * boost;
       ctx.globalCompositeOperation = "source-over";
-      ring(cx, cy, lensR * 1.22, spin * 1.6, 0.35, [3, 9]);
       ring(cx, cy, lensR * 1.5, -spin, 0.22, [26, 14]);
       runes(cx, cy, lensR * 1.78, spin * 0.6);
       // the path the frames orbit on
@@ -507,6 +579,7 @@
         if (sparks.length > 400) sparks.splice(0, sparks.length - 400);
         rays.classList.remove("is-burst"); void rays.offsetWidth; rays.classList.add("is-burst");
       },
+      warp: function () { if (REDUCED) return; surgeT = performance.now() + 1900; },
       wave: function (kind) { if (REDUCED) return; var k = KIND[kind]; waves.push({ t: performance.now(), c: k ? k.rgb : col.slice() }); if (waves.length > 4) waves.shift(); }
     };
   })();
