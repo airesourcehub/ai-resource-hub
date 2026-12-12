@@ -192,8 +192,8 @@
     var name = b.getAttribute("data-name"), handle = b.getAttribute("data-handle"), hub = b.getAttribute("data-hub") === "1";
     var msg = "Delete " + name + " (@" + handle + ")?\n\n" +
       (b.getAttribute("data-live") === "1" ? "Its training stops. " : "") +
-      "It leaves this list and your @mentions. Its trained files are moved to a _deleted folder on the GPU PC, not erased." +
-      (hub ? "\n\n@" + handle + " is also a hub character that everyone can @mention. That stays working: only this training entry goes." : "");
+      "It's removed everywhere on the site: this list, @mentions, Baddies, Scene mode and Image Studio. Its trained files are moved to a _deleted folder on the GPU PC, not erased." +
+      (hub ? "\n\n@" + handle + " is also a hub character that everyone can @mention. That goes too (its video LoRAs included), and its AI Influencer card is hidden." : "");
     if (!window.confirm(msg)) return;
     b.disabled = true; b.textContent = "Deleting…";
     try {
@@ -203,7 +203,7 @@
       if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
       var card = b.closest(".lc-card");
       if (card) { card.classList.add("is-gone"); setTimeout(function () { card.remove(); if (!$("lcMine").querySelector(".lc-card")) loadMine(); }, 350); }
-      status(name + " deleted." + ((d.kept_for_hub || []).length ? " Files the hub @" + handle + " uses were kept." : ""), "success");
+      status(name + " deleted everywhere." + ((d.hub_removed || []).length ? " The hub @" + handle + " is gone too." : ""), "success");
     } catch (err) {
       b.disabled = false; b.textContent = "Delete";
       status("Couldn't delete " + name + ": " + (err.message || err), "error");
