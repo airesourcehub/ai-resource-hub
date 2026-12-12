@@ -198,7 +198,7 @@
     b.disabled = true; b.textContent = "Deleting…";
     try {
       var tok = await token();
-      var r = await fetch(RENDER() + "/my-loras/" + encodeURIComponent(b.getAttribute("data-del")), { method: "DELETE", headers: { Authorization: "Bearer " + tok } });
+      var r = await fetch(RENDER() + "/trained-characters/" + encodeURIComponent(b.getAttribute("data-del")), { method: "DELETE", headers: { Authorization: "Bearer " + tok } });
       var d = await r.json().catch(function () { return {}; });
       if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
       var card = b.closest(".lc-card");
