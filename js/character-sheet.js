@@ -419,4 +419,41 @@
     setSelecting(false);
     status(done + " sheet" + (done > 1 ? "s" : "") + " deleted.", "success"); loadList();
   });
+  // ---- hover a sheet in the library: a close-up of the front-facing face, to spot flaws before picking it
+  (function () {
+    if (!window.matchMedia || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    var list = $("csList"); if (!list) return;
+    var peek = document.createElement("div");
+    peek.className = "cs-peek"; peek.setAttribute("aria-hidden", "true");
+    peek.innerHTML = '<img alt="" /><span class="cs-peek-label">Face close-up · front view</span><span class="cs-peek-wait">Loading close-up…</span>';
+    document.body.appendChild(peek);
+    var img = peek.querySelector("img"), cur = null, tmr = null;
+    function place(card) {
+      var r = card.getBoundingClientRect(), w = Math.min(340, Math.max(240, r.width * 0.75)), gap = 14;
+      var x = r.right + gap; if (x + w > window.innerWidth - 8) x = r.left - gap - w;
+      if (x < 8) x = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + (r.width - w) / 2));
+      var y = r.top + (r.height - w) / 2; y = Math.max(8, Math.min(window.innerHeight - w - 8, y));
+      peek.style.width = w + "px"; peek.style.left = x + "px"; peek.style.top = y + "px";
+    }
+    function show(card) {
+      var id = card.getAttribute("data-id"); if (!id) return;
+      cur = card; place(card);
+      peek.classList.remove("is-err");
+      if (img.getAttribute("data-id") !== id) { peek.classList.add("is-wait"); img.setAttribute("data-id", id); img.src = abs("/files/" + id + "/face.jpg"); }
+      peek.classList.add("is-on");
+    }
+    function hide() { cur = null; clearTimeout(tmr); peek.classList.remove("is-on"); }
+    img.addEventListener("load", function () { peek.classList.remove("is-wait"); });
+    img.addEventListener("error", function () { peek.classList.remove("is-wait"); peek.classList.add("is-err"); });
+    list.addEventListener("mouseover", function (e) {
+      var card = e.target.closest && e.target.closest(".cs-open");
+      if (!card || card === cur) return;
+      clearTimeout(tmr); tmr = setTimeout(function () { show(card); }, 180);
+    });
+    list.addEventListener("mouseout", function (e) {
+      var card = e.target.closest && e.target.closest(".cs-open");
+      if (card && !card.contains(e.relatedTarget)) hide();
+    });
+    window.addEventListener("scroll", hide, { passive: true });
+  })();
 })();
