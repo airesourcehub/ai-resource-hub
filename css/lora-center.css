@@ -59,3 +59,34 @@
 .lc-all input{width:18px;height:18px;accent-color:var(--color-accent,#22c55e)}
 .lc-all b{font-size:1rem}
 .lc-all span{font-size:.85rem;color:var(--color-text-muted,#999)}
+
+/* hover: face close-up (same look as the Character Sheet library) */
+.lc-peek{position:fixed;z-index:60;aspect-ratio:1/1;border-radius:16px;overflow:hidden;background:#fff;border:1px solid var(--color-border);box-shadow:0 18px 50px rgba(0,0,0,.45);pointer-events:none;opacity:0;transform:scale(.96);transition:opacity .14s ease,transform .14s ease}
+.lc-peek.is-on{opacity:1;transform:none}
+.lc-peek img{display:block;width:100%;height:100%;object-fit:cover}
+.lc-peek-label{position:absolute;left:10px;bottom:10px;padding:3px 9px;border-radius:999px;background:rgba(0,0,0,.62);color:#fff;font-size:.72rem;font-weight:600}
+.lc-peek-wait{position:absolute;inset:0;display:none;align-items:center;justify-content:center;color:#555;font-size:.8rem;background:#f4f4f6}
+.lc-peek.is-wait .lc-peek-wait{display:flex}
+.lc-peek.is-err{display:none}
+/* click: the sheet enlarged */
+.lc-sheet-pick{cursor:zoom-in}
+html.lc-view-lock{overflow:hidden}
+.lc-view{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(4,4,8,.82);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:lcViewIn .18s ease}
+.lc-view[hidden]{display:none}
+@keyframes lcViewIn{from{opacity:0}to{opacity:1}}
+.lc-view-card{position:relative;width:min(1400px,100%);max-height:100%;display:flex;flex-direction:column;border-radius:20px;overflow:hidden;background:var(--color-surface);border:1px solid var(--color-border);box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.lc-view-stage{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;background:#fff}
+.lc-view-stage img{display:block;max-width:100%;max-height:calc(100vh - 170px);object-fit:contain}
+.lc-view-stage img.is-face{max-height:min(calc(100vh - 170px),720px)}
+.lc-view-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-top:1px solid var(--color-border)}
+.lc-view-tabs{display:flex;flex-wrap:wrap;gap:6px}
+.lc-view-tabs button{border:1px solid var(--color-border);background:transparent;color:var(--color-text-muted);border-radius:999px;padding:6px 12px;font:inherit;font-size:.84rem;cursor:pointer}
+.lc-view-tabs button:hover{color:var(--color-text)}
+.lc-view-tabs button.is-on{color:var(--color-text);border-color:var(--color-accent);background:var(--color-accent-soft)}
+.lc-view-acts{display:flex;align-items:center;gap:12px}
+.lc-view-on{font-size:.82rem;color:var(--color-text-muted)}
+.lc-view-x{position:absolute;top:12px;right:12px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:1.5rem;line-height:1;cursor:pointer}
+.lc-view-x:hover{background:rgba(0,0,0,.8)}
+.lc-view-tabs button:focus-visible,.lc-view-x:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+@media (max-width:640px){.lc-view{padding:10px}.lc-view-stage img{max-height:calc(100vh - 220px)}.lc-view-acts{width:100%;justify-content:space-between}}
+@media (prefers-reduced-motion:reduce){.lc-peek{transition:none}.lc-view{animation:none}}

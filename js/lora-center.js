@@ -108,8 +108,10 @@
     var r = await client.from("image_jobs").select("id, urls, created_at").eq("user_id", st.user.id).eq("model", "character_sheet").eq("status", "done").order("created_at", { ascending: false }).limit(24);
     var rows = r.data || [], want = new URLSearchParams(location.search).get("sheet");
     if (want && rows.some(function (x) { return x.id === want; })) st.sheet = want;
+    st.sheetUrls = {};
     $("lcSheetGrid").innerHTML = rows.length ? rows.map(function (x) {
       var u = x.urls || [];
+      st.sheetUrls[x.id] = u;
       return '<div class="lc-sheet' + (st.sheet === x.id ? " is-on" : "") + '" data-id="' + esc(x.id) + '"><button type="button" class="lc-sheet-pick" aria-pressed="' + (st.sheet === x.id) + '"><img alt="" loading="lazy" src="' + esc(abs(u[0])) + '" /><span>' + new Date(x.created_at).toLocaleDateString() + '</span></button><button type="button" class="lc-x" title="Delete this sheet" aria-label="Delete this sheet">&times;</button></div>';
     }).join("") : '<p class="as-empty">No character sheets yet. <a href="character-sheet.html">Make one</a> from a few photos, or switch to “Upload photos”.</p>';
     if (want && st.sheet) $("lcForm").scrollIntoView({ behavior: "smooth" });
@@ -118,9 +120,106 @@
     var b = e.target.closest(".lc-sheet"); if (!b) return;
     var id = b.getAttribute("data-id");
     if (e.target.closest(".lc-x")) { delSheet(id); return; }
-    st.sheet = id;
-    document.querySelectorAll(".lc-sheet").forEach(function (x) { x.classList.toggle("is-on", x === b); x.querySelector(".lc-sheet-pick").setAttribute("aria-pressed", x === b ? "true" : "false"); });
+    pickSheet(id);
+    Peek.hide();
+    View.open(id, b.querySelector(".lc-sheet-pick"));
   });
+  function pickSheet(id) {
+    st.sheet = id;
+    document.querySelectorAll(".lc-sheet").forEach(function (x) { var on = x.getAttribute("data-id") === id; x.classList.toggle("is-on", on); x.querySelector(".lc-sheet-pick").setAttribute("aria-pressed", on ? "true" : "false"); });
+  }
+
+  // ---- click a sheet: see it big (the whole sheet, each view, and the face close-up) before training on it
+  var View = (function () {
+    var box = document.createElement("div");
+    box.className = "lc-view"; box.hidden = true;
+    box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", "Character sheet, enlarged");
+    box.innerHTML = '<div class="lc-view-card"><div class="lc-view-stage"><img alt="" id="lcViewImg" /></div>' +
+      '<div class="lc-view-bar"><div class="lc-view-tabs" id="lcViewTabs" role="tablist" aria-label="Show"></div>' +
+      '<div class="lc-view-acts"><span class="lc-view-on">Selected for training</span><button type="button" class="btn btn-primary" id="lcViewUse">Train this one</button></div></div>' +
+      '<button type="button" class="lc-view-x" id="lcViewX" aria-label="Close">&times;</button></div>';
+    document.body.appendChild(box);
+    var img = box.querySelector("#lcViewImg"), tabs = box.querySelector("#lcViewTabs"), back = null, id = null;
+    var NAMES = ["Whole sheet", "Front", "Three-quarter", "Side", "Back"];
+    function tab(i) {
+      var u = (st.sheetUrls || {})[id] || [];
+      var src = i === "face" ? abs("/files/" + id + "/face.jpg") : abs(u[i]);
+      img.classList.toggle("is-face", i === "face");
+      img.src = src;
+      Array.prototype.forEach.call(tabs.children, function (b) { var on = b.getAttribute("data-i") === String(i); b.classList.toggle("is-on", on); b.setAttribute("aria-selected", on ? "true" : "false"); });
+    }
+    function open(sid, from) {
+      id = sid; back = from || null;
+      var u = (st.sheetUrls || {})[id] || [];
+      tabs.innerHTML = u.map(function (_, i) { return '<button type="button" role="tab" data-i="' + i + '">' + (NAMES[i] || "View " + i) + "</button>"; }).join("") +
+        '<button type="button" role="tab" data-i="face">Face close-up</button>';
+      tab(0);
+      box.hidden = false; document.documentElement.classList.add("lc-view-lock");
+      box.querySelector("#lcViewUse").focus();
+    }
+    function close() {
+      if (box.hidden) return;
+      box.hidden = true; document.documentElement.classList.remove("lc-view-lock");
+      if (back) back.focus();
+    }
+    tabs.addEventListener("click", function (e) { var b = e.target.closest("[data-i]"); if (b) { var v = b.getAttribute("data-i"); tab(v === "face" ? "face" : +v); } });
+    box.addEventListener("click", function (e) { if (e.target === box) close(); });
+    box.querySelector("#lcViewX").addEventListener("click", close);
+    box.querySelector("#lcViewUse").addEventListener("click", function () {
+      pickSheet(id); close();
+      var n = $("lcName"); (n || $("lcGo")).scrollIntoView({ behavior: "smooth", block: "center" });
+      if (n && !n.value) setTimeout(function () { n.focus({ preventScroll: true }); }, 400);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (box.hidden) return;
+      if (e.key === "Escape") { close(); e.preventDefault(); }
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        var bs = Array.prototype.slice.call(tabs.children), k = bs.findIndex(function (b) { return b.classList.contains("is-on"); });
+        var n2 = bs[(k + (e.key === "ArrowRight" ? 1 : bs.length - 1)) % bs.length]; if (n2) n2.click(); e.preventDefault();
+      }
+    });
+    return { open: open, close: close };
+  })();
+
+  // ---- hover a sheet: a close-up of the front-facing face (same as the Character Sheet library)
+  var Peek = (function () {
+    var none = { hide: function () {} };
+    if (!window.matchMedia || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return none;
+    var grid = $("lcSheetGrid"); if (!grid) return none;
+    var peek = document.createElement("div");
+    peek.className = "lc-peek"; peek.setAttribute("aria-hidden", "true");
+    peek.innerHTML = '<img alt="" /><span class="lc-peek-label">Face close-up · front view</span><span class="lc-peek-wait">Loading close-up…</span>';
+    document.body.appendChild(peek);
+    var img = peek.querySelector("img"), cur = null, tmr = null;
+    function place(card) {
+      var r = card.getBoundingClientRect(), w = Math.min(320, Math.max(220, r.width * 0.9)), gap = 12;
+      var x = r.right + gap; if (x + w > window.innerWidth - 8) x = r.left - gap - w;
+      if (x < 8) x = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + (r.width - w) / 2));
+      var y = r.top + (r.height - w) / 2; y = Math.max(8, Math.min(window.innerHeight - w - 8, y));
+      peek.style.width = w + "px"; peek.style.left = x + "px"; peek.style.top = y + "px";
+    }
+    function show(card) {
+      var id = card.getAttribute("data-id"); if (!id) return;
+      cur = card; place(card);
+      peek.classList.remove("is-err");
+      if (img.getAttribute("data-id") !== id) { peek.classList.add("is-wait"); img.setAttribute("data-id", id); img.src = abs("/files/" + id + "/face.jpg"); }
+      peek.classList.add("is-on");
+    }
+    function hide() { cur = null; clearTimeout(tmr); peek.classList.remove("is-on"); }
+    img.addEventListener("load", function () { peek.classList.remove("is-wait"); });
+    img.addEventListener("error", function () { peek.classList.remove("is-wait"); peek.classList.add("is-err"); });
+    grid.addEventListener("mouseover", function (e) {
+      var card = e.target.closest && e.target.closest(".lc-sheet");
+      if (!card || card === cur || e.target.closest(".lc-x")) return;
+      clearTimeout(tmr); tmr = setTimeout(function () { show(card); }, 180);
+    });
+    grid.addEventListener("mouseout", function (e) {
+      var card = e.target.closest && e.target.closest(".lc-sheet");
+      if (card && !card.contains(e.relatedTarget)) hide();
+    });
+    window.addEventListener("scroll", hide, { passive: true });
+    return { hide: hide };
+  })();
   async function delSheet(id) {
     if (!id || !window.confirm("Delete this character sheet and its four views? This can't be undone.")) return;
     var tok = await token();
