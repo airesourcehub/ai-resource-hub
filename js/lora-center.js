@@ -276,6 +276,10 @@
   $("lcMine").addEventListener("click", async function (e) {
     var del = e.target.closest("[data-del]");
     if (del) { delChar(del); return; }
+    var more = e.target.closest("[data-more]");
+    if (more) { var pn = $("lcMore-" + more.getAttribute("data-more")); if (pn) { pn.hidden = !pn.hidden; more.setAttribute("aria-expanded", pn.hidden ? "false" : "true"); } return; }
+    var go = e.target.closest("[data-more-go]");
+    if (go) { trainMore(go); return; }
     var b = e.target.closest("[data-cancel]"); if (!b) return;
     if (!window.confirm("Cancel the training for " + (b.getAttribute("data-name") || "this character") + "? Anything still waiting in the queue is removed too.")) return;
     b.disabled = true; b.textContent = "Cancelling…";
@@ -308,6 +312,44 @@
       status("Couldn't delete " + name + ": " + (err.message || err), "error");
     }
   }
+  // ---- train more models for a character that already exists (same pictures, same trigger, same @handle)
+  function missingFams(c) {
+    var l = c.loras || {};
+    return Object.keys(FAM).filter(function (f) { return FAM[f].state !== "soon" && !l[f] && !l[f + "_low"]; });
+  }
+  function morePanel(c) {
+    var miss = missingFams(c);
+    if (!miss.length || c.status !== "ready" || liveIds(c).length) return "";
+    var id = esc(c.id);
+    var note = c.can_add === "sheet" ? "Its saved training pictures were cleared, so it first rebuilds them from the same character sheet (about 15–20 minutes), then trains." :
+      c.can_add ? "Uses the " + (c.dataset_images ? c.dataset_images + " " : "") + "training pictures it already has and the same trigger. Each new model joins @" + esc(c.handle) + " as soon as it finishes." :
+      "This character's training pictures aren't on the GPU any more, so it can't add models without being trained again from pictures.";
+    return '<div class="lc-more-wrap"><button type="button" class="lc-more" data-more="' + id + '" aria-expanded="false" aria-controls="lcMore-' + id + '">+ Train more models</button>' +
+      '<div class="lc-more-panel" id="lcMore-' + id + '" hidden>' +
+      (c.can_add ? '<div class="lc-more-fams">' + miss.map(function (f) {
+        return '<label class="lc-more-fam"><input type="checkbox" value="' + f + '" checked /> <b>' + esc(FAM[f].label) + "</b> <span>" + esc(FAM[f].model) + " · about " + esc(FAM[f].hours) + "</span></label>";
+      }).join("") + "</div>" : "") +
+      '<p class="lc-more-note">' + note + "</p>" +
+      (c.can_add ? '<button type="button" class="btn btn-primary lc-more-go" data-more-go="' + id + '" data-name="' + esc(c.name) + '">Start training</button>' : "") +
+      "</div></div>";
+  }
+  async function trainMore(b) {
+    var id = b.getAttribute("data-more-go"), pn = $("lcMore-" + id);
+    var fams = Array.prototype.map.call(pn.querySelectorAll("input:checked"), function (x) { return x.value; });
+    if (!fams.length) { status("Tick at least one model to train.", "error"); return; }
+    b.disabled = true; b.textContent = "Starting…";
+    try {
+      var tok = await token(), fd = new FormData(); fd.append("families", fams.join(","));
+      var r = await fetch(RENDER() + "/trained-characters/" + encodeURIComponent(id) + "/train-more", { method: "POST", headers: { Authorization: "Bearer " + tok }, body: fd });
+      var d = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
+      status("Training " + fams.map(function (f) { return FAM[f].label; }).join(", ") + " for " + b.getAttribute("data-name") + (d.rebuilding ? ". Rebuilding its training pictures first." : ". You can leave the page; it keeps going."), "success");
+      loadMine();
+    } catch (err) {
+      b.disabled = false; b.textContent = "Start training";
+      status("Couldn't start: " + (err.message || err), "error");
+    }
+  }
   async function loadMine() {
     clearTimeout(st.timer);
     var tok = await token(); if (!tok) return;
@@ -321,6 +363,7 @@
         '<p class="lc-meta">Trigger <code>' + esc(c.trigger) + "</code>" + (c.dataset_images ? " · " + c.dataset_images + " training pictures" : "") + "</p>" +
         '<div class="lc-chips">' + (c.families || []).map(function (f) { return chip(f, c); }).join("") + "</div>" +
         (c.status === "ready" ? '<p class="lc-use">Type <b>@' + esc(c.handle) + '</b> in <a href="influencer.html#scene">Scene mode</a> or <a href="wan-video.html">Create Video</a>.</p>' : "") +
+        morePanel(c) +
         (liveIds(c).length ? '<p class="lc-cancel-row"><button type="button" class="btn btn-danger" style="padding:6px 12px;font-size:0.8rem;margin-top:8px;" data-cancel="' + esc(liveIds(c).join(",")) + '" data-name="' + esc(c.name) + '">Cancel training</button></p>' : "") +
         "</div>" +
         '<button type="button" class="lc-del" data-del="' + esc(c.id) + '" data-name="' + esc(c.name) + '" data-handle="' + esc(c.handle) + '" data-hub="' + (c.hub ? 1 : 0) + '" data-live="' + (liveIds(c).length ? 1 : 0) + '" title="Delete ' + esc(c.name) + '" aria-label="Delete ' + esc(c.name) + '">' +

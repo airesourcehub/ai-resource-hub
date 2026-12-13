@@ -90,3 +90,16 @@ html.lc-view-lock{overflow:hidden}
 .lc-view-tabs button:focus-visible,.lc-view-x:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
 @media (max-width:640px){.lc-view{padding:10px}.lc-view-stage img{max-height:calc(100vh - 220px)}.lc-view-acts{width:100%;justify-content:space-between}}
 @media (prefers-reduced-motion:reduce){.lc-peek{transition:none}.lc-view{animation:none}}
+
+/* train more models for an existing character */
+.lc-more-wrap{margin-top:10px}
+.lc-more{border:1px dashed var(--color-border);background:transparent;color:var(--color-text);border-radius:999px;padding:6px 14px;font:inherit;font-size:.84rem;font-weight:600;cursor:pointer}
+.lc-more:hover,.lc-more[aria-expanded="true"]{border-color:var(--color-accent);color:var(--color-accent)}
+.lc-more:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+.lc-more-panel{margin-top:10px;padding:12px;border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface-2)}
+.lc-more-fams{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.lc-more-fam{display:inline-flex;align-items:center;gap:7px;padding:7px 11px;border:1px solid var(--color-border);border-radius:10px;font-size:.84rem;cursor:pointer}
+.lc-more-fam span{color:var(--color-text-muted);font-size:.78rem}
+.lc-more-fam:has(input:checked){border-color:var(--color-accent)}
+.lc-more-note{margin:0 0 10px;font-size:.82rem;color:var(--color-text-muted)}
+.lc-more-go{padding:8px 16px;font-size:.86rem}
