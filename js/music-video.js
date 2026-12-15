@@ -599,16 +599,22 @@
       if (!editable()) return; var h = e.target.closest(".mv-handle");
       if (h) mergeCut(+h.getAttribute("data-k")); else if (e.target.closest(".mv-tile")) splitAt(snapT(timeAt(strip, e.clientX), e.shiftKey));
     });
+    // a single click jumps to the scene, but waits a moment so a double-click (add/remove a cut) doesn't scroll the page away
+    var clickT = null;
+    function later(fn) { clearTimeout(clickT); clickT = setTimeout(fn, 280); }
+    wave.addEventListener("dblclick", function () { clearTimeout(clickT); }, true);
+    strip.addEventListener("dblclick", function () { clearTimeout(clickT); }, true);
+    [wave, strip].forEach(function (el) { el.addEventListener("mousedown", function (e) { e.preventDefault(); }); });
     $("mvWave").addEventListener("click", function (e) {
-      if (!buf || justDragged) return; var r = this.getBoundingClientRect(), t = (e.clientX - r.left) / r.width * buf.duration;
+      if (!buf || justDragged || e.detail > 1) return; var r = this.getBoundingClientRect(), t = (e.clientX - r.left) / r.width * buf.duration;
       var i = mv.scenes.findIndex(function (s) { return t >= s.start && t < s.end; }); if (i < 0) return;
-      mv._sel = i; drawWave(); var c = document.querySelector('.mv-scene[data-i="' + i + '"]'); if (c) c.scrollIntoView({ block: "center", behavior: "smooth" });
+      later(function () { mv._sel = i; drawWave(); renderStrip(); var c = document.querySelector('.mv-scene[data-i="' + i + '"]'); if (c) c.scrollIntoView({ block: "center", behavior: "smooth" }); });
     });
     window.addEventListener("resize", drawWave);
     $("mvStrip").addEventListener("click", function (e) {
-      if (justDragged) return; var t = e.target.closest(".mv-tile"); if (!t) return; var i = +t.getAttribute("data-i");
-      mv._sel = i; drawWave(); renderStrip(); var c = document.querySelector('.mv-scene[data-i="' + i + '"]');
-      if (c) { c.scrollIntoView({ block: "center", behavior: "smooth" }); c.classList.remove("is-flash"); void c.offsetWidth; c.classList.add("is-flash"); }
+      if (justDragged || e.detail > 1) return; var t = e.target.closest(".mv-tile"); if (!t) return; var i = +t.getAttribute("data-i");
+      later(function () { mv._sel = i; drawWave(); renderStrip(); var c = document.querySelector('.mv-scene[data-i="' + i + '"]');
+      if (c) { c.scrollIntoView({ block: "center", behavior: "smooth" }); c.classList.remove("is-flash"); void c.offsetWidth; c.classList.add("is-flash"); } });
     });
     $("mvCastBack").addEventListener("click", function () {
       if (!confirm("Use the main artists (left) for every scene again? Each scene’s cast is kept, so you can switch back.")) return;
