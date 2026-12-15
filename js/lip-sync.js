@@ -62,7 +62,7 @@
     var engineForm = document.querySelectorAll('input[name="lipEngine"]');
     var savedEngine = null; try { savedEngine = localStorage.getItem("airh-lip-engine"); } catch (e) {}
     var qEngine = (new URLSearchParams(location.search).get("engine") || "").toLowerCase();
-    var startEngine = qEngine === "infinitetalk" || qEngine === "ltx" ? qEngine : savedEngine;
+    var startEngine = ["ltx", "infinitetalk", "s2v"].indexOf(qEngine) >= 0 ? qEngine : savedEngine;
     Array.prototype.forEach.call(engineForm, function (r) {
       if (startEngine && r.value === startEngine) r.checked = true;
       r.addEventListener("change", function () { try { localStorage.setItem("airh-lip-engine", getEngine()); } catch (e) {} showEngine(); });
@@ -79,9 +79,10 @@
 
   function getEngine() { var r = document.querySelector('input[name="lipEngine"]:checked'); return r ? r.value : "ltx"; }
   function showEngine() {
-    var it = getEngine() === "infinitetalk";
-    var n = document.getElementById("lipEngineName"); if (n) n.textContent = it ? "InfiniteTalk" : "LTX 2";
-    var note = document.getElementById("lipEngineNote"); if (note) note.hidden = !it;
+    var e = getEngine();
+    var n = document.getElementById("lipEngineName"); if (n) n.textContent = e === "infinitetalk" ? "InfiniteTalk" : e === "s2v" ? "Wan 2.2 S2V" : "LTX 2";
+    var note = document.getElementById("lipEngineNote");
+    if (note) { note.hidden = e === "ltx"; if (e !== "ltx") note.textContent = note.getAttribute(e === "s2v" ? "data-s2v" : "data-it") || note.textContent; }
   }
 
   async function freshToken() {
@@ -153,7 +154,7 @@
       setStatus("Couldn’t reach the render service. The desktop may be offline or the tunnel isn’t running.", "error");
       reset(); return;
     }
-    setStatus(getEngine() === "infinitetalk" ? "Generating with InfiniteTalk — about 1–2 minutes of GPU time per 3 seconds of audio. You can leave this page; it saves to “My lip syncs”." : "Generating your talking video — lip sync is heavy, so this can take a few minutes.");
+    setStatus(getEngine() === "s2v" ? "Generating with Wan 2.2 S2V — about 1–2 minutes of GPU time per 5 seconds of audio. You can leave this page; it saves to “My lip syncs”." : getEngine() === "infinitetalk" ? "Generating with InfiniteTalk — about 1–2 minutes of GPU time per 3 seconds of audio. You can leave this page; it saves to “My lip syncs”." : "Generating your talking video — lip sync is heavy, so this can take a few minutes.");
     pollFails = 0;
     pollJob(jobId);
   }

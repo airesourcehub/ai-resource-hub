@@ -63,7 +63,8 @@
 <span class="vs-label">Engine</span>
 <label class="blend-radio"><input checked="" name="lipEngine" type="radio" value="ltx"/> LTX 2 <span class="frame-res" style="margin:0;">— fast, expressive singing, up to 30 s, 720p</span></label>
 <label class="blend-radio"><input name="lipEngine" type="radio" value="infinitetalk"/> InfiniteTalk <span class="frame-res" style="margin:0;">— most accurate lips, steady face on long clips, up to 60 s, 480p (slower)</span></label>
-<p class="frame-res" id="lipEngineNote" style="margin:6px 0 0;" hidden>InfiniteTalk takes roughly 1–2 minutes of GPU time for every 3 seconds of audio. Clean vocals (no beat) give the tightest lips. Trained-character lip-sync LoRAs are for LTX 2, so with InfiniteTalk the character’s picture is used as the face.</p>
+<label class="blend-radio"><input name="lipEngine" type="radio" value="s2v"/> Wan 2.2 S2V <span class="frame-res" style="margin:0;">— made for singing: head, body and hands move to the music, up to 60 s, 480p</span></label>
+<p class="frame-res" id="lipEngineNote" style="margin:6px 0 0;" hidden data-it="InfiniteTalk takes roughly 1–2 minutes of GPU time for every 3 seconds of audio. Clean vocals (no beat) give the tightest lips." data-s2v="Wan 2.2 S2V renders the song in 5-second chunks, about 1–2 minutes of GPU time each. It reacts to the whole track, so a full song with the beat works well. A half-body or full-body photo lets it move the arms and shoulders.">InfiniteTalk takes roughly 1–2 minutes of GPU time for every 3 seconds of audio. Clean vocals (no beat) give the tightest lips. Trained-character lip-sync LoRAs are for LTX 2, so with InfiniteTalk the character’s picture is used as the face.</p>
 </div>
 <div class="blend-inputs">
 <div class="field">
@@ -89,8 +90,8 @@
     </div>
   </aside>
   <section class="vs-stage">
-    <header class="vs-stage-head"><div><h1 class="vs-title">Lip Sync</h1><p>Give a face photo and an audio clip. LTX 2 or InfiniteTalk makes them speak or sing it, timed to your audio, on your GPU.</p></div></header>
-    <div class="vs-empty" id="vsEmpty"><h2 class="vh-title">Make talking videos in one click</h2><div class="vs-steps"><div class="vs-step"><div class="vs-step-art" style="background-image:url(img/models/qwen_edit.jpg)"><span>1</span></div><h3>Add a photo</h3><p>A clear, front-facing face works best.</p></div><div class="vs-step"><div class="vs-step-art" style="background-image:url(img/models/krea2.jpg)"><span>2</span></div><h3>Add audio</h3><p>Speech or a song, up to 30 s (LTX 2) or 60 s (InfiniteTalk).</p></div><div class="vs-step"><div class="vs-step-art" style="background-image:url(img/models/qwen2512.jpg)"><span>3</span></div><h3>Get your video</h3><p>A talking, lip-synced clip you can download.</p></div></div></div>
+    <header class="vs-stage-head"><div><h1 class="vs-title">Lip Sync</h1><p>Give a face photo and an audio clip. LTX 2, InfiniteTalk or Wan 2.2 S2V makes them speak or sing it, timed to your audio, on your GPU.</p></div></header>
+    <div class="vs-empty" id="vsEmpty"><h2 class="vh-title">Make talking videos in one click</h2><div class="vs-steps"><div class="vs-step"><div class="vs-step-art" style="background-image:url(img/models/qwen_edit.jpg)"><span>1</span></div><h3>Add a photo</h3><p>A clear, front-facing face works best.</p></div><div class="vs-step"><div class="vs-step-art" style="background-image:url(img/models/krea2.jpg)"><span>2</span></div><h3>Add audio</h3><p>Speech or a song, up to 30 s (LTX 2) or 60 s (InfiniteTalk, Wan 2.2 S2V).</p></div><div class="vs-step"><div class="vs-step-art" style="background-image:url(img/models/qwen2512.jpg)"><span>3</span></div><h3>Get your video</h3><p>A talking, lip-synced clip you can download.</p></div></div></div>
     <div class="vs-output"><div class="form-status" id="lipStatus"></div><div class="blend-progress" id="lipProgress" style="display:none;">
 <div class="blend-progress-bar"><span id="lipProgressFill"></span></div>
 <p class="blend-progress-label" id="lipProgressLabel"></p>
@@ -140,7 +141,7 @@
 <script src="js/ref-intake.js"></script>
 <script src="js/auth-nav.js"></script>
 <script src="js/render-status.js"></script>
-<script src="js/lip-sync.js?v=20261214a"></script>
+<script src="js/lip-sync.js?v=20261214b"></script>
 <script src="js/char-sort.js?v=20261210c"></script>
 <script src="js/render-archive.js?v=20261210c"></script>
 <script src="js/file-thumb.js"></script>
