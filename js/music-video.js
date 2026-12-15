@@ -200,7 +200,78 @@
       return '<button type="button" class="mv-tile' + (mv._sel === i ? " is-on" : "") + (R.status === "working" ? " is-busy" : "") + '" data-i="' + i + '" style="left:' + (s.start / dur * 100) + "%;width:" + ((s.end - s.start) / dur * 100) + '%" title="Scene ' + (i + 1) + (s.label ? ": " + esc(s.label) : "") + '">' +
         (f ? '<img alt="" loading="lazy" src="' + esc(f) + '" /><b class="mv-tile-n">' + (i + 1) + "</b>" : placeholder(i)) +
         (R.video_url ? '<span class="mv-tile-v">▶</span>' : "") + "</button>";
+    }).join("") + mv.scenes.slice(0, -1).map(function (s, k) {
+      return '<span class="mv-handle' + (cutDrag && cutDrag.k === k ? " is-drag" : "") + '" data-k="' + k + '" style="left:' + (s.end / dur * 100) + '%" title="Drag to move this cut · double-click to remove it"></span>';
     }).join("");
+  }
+
+  // ------------------------------------------------------------- editing the cuts between scenes
+  var MIN_SCENE = 0.5, cutDrag = null, justDragged = false;
+  function totalDur() { return buf ? buf.duration : (track && track.duration) || mv.scenes[mv.scenes.length - 1].end; }
+  function timeAt(el, clientX) { var r = el.getBoundingClientRect(); return Math.max(0, Math.min(1, (clientX - r.left) / r.width)) * totalDur(); }
+  function cutNear(el, clientX, px) {
+    var r = el.getBoundingClientRect(), best = -1, bd = px || 7;
+    mv.scenes.slice(0, -1).forEach(function (s, k) { var x = r.left + s.end / totalDur() * r.width, dd = Math.abs(x - clientX); if (dd < bd) { bd = dd; best = k; } });
+    return best;
+  }
+  function snapT(t, free) {          // land a cut between two words, not inside one
+    if (free || !track || !track.lyrics || !track.lyrics.words) return t;
+    var ws = track.lyrics.words, best = t, bd = 0.3;
+    for (var k = 0; k < ws.length; k++) {
+      if (t > ws[k].s && t < ws[k].e) { var g = t - ws[k].s < ws[k].e - t ? ws[k].s : ws[k].e; if (Math.abs(g - t) < bd) { bd = Math.abs(g - t); best = g; } }
+    }
+    return best;
+  }
+  function editable() {
+    if (mv.status === "rendering") { status("Wait for the render to finish before changing the scenes.", "error"); return false; }
+    return true;
+  }
+  function dropVideo(k) { var R = mv.renders[String(k)]; if (R && R.video_url) { delete R.video_url; R.status = R.still_url ? "still" : ""; mv._rendersDirty = true; } }
+  function shiftRenders(from, by) {       // re-key renders after scenes are added or removed
+    var out = {};
+    Object.keys(mv.renders).forEach(function (key) { var n = +key; out[String(n >= from ? n + by : n)] = mv.renders[key]; });
+    mv.renders = out; mv._rendersDirty = true;
+  }
+  function splitAt(t) {
+    var i = mv.scenes.findIndex(function (s) { return t > s.start && t < s.end; }); if (i < 0) return;
+    var s = mv.scenes[i];
+    if (t - s.start < MIN_SCENE || s.end - t < MIN_SCENE) { status("Too close to another cut.", "error"); return; }
+    var n = JSON.parse(JSON.stringify(s)); n.start = +t.toFixed(3); n.label = ""; delete n.frame_url;
+    s.end = +t.toFixed(3);
+    shiftRenders(i + 1, 1);
+    if (mv.renders[String(i)]) { var st = mv.renders[String(i)].still_url; dropVideo(i); if (st) mv.renders[String(i + 1)] = { still_url: st, status: "still" }; }
+    mv.scenes.splice(i + 1, 0, n); mv._sel = i + 1;
+    status("Added scene " + (i + 2) + " at " + VT.fmt(t) + ".", "success");
+    edited();
+  }
+  function mergeCut(k) {
+    var a = mv.scenes[k], b = mv.scenes[k + 1]; if (!b) return;
+    var hasStuff = (b.prompt || "").trim() || (b.cast || []).length && JSON.stringify(b.cast) !== JSON.stringify(a.cast) || b.frame_url || (b.location && b.location.mode !== "none" && JSON.stringify(b.location) !== JSON.stringify(a.location));
+    if (hasStuff && !confirm("Remove the cut between scene " + (k + 1) + " and scene " + (k + 2) + "? Scene " + (k + 2) + "\u2019s prompt, cast and location are dropped; scene " + (k + 1) + "\u2019s are kept.")) return;
+    a.end = b.end; mv.scenes.splice(k + 1, 1);
+    delete mv.renders[String(k + 1)]; shiftRenders(k + 2, -1); dropVideo(k);
+    mv._sel = k; status("Merged into scene " + (k + 1) + ".", "success");
+    edited();
+  }
+  function edited() { mv._rendersDirty = true; save(); renderScenes(); loadAllPhotos(); drawWave(); }
+  function startCutDrag(k, el, e) {
+    if (!editable()) return;
+    cutDrag = { k: k, el: el, t0: mv.scenes[k].end, moved: false };
+    try { el.setPointerCapture(e.pointerId); } catch (x) {}
+    e.preventDefault();
+  }
+  function moveCutDrag(e) {
+    if (!cutDrag) return;
+    var k = cutDrag.k, a = mv.scenes[k], b = mv.scenes[k + 1];
+    var t = snapT(timeAt(cutDrag.el, e.clientX), e.shiftKey);
+    t = Math.max(a.start + MIN_SCENE, Math.min(b.end - MIN_SCENE, t));
+    if (Math.abs(t - a.end) > 0.001) { cutDrag.moved = true; a.end = b.start = +t.toFixed(3); drawWave(); renderStrip(); status("Cut " + (k + 1) + " → " + VT.fmt(t), ""); }
+  }
+  function endCutDrag() {
+    if (!cutDrag) return;
+    var d = cutDrag; cutDrag = null;
+    if (d.moved) { justDragged = true; setTimeout(function () { justDragged = false; }, 50); dropVideo(d.k); dropVideo(d.k + 1); edited(); }
+    else renderStrip();
   }
   function renderSong() {
     var el = $("mvSongInfo");
@@ -447,8 +518,10 @@
   function save(soon) { if (!mv) return; $("mvSaved").textContent = "Saving…"; clearTimeout(saveT); saveT = setTimeout(saveNow, soon ? 900 : 300); }
   async function saveNow() {
     clearTimeout(saveT); if (!mv) return;
-    var r = await client.from("music_videos").update({ title: mv.title, format: mv.format, engine: mv.engine, master_prompt: mv.master_prompt || "",
-      artists: mv.artists, cast_mode: mv.cast_mode || "main", scenes: mv.scenes.map(function (s) { var c = Object.assign({}, s); delete c._open; return c; }), updated_at: new Date().toISOString() }).eq("id", mv.id);
+    var body = { title: mv.title, format: mv.format, engine: mv.engine, master_prompt: mv.master_prompt || "",
+      artists: mv.artists, cast_mode: mv.cast_mode || "main", scenes: mv.scenes.map(function (s) { var c = Object.assign({}, s); delete c._open; return c; }), updated_at: new Date().toISOString() };
+    if (mv._rendersDirty) { body.renders = mv.renders; mv._rendersDirty = false; }
+    var r = await client.from("music_videos").update(body).eq("id", mv.id);
     $("mvSaved").textContent = r.error ? "Couldn’t save: " + r.error.message : "Saved";
   }
   function saveLyrics() {
@@ -510,14 +583,30 @@
     $("mvPlay").addEventListener("click", function () { if (!buf) return; if (player.playing) player.stop(); else player.play(buf, 0, null); });
     player.onend = function () { drawWave(); };
     (function tick() { if (player.playing) { drawWave(); $("mvTime").textContent = VT.fmt(player.position()); } requestAnimationFrame(tick); })();
+    var wave = $("mvWave");
+    wave.addEventListener("pointerdown", function (e) { if (!buf) return; var k = cutNear(wave, e.clientX); if (k >= 0) startCutDrag(k, wave, e); });
+    wave.addEventListener("pointermove", function (e) { if (cutDrag) return moveCutDrag(e); if (buf) wave.style.cursor = cutNear(wave, e.clientX) >= 0 ? "ew-resize" : "pointer"; });
+    wave.addEventListener("pointerup", endCutDrag); wave.addEventListener("pointercancel", endCutDrag);
+    wave.addEventListener("dblclick", function (e) {
+      if (!buf || !editable()) return; var k = cutNear(wave, e.clientX);
+      if (k >= 0) mergeCut(k); else splitAt(snapT(timeAt(wave, e.clientX), e.shiftKey));
+    });
+    var strip = $("mvStrip");
+    strip.addEventListener("pointerdown", function (e) { var h = e.target.closest(".mv-handle"); if (h) startCutDrag(+h.getAttribute("data-k"), strip, e); });
+    strip.addEventListener("pointermove", moveCutDrag);
+    strip.addEventListener("pointerup", endCutDrag); strip.addEventListener("pointercancel", endCutDrag);
+    strip.addEventListener("dblclick", function (e) {
+      if (!editable()) return; var h = e.target.closest(".mv-handle");
+      if (h) mergeCut(+h.getAttribute("data-k")); else if (e.target.closest(".mv-tile")) splitAt(snapT(timeAt(strip, e.clientX), e.shiftKey));
+    });
     $("mvWave").addEventListener("click", function (e) {
-      if (!buf) return; var r = this.getBoundingClientRect(), t = (e.clientX - r.left) / r.width * buf.duration;
+      if (!buf || justDragged) return; var r = this.getBoundingClientRect(), t = (e.clientX - r.left) / r.width * buf.duration;
       var i = mv.scenes.findIndex(function (s) { return t >= s.start && t < s.end; }); if (i < 0) return;
       mv._sel = i; drawWave(); var c = document.querySelector('.mv-scene[data-i="' + i + '"]'); if (c) c.scrollIntoView({ block: "center", behavior: "smooth" });
     });
     window.addEventListener("resize", drawWave);
     $("mvStrip").addEventListener("click", function (e) {
-      var t = e.target.closest(".mv-tile"); if (!t) return; var i = +t.getAttribute("data-i");
+      if (justDragged) return; var t = e.target.closest(".mv-tile"); if (!t) return; var i = +t.getAttribute("data-i");
       mv._sel = i; drawWave(); renderStrip(); var c = document.querySelector('.mv-scene[data-i="' + i + '"]');
       if (c) { c.scrollIntoView({ block: "center", behavior: "smooth" }); c.classList.remove("is-flash"); void c.offsetWidth; c.classList.add("is-flash"); }
     });
