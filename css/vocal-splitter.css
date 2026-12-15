@@ -79,3 +79,6 @@ html[data-theme=light] .vsp-chip.m-dry { color: #15803d; }
 .lip-track-pick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: .84rem; }
 .lip-using { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--color-accent); border-radius: 10px; background: var(--color-accent-soft, rgba(255,106,31,.1)); font-size: .82rem; font-weight: 600; }
 #lipUploadBox.is-replaced { opacity: .45; }
+
+/* the hidden attribute must win over the display rules above */
+.vsp [hidden], .vsp-track-view[hidden], .vsp-listen[hidden], .vsp-loading[hidden], .lip-using[hidden], #lipTrackField[hidden], #vspStrengthField[hidden], #vspLenCustom[hidden] { display: none !important; }
