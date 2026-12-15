@@ -51,13 +51,19 @@
   <aside class="vs-panel" aria-label="Lip Sync settings">
     <nav class="vs-tabs" aria-label="Video tools"><a href="wan-video.html">Create</a><a href="motion-transfer.html">Motion</a><a href="lip-sync.html" class="is-on" aria-current="page">Lip Sync</a><a href="ai-transitions.html">Transitions</a><a href="video.html" class="vs-tabs-all" title="All video tools" aria-label="All video tools"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></a></nav>
     <div class="vs-scroll">
-      <a class="vs-toolcard" href="video.html" style="background-image:url(img/models/qwen_edit.jpg)"><span class="vs-toolcard-kicker">Lip Sync</span><strong>LTX 2</strong><span class="vs-toolcard-change">Change</span></a>
+      <a class="vs-toolcard" href="video.html" style="background-image:url(img/models/qwen_edit.jpg)"><span class="vs-toolcard-kicker">Lip Sync</span><strong id="lipEngineName">LTX 2</strong><span class="vs-toolcard-change">Change</span></a>
       <div class="info-banner" id="lipGate" style="display:none;"></div>
       <div id="lipForm" style="display:none;">
 <div class="field lip-chars" id="lipCharsWrap" hidden>
 <span class="vs-label">Trained character <span class="frame-res" style="margin:0;">— optional. Uses their lip-sync training so the face stays theirs.</span></span>
 <div class="lip-chars-row" id="lipChars"></div>
 <p class="frame-res" id="lipCharNote" style="margin:6px 0 0;" hidden>Photo is optional now: leave it empty to use their own picture, or add one for a different outfit or place.</p>
+</div>
+<div class="field" id="lipEngineField">
+<span class="vs-label">Engine</span>
+<label class="blend-radio"><input checked="" name="lipEngine" type="radio" value="ltx"/> LTX 2 <span class="frame-res" style="margin:0;">— fast, expressive singing, up to 30 s, 720p</span></label>
+<label class="blend-radio"><input name="lipEngine" type="radio" value="infinitetalk"/> InfiniteTalk <span class="frame-res" style="margin:0;">— most accurate lips, steady face on long clips, up to 60 s, 480p (slower)</span></label>
+<p class="frame-res" id="lipEngineNote" style="margin:6px 0 0;" hidden>InfiniteTalk takes roughly 1–2 minutes of GPU time for every 3 seconds of audio. Clean vocals (no beat) give the tightest lips. Trained-character lip-sync LoRAs are for LTX 2, so with InfiniteTalk the character’s picture is used as the face.</p>
 </div>
 <div class="blend-inputs">
 <div class="field">
@@ -83,8 +89,8 @@
     </div>
   </aside>
   <section class="vs-stage">
-    <header class="vs-stage-head"><div><h1 class="vs-title">Lip Sync</h1><p>Give a face photo and an audio clip. LTX 2 makes them speak or sing it, timed to your audio, on your GPU.</p></div></header>
-    <div class="vs-empty" id="vsEmpty"><h2 class="vh-title">Make talking videos in one click</h2><div class="vs-steps"><div class="vs-step"><div class="vs-step-art" style="background-image:url(img/models/qwen_edit.jpg)"><span>1</span></div><h3>Add a photo</h3><p>A clear, front-facing face works best.</p></div><div class="vs-step"><div class="vs-step-art" style="background-image:url(img/models/krea2.jpg)"><span>2</span></div><h3>Add audio</h3><p>Speech or a song, up to 30 seconds.</p></div><div class="vs-step"><div class="vs-step-art" style="background-image:url(img/models/qwen2512.jpg)"><span>3</span></div><h3>Get your video</h3><p>A talking, lip-synced clip you can download.</p></div></div></div>
+    <header class="vs-stage-head"><div><h1 class="vs-title">Lip Sync</h1><p>Give a face photo and an audio clip. LTX 2 or InfiniteTalk makes them speak or sing it, timed to your audio, on your GPU.</p></div></header>
+    <div class="vs-empty" id="vsEmpty"><h2 class="vh-title">Make talking videos in one click</h2><div class="vs-steps"><div class="vs-step"><div class="vs-step-art" style="background-image:url(img/models/qwen_edit.jpg)"><span>1</span></div><h3>Add a photo</h3><p>A clear, front-facing face works best.</p></div><div class="vs-step"><div class="vs-step-art" style="background-image:url(img/models/krea2.jpg)"><span>2</span></div><h3>Add audio</h3><p>Speech or a song, up to 30 s (LTX 2) or 60 s (InfiniteTalk).</p></div><div class="vs-step"><div class="vs-step-art" style="background-image:url(img/models/qwen2512.jpg)"><span>3</span></div><h3>Get your video</h3><p>A talking, lip-synced clip you can download.</p></div></div></div>
     <div class="vs-output"><div class="form-status" id="lipStatus"></div><div class="blend-progress" id="lipProgress" style="display:none;">
 <div class="blend-progress-bar"><span id="lipProgressFill"></span></div>
 <p class="blend-progress-label" id="lipProgressLabel"></p>
@@ -134,7 +140,7 @@
 <script src="js/ref-intake.js"></script>
 <script src="js/auth-nav.js"></script>
 <script src="js/render-status.js"></script>
-<script src="js/lip-sync.js?v=20261023a"></script>
+<script src="js/lip-sync.js?v=20261214a"></script>
 <script src="js/char-sort.js?v=20261210c"></script>
 <script src="js/render-archive.js?v=20261210c"></script>
 <script src="js/file-thumb.js"></script>

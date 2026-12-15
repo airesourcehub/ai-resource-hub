@@ -1,4 +1,4 @@
-// AI Resource Hub — Lip Sync (LTX-2 image + audio -> talking video).
+// AI Resource Hub — Lip Sync (image + audio -> talking video). Engines: LTX 2 (default) or InfiniteTalk (Wan 2.1, longer, most accurate lips).
 // Same single render seat as the other video tools (one GPU, one user).
 
 (function () {
@@ -59,6 +59,15 @@
     await refreshGate();
     client.auth.onAuthStateChange(function (_e, session) { currentUser = session ? session.user : null; refreshGate(); });
 
+    var engineForm = document.querySelectorAll('input[name="lipEngine"]');
+    var savedEngine = null; try { savedEngine = localStorage.getItem("airh-lip-engine"); } catch (e) {}
+    var qEngine = (new URLSearchParams(location.search).get("engine") || "").toLowerCase();
+    var startEngine = qEngine === "infinitetalk" || qEngine === "ltx" ? qEngine : savedEngine;
+    Array.prototype.forEach.call(engineForm, function (r) {
+      if (startEngine && r.value === startEngine) r.checked = true;
+      r.addEventListener("change", function () { try { localStorage.setItem("airh-lip-engine", getEngine()); } catch (e) {} showEngine(); });
+    });
+    showEngine();
     if (genBtn) genBtn.addEventListener("click", onGenerate);
     if (cancelBtn) cancelBtn.addEventListener("click", cancelRender);
     if (deleteBtn) deleteBtn.addEventListener("click", deleteCurrent);
@@ -66,6 +75,13 @@
     if (expandBtn) expandBtn.addEventListener("click", function () {
       if (resultVideo && resultVideo.src && typeof window.openRenderLightbox === "function") window.openRenderLightbox(resultVideo.src);
     });
+  }
+
+  function getEngine() { var r = document.querySelector('input[name="lipEngine"]:checked'); return r ? r.value : "ltx"; }
+  function showEngine() {
+    var it = getEngine() === "infinitetalk";
+    var n = document.getElementById("lipEngineName"); if (n) n.textContent = it ? "InfiniteTalk" : "LTX 2";
+    var note = document.getElementById("lipEngineNote"); if (note) note.hidden = !it;
   }
 
   async function freshToken() {
@@ -121,6 +137,7 @@
     if (lipChar) fd.append("character", lipChar);
     fd.append("audio", aud);
     fd.append("prompt", prompt);
+    fd.append("engine", getEngine());
 
     var jobId;
     try {
@@ -136,7 +153,7 @@
       setStatus("Couldn’t reach the render service. The desktop may be offline or the tunnel isn’t running.", "error");
       reset(); return;
     }
-    setStatus("Generating your talking video — lip sync is heavy, so this can take a few minutes.");
+    setStatus(getEngine() === "infinitetalk" ? "Generating with InfiniteTalk — about 1–2 minutes of GPU time per 3 seconds of audio. You can leave this page; it saves to “My lip syncs”." : "Generating your talking video — lip sync is heavy, so this can take a few minutes.");
     pollFails = 0;
     pollJob(jobId);
   }
