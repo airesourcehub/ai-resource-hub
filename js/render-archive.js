@@ -33,6 +33,51 @@
     onChange: function () { loadRenders(); }
   }) : null;
 
+  // ---- Which model made each render (lip sync engines etc.), stored in render_jobs.meta ----
+  var ENGINES = { ltx: "LTX 2", infinitetalk: "InfiniteTalk", s2v: "Wan 2.2 S2V" };
+  var ENGINE_KEY = "render-engine-" + TOOL;
+  var engineSel = "all";
+  try { engineSel = localStorage.getItem(ENGINE_KEY) || "all"; } catch (e) {}
+  var engineBar = null;
+  (function () {
+    if (document.getElementById("raEngineCss")) return;
+    var st = document.createElement("style"); st.id = "raEngineCss";
+    st.textContent = ".ra-model{display:inline-block;padding:3px 10px;border-radius:999px;font-size:.78rem;font-weight:700;letter-spacing:.01em;margin:8px 0 2px;border:1px solid transparent}" +
+      ".ra-model.m-ltx{background:rgba(255,106,31,.16);color:#ff8a4c;border-color:rgba(255,106,31,.45)}" +
+      ".ra-model.m-infinitetalk{background:rgba(34,197,94,.15);color:#4ade80;border-color:rgba(34,197,94,.45)}" +
+      ".ra-model.m-s2v{background:rgba(139,92,246,.18);color:#b79bff;border-color:rgba(139,92,246,.5)}" +
+      ".ra-model.m-other{background:var(--color-surface-2,#1b1b22);color:var(--color-text-muted,#9a9aa3)}" +
+      "html[data-theme=light] .ra-model.m-ltx{color:#c2410c}html[data-theme=light] .ra-model.m-infinitetalk{color:#15803d}html[data-theme=light] .ra-model.m-s2v{color:#6d28d9}" +
+      ".ra-engines{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}.ra-engines .folder-chip{cursor:pointer}";
+    document.head.appendChild(st);
+  })();
+  if (RENDER_TYPE === "lipsync") {
+    engineBar = document.createElement("div");
+    engineBar.className = "ra-engines";
+    engineBar.setAttribute("aria-label", "Filter by model");
+    (folderBar || cfg).parentNode.insertBefore(engineBar, folderBar || cfg);
+    drawEngineBar();
+    engineBar.addEventListener("click", function (e) {
+      var c = e.target.closest("[data-engine]"); if (!c) return;
+      engineSel = c.getAttribute("data-engine");
+      try { localStorage.setItem(ENGINE_KEY, engineSel); } catch (x) {}
+      drawEngineBar(); loadRenders();
+    });
+  }
+  function drawEngineBar() {
+    if (!engineBar) return;
+    var items = [["all", "All models"]].concat(Object.keys(ENGINES).map(function (k) { return [k, ENGINES[k]]; }));
+    engineBar.innerHTML = items.map(function (it) {
+      return '<span class="folder-chip' + (engineSel === it[0] ? " active" : "") + '" data-engine="' + it[0] + '">' + esc(it[1]) + '</span>';
+    }).join("");
+  }
+  function modelOf(r) {
+    var m = r.meta || {};
+    var e = m.engine || (RENDER_TYPE === "lipsync" ? "ltx" : "");
+    var label = m.model || ENGINES[e] || "";
+    return label ? { key: ENGINES[e] ? e : "other", label: label } : null;
+  }
+
   init();
   window.reloadRenderArchive = init;
 
@@ -97,9 +142,12 @@
 
   async function loadRenders() {
     var q = client.from("render_jobs")
-      .select("id,status,mode,prompt,result_url,result_mov_url,created_at,folder_id,is_public")
+      .select("id,status,mode,prompt,result_url,result_mov_url,created_at,folder_id,is_public,meta")
       .eq("user_id", user.id).eq("render_type", RENDER_TYPE).eq("status", "done");
     if (chs) q = chs.apply(q);
+    if (engineBar && engineSel !== "all") {
+      q = engineSel === "ltx" ? q.or("meta->>engine.eq.ltx,meta->>engine.is.null") : q.eq("meta->>engine", engineSel);
+    }
     q = q.order("created_at", { ascending: false });
     if (strip && !fullList) q = q.limit(RECENT_LIMIT);
 
@@ -112,7 +160,7 @@
       else if (selected !== "all") rows = rows.filter(function (r) { return r.folder_id === selected; });
     }
     if (!rows.length) {
-      setMsg((chs && chs.handle) ? "No videos of this character here yet." : fullList ? "Nothing in this view yet." : "No renders yet — your finished results will appear here automatically.");
+      setMsg((engineBar && engineSel !== "all") ? "No renders from " + (ENGINES[engineSel] || "this model") + " yet." : (chs && chs.handle) ? "No videos of this character here yet." : fullList ? "Nothing in this view yet." : "No renders yet — your finished results will appear here automatically.");
       return;
     }
     var html = rows.map(card).join("");
@@ -146,7 +194,9 @@
     var mp4 = bust(abs(r.result_url), key);
     var mov = r.result_mov_url ? bust(abs(r.result_mov_url), key) : null;
     var when = new Date(r.created_at).toLocaleString();
-    var kind = r.mode === "motion_transfer" ? "Motion transfer"
+    var mdl = modelOf(r);
+    var kind = RENDER_TYPE === "lipsync" || r.mode === "lipsync" ? "Lip sync"
+             : r.mode === "motion_transfer" ? "Motion transfer"
              : r.mode === "music_sync" ? "Music sync"
              : r.mode === "stitched" ? "Full sequence" : "Transition only";
     var moveSel = "";
@@ -158,6 +208,7 @@
     }
     return '<div class="archive-card" data-card="' + esc(r.id) + '">' +
       '<video src="' + mp4 + '" controls preload="metadata" playsinline class="archive-video"></video>' +
+      (mdl ? '<span class="ra-model m-' + mdl.key + '" title="Made with ' + esc(mdl.label) + '">' + esc(mdl.label) + '</span>' : '') +
       (r.prompt ? '<p class="archive-prompt">' + esc(r.prompt) + '</p>' : '') +
       '<p class="frame-res" style="margin:6px 0;">' + esc(when) + ' &middot; ' + kind + '</p>' + moveSel +
       '<div class="output-actions">' +

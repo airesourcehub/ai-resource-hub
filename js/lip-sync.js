@@ -27,7 +27,7 @@
   var dlMov = document.getElementById("lipDownloadMov");
 
   var currentUser = null, pollTimer = null, pollFails = 0, lastJobId = null;
-  var lipChar = "";
+  var lipChar = ""; var lastEngine = "ltx";
 
   async function loadChars() {
     var wrap = document.getElementById("lipCharsWrap"), row = document.getElementById("lipChars");
@@ -138,7 +138,8 @@
     if (lipChar) fd.append("character", lipChar);
     fd.append("audio", aud);
     fd.append("prompt", prompt);
-    fd.append("engine", getEngine());
+    lastEngine = getEngine();
+    fd.append("engine", lastEngine);
 
     var jobId;
     try {
@@ -188,7 +189,8 @@
     genBtn.disabled = false;
     if (cancelBtn) cancelBtn.style.display = "none";
     progress.style.display = "none";
-    setStatus("Lip sync ready.", "success");
+    var made = { ltx: "LTX 2", infinitetalk: "InfiniteTalk", s2v: "Wan 2.2 S2V" }[j.engine || lastEngine] || "";
+    setStatus("Lip sync ready" + (made ? " — made with " + made : "") + ".", "success");
     var cb = "v=" + Date.now();
     var mp4 = absUrl(j.result_url) + (absUrl(j.result_url).indexOf("?") >= 0 ? "&" : "?") + cb;
     var mov = j.result_mov_url ? absUrl(j.result_mov_url) + (absUrl(j.result_mov_url).indexOf("?") >= 0 ? "&" : "?") + cb : null;
