@@ -434,11 +434,26 @@
     }).join("");
     renderStrip();
   }
+  var TODS = { morning: "Morning", noon: "Noon", evening: "Evening", night: "Night" };
+  var genJobs = {};                 // scene index -> set job running
+  function setsHtml(i, loc) {
+    var sets = mv.sets || [];
+    if (!sets.length) return "";
+    return '<div class="mv-sets"><span class="mv-sets-l">Your scenes</span>' + sets.map(function (st) {
+      return '<button type="button" class="mv-set' + (loc.mode === "set" && loc.set_id === st.id ? " is-on" : "") + '" data-set="' + esc(st.id) + '" title="' + esc(st.prompt + (st.tod ? " · " + TODS[st.tod] : "")) + '">' +
+        '<img alt="" loading="lazy" src="' + esc(VT.abs(st.url)) + '" /><span>' + esc(st.prompt) + "</span></button>";
+    }).join("") + "</div>";
+  }
   function locHtml(i, loc) {
-    var m = loc.mode || "none";
+    var m = loc.mode || "none", sc = mv.scenes[i], job = genJobs[i];
     var tabs = '<div class="mv-loc-tabs">' + [["none", "No location"], ["place", "Find a place"], ["photo", "My photo"]].map(function (t) {
       return '<button type="button" data-loc="' + t[0] + '" class="' + (m === t[0] ? "is-on" : "") + '">' + t[1] + "</button>";
-    }).join("") + (i > 0 ? '<button type="button" data-loc="prev">Same as scene ' + i + "</button>" : "") + "</div>";
+    }).join("") + (i > 0 ? '<button type="button" data-loc="prev">Same as scene ' + i + "</button>" : "") +
+      '<span class="mv-gen"><button type="button" class="btn btn-primary btn-small" data-act="genset"' + (job ? " disabled" : "") + ">" + (job ? "Generating…" : "Generate scene") + "</button>" +
+      '<input type="text" class="mv-gen-q" maxlength="400" placeholder="e.g. Lagos, Africa at night with the candle torches lit" value="' + esc(sc._genq || "") + '" /></span></div>' +
+      '<div class="mv-tod"><span>Time of day</span>' + [["", "Any"]].concat(Object.keys(TODS).map(function (k) { return [k, TODS[k]]; })).map(function (t) {
+        return '<button type="button" data-tod="' + t[0] + '" class="' + ((sc.tod || "") === t[0] ? "is-on" : "") + '">' + t[1] + "</button>";
+      }).join("") + "</div>" + setsHtml(i, loc);
     var body = "";
     if (m === "place") {
       body = '<div class="mv-loc-search"><input type="text" class="mv-loc-q" placeholder="e.g. Ocean Drive, Miami Beach" value="' + esc(loc.query || "") + '" /><button type="button" class="btn btn-secondary btn-small" data-act="find">Find</button></div>' +
@@ -450,7 +465,7 @@
     } else if (m === "photo") {
       body = '<label class="vs-drop mv-loc-drop" data-kind="image"><input type="file" accept="image/*" class="mv-loc-file" /><span class="vs-drop-ui"><span class="vs-drop-txt"><strong>Upload a photo of the location</strong><small>Click or drop</small></span></span></label>';
     }
-    if (loc.photo_url) body += '<div class="mv-loc-chosen"><img alt="" src="' + esc(loc.photo_url) + '" /><span>' + esc(loc.photo_credit || (m === "photo" ? "Your photo" : "Reference photo")) + '</span><button type="button" class="btn btn-secondary btn-small" data-act="nophoto">Remove photo</button></div>';
+    if (loc.photo_url) body += '<div class="mv-loc-chosen"><img alt="" src="' + esc(VT.abs(loc.photo_url)) + '" /><span>' + esc(loc.photo_credit || (m === "photo" ? "Your photo" : "Reference photo")) + '</span><button type="button" class="btn btn-secondary btn-small" data-act="nophoto">' + (m === "set" ? "Remove" : "Remove photo") + "</button></div>";
     if (m === "place" && loc.name && !loc.photo_url) body += '<p class="frame-res" style="margin:4px 0 0;">No photo picked: the place is described in words only. Pick a photo above for a closer match.</p>';
     return '<div class="mv-loc"><span class="vs-label">Location</span>' + tabs + body + "</div>";
   }
@@ -529,12 +544,12 @@
     var lines = mv.scenes.map(function (s, i) {
       var ws = sceneWords(s), lyr = ws.map(function (x) { return x.w.w; }).join(" ");
       var sp = {}; ws.forEach(function (x) { sp[x.w.sp || "A"] = 1; });
-      var loc = s.location || {}; var place = loc.name || loc.query || (loc.mode === "photo" ? "(my own location photo)" : "");
+      var loc = s.location || {}; var place = loc.name || loc.query || (loc.mode === "photo" ? "(my own location photo)" : loc.mode === "set" ? (loc.photo_credit || "").replace(/^Generated scene: /, "") : "");
       return "Scene " + (i + 1) + " (" + VT.fmt(s.start, 0) + "–" + VT.fmt(s.end, 0) + ", " + (s.end - s.start).toFixed(0) + " s)" +
         (s.label ? " [" + s.label + "]" : "") + " — in it: " + (sceneCast(s).map(function (m) {
           return m.role === "artist" ? "Artist " + (m.sings || "A") : ROLES[m.role] + " (" + castName(m) + ")"; }).join(", ") || "nobody yet") +
         (Object.keys(sp).length > 1 ? " (" + Object.keys(sp).map(function (k) { return SPN[k]; }).join(", ") + " sing)" : "") +
-        (place ? " — location: " + place : "") + "\n   Lyrics: " + (lyr || "(no vocals)");
+        (place ? " — location: " + place : "") + (s.tod ? " — time of day: " + TODS[s.tod].toLowerCase() : "") + "\n   Lyrics: " + (lyr || "(no vocals)");
     }).join("\n");
     return "I'm making a music video for my song \"" + mv.title + "\" (" + (mv.format === "landscape" ? "16:9 wide" : "9:16 vertical") + ").\n" +
       (castMode() ? "Each scene has its own cast (artists sing; dancers, backup dancers and extras don't).\n" : "Artist A: " + nm(A) + (B.handle ? "\nArtist B: " + nm(B) : "") + "\n") +
@@ -597,6 +612,33 @@
         pollJob(id);
       } catch (e) { pollJob(id); }
     }, 3500);
+  }
+  async function genSet(i, text) {
+    text = (text || "").trim();
+    if (!text) { status("Describe the scene to generate, e.g. \u201cLagos, Africa at night with the candle torches lit\u201d.", "error"); return; }
+    var sc = mv.scenes[i]; sc._genq = text;
+    var fd = new FormData(); fd.append("prompt", text); fd.append("tod", sc.tod || "");
+    genJobs[i] = "starting"; after(i);
+    try {
+      var r = await fetch(VT.base() + "/music-videos/" + mv.id + "/sets", { method: "POST", headers: { Authorization: "Bearer " + await token() }, body: fd });
+      var d = await r.json(); if (!r.ok) throw new Error(d.detail || "HTTP " + r.status);
+      genJobs[i] = d.job_id; status("Generating the scene on your GPU…", "");
+      (function wait() { setTimeout(async function () {
+        try {
+          var j = await (await fetch(VT.base() + "/jobs/" + d.job_id, { headers: { Authorization: "Bearer " + await token() } })).json();
+          if (j.status === "done" || j.status === "error" || j.status === "cancelled") {
+            delete genJobs[i];
+            var rr = await client.from("music_videos").select("sets").eq("id", mv.id).maybeSingle();
+            if (rr.data) mv.sets = rr.data.sets || [];
+            var made = (mv.sets || []).filter(function (x) { return x.job === d.job_id; })[0];
+            if (made) { var s2 = mv.scenes[i]; if (s2 && s2.id === sc.id) { s2.location = { mode: "set", set_id: made.id, photo_url: made.url, photo_credit: "Generated scene: " + made.prompt }; save(); } status("Scene generated. It\u2019s under \u201cYour scenes\u201d in every scene.", "success"); }
+            else status("Couldn\u2019t generate the scene: " + (j.error || j.status), "error");
+            renderScenes(); loadAllPhotos(); return;
+          }
+          status("Generating the scene… " + (j.stage || ""), ""); wait();
+        } catch (x) { wait(); }
+      }, 2500); })();
+    } catch (e) { delete genJobs[i]; after(i); status("Couldn\u2019t start: " + e.message, "error"); }
   }
   async function refreshRow() {
     var r = await client.from("music_videos").select("renders,status,final_url,progress,error").eq("id", mv.id).maybeSingle();
@@ -721,6 +763,7 @@
     });
     var sc = $("mvScenes");
     sc.addEventListener("input", function (e) {
+      if (e.target.classList.contains("mv-gen-q")) { mv.scenes[+e.target.closest(".mv-scene").getAttribute("data-i")]._genq = e.target.value; return; }
       var card = e.target.closest(".mv-scene"); if (!card) return; var i = +card.getAttribute("data-i"), f = e.target.getAttribute("data-f");
       if (f && e.target.tagName !== "SELECT") { mv.scenes[i][f] = e.target.value; save(true); }
     });
@@ -746,7 +789,9 @@
       var card = e.target.closest(".mv-scene"), s = mv.scenes[+card.getAttribute("data-i")];
       s.cast[+e.target.closest(".mv-cast-row").getAttribute("data-ci")].desc = e.target.value; save(true);
     });
-    sc.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.classList.contains("mv-loc-q")) { e.preventDefault(); var i = +e.target.closest(".mv-scene").getAttribute("data-i"); mv.scenes[i].location = Object.assign({}, mv.scenes[i].location, { query: e.target.value }); findPlace(i, e.target.value); } });
+    sc.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && e.target.classList.contains("mv-gen-q")) { e.preventDefault(); genSet(+e.target.closest(".mv-scene").getAttribute("data-i"), e.target.value); return; }
+      if (e.key === "Enter" && e.target.classList.contains("mv-loc-q")) { e.preventDefault(); var i = +e.target.closest(".mv-scene").getAttribute("data-i"); mv.scenes[i].location = Object.assign({}, mv.scenes[i].location, { query: e.target.value }); findPlace(i, e.target.value); } });
     sc.addEventListener("click", function (e) {
       var card = e.target.closest(".mv-scene"); if (!card) return; var i = +card.getAttribute("data-i"), s = mv.scenes[i];
       var wbtn = e.target.closest(".mv-w");
@@ -758,6 +803,14 @@
       }
       var all = e.target.closest(".mv-sp-all");
       if (all && !all.disabled) { var v = all.getAttribute("data-sp"); sceneWords(s).forEach(function (x) { if (v) x.w.sp = v; else delete x.w.sp; }); saveLyrics(); after(i); drawWave(); return; }
+      var td = e.target.closest("[data-tod]");
+      if (td) { var tv = td.getAttribute("data-tod"); if (tv) s.tod = tv; else delete s.tod; save(); after(i); return; }
+      var stb = e.target.closest("[data-set]");
+      if (stb) {
+        var st = (mv.sets || []).filter(function (x) { return x.id === stb.getAttribute("data-set"); })[0];
+        if (st) { s.location = { mode: "set", set_id: st.id, photo_url: st.url, photo_credit: "Generated scene: " + st.prompt }; if (st.tod && !s.tod) s.tod = st.tod; save(); after(i); }
+        return;
+      }
       var lt = e.target.closest("[data-loc]");
       if (lt) {
         var m = lt.getAttribute("data-loc");
@@ -779,6 +832,7 @@
       else if (act === "cast-add") { s.cast = s.cast || []; s.cast.push(s.cast.some(function (m) { return m.role === "artist"; }) ? { handle: "", role: "dancer" } : { handle: "", role: "artist", sings: "A" }); save(); after(i); }
       else if (act === "cast-del") { s.cast.splice(+e.target.closest(".mv-cast-row").getAttribute("data-ci"), 1); save(); after(i); }
       else if (act === "cast-copy") { s.cast = JSON.parse(JSON.stringify(mv.scenes[i - 1].cast || [])); save(); after(i); }
+      else if (act === "genset") genSet(i, (card.querySelector(".mv-gen-q") || {}).value || "");
       else if (act === "noframe") { delete s.frame_url; save(); after(i); }
       else if (act === "still") render(String(i), "still", false);
       else if (act === "video") render(String(i), "all", false);

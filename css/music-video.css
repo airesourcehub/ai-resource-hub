@@ -120,3 +120,19 @@
 .mv-hist button:hover:not(:disabled) { border-color: var(--color-accent); color: var(--color-accent); }
 .mv-hist button:disabled { opacity: .3; cursor: default; }
 .mv-hist-tl { margin-left: 6px; }
+
+/* time of day, generate scene, saved scenes */
+.mv-loc-tabs { align-items: center; }
+.mv-gen { display: inline-flex; gap: 6px; align-items: center; flex: 1 1 320px; min-width: 260px; margin-left: 8px; }
+.mv-gen input { flex: 1; min-width: 160px; padding: 5px 10px; font-size: .84rem; }
+.mv-gen .btn { white-space: nowrap; }
+.mv-tod { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .82rem; color: var(--color-text-muted); }
+.mv-tod > span { margin-right: 4px; }
+.mv-tod button { padding: 3px 11px; border-radius: 999px; border: 1px solid var(--color-border); background: transparent; color: var(--color-text); font: inherit; font-size: .8rem; cursor: pointer; }
+.mv-tod button.is-on { border-color: var(--color-accent); background: var(--color-accent-soft, rgba(34,197,94,.14)); }
+.mv-sets { display: flex; gap: 8px; align-items: stretch; overflow-x: auto; padding-bottom: 2px; }
+.mv-sets-l { flex: 0 0 auto; align-self: center; font-size: .8rem; color: var(--color-text-muted); }
+.mv-set { flex: 0 0 auto; width: 108px; padding: 0; border: 2px solid transparent; border-radius: 10px; overflow: hidden; background: var(--color-surface-2); cursor: pointer; display: flex; flex-direction: column; text-align: left; color: var(--color-text); }
+.mv-set img { width: 100%; height: 64px; object-fit: cover; display: block; }
+.mv-set span { font-size: .68rem; padding: 3px 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mv-set.is-on { border-color: var(--color-accent); }
