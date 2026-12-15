@@ -80,7 +80,7 @@
   }
   function scenesFromTrack(t) {
     var segs = (t.splits && t.splits.length) ? t.splits : VT.segmentsFrom([], t.duration);
-    return segs.map(function (s) { return { start: +s.start, end: +s.end, label: s.label || "", prompt: "", shot: "performance", engine: "auto", who: null, location: { mode: "none" } }; });
+    return segs.map(function (s) { return { id: newId(), start: +s.start, end: +s.end, label: s.label || "", prompt: "", shot: "performance", engine: "auto", who: null, location: { mode: "none" } }; });
   }
   async function openMV(id, sceneIdx) {
     var r = await client.from("music_videos").select("*").eq("id", id).maybeSingle();
@@ -88,6 +88,9 @@
     mv = r.data; mv.renders = mv.renders || {}; mv.artists = mv.artists && mv.artists.length ? mv.artists : [{ key: "A" }];
     track = mv.track_id ? (trackById(mv.track_id) || await VT.get(client, mv.track_id)) : null;
     if (!mv.scenes || !mv.scenes.length) { mv.scenes = track ? scenesFromTrack(track) : []; save(); }
+    var gaveIds = false; mv.scenes.forEach(function (sc) { if (!sc.id) { sc.id = newId(); gaveIds = true; } });
+    if (gaveIds) save();
+    histReset();
     history.replaceState(null, "", "music-video.html?id=" + id);
     renderList(); fillSettings();
     $("mvEmpty").hidden = true; $("mvView").hidden = false; $("mvSettings").hidden = false;
@@ -143,6 +146,8 @@
   }
 
   // ------------------------------------------------------------- cast: the main artists for the whole video, or a cast per scene
+  var UNDO_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
+  var REDO_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>';
   var ROLES = { artist: "Artist (sings)", dancer: "Dancer", backup: "Backup dancer", extra: "Extra" };
   function castMode() { return mv && mv.cast_mode === "scene"; }
   function mainCast(s) {
@@ -226,6 +231,89 @@
     if (mv.status === "rendering") { status("Wait for the render to finish before changing the scenes.", "error"); return false; }
     return true;
   }
+  // ------------------------------------------------------------- undo / redo: one history for the timeline (cuts), one per scene (its contents)
+  function newId() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); }
+  var H = {}, TL = { undo: [], redo: [] }, ghosts = {}, histT = null, HMAX = 100;
+  function histReset() { H = {}; TL = { undo: [], redo: [] }; ghosts = {}; histCommit(); updateTlButtons(); }
+  function sceneMarks(sc) {
+    var o = {}; if (!track || !track.lyrics || !track.lyrics.words) return o;
+    track.lyrics.words.forEach(function (w, k) { var m = (w.s + w.e) / 2; if (m >= sc.start && m < sc.end) o[k] = w.sp || ""; });
+    return o;
+  }
+  function sceneState(sc) {           // everything that belongs to the scene itself; its times belong to the timeline
+    var c = {};
+    Object.keys(sc).forEach(function (k) { if (k !== "id" && k !== "start" && k !== "end" && k.charAt(0) !== "_") c[k] = sc[k]; });
+    c.__marks = sceneMarks(sc);
+    return JSON.stringify(c);
+  }
+  function histCommit() {
+    clearTimeout(histT); if (!mv) return;
+    mv.scenes.forEach(function (sc) {
+      var h = H[sc.id] || (H[sc.id] = { undo: [], redo: [], last: null }), cur = sceneState(sc);
+      if (h.last === null) { h.last = cur; return; }
+      if (cur !== h.last) { h.undo.push(h.last); if (h.undo.length > HMAX) h.undo.shift(); h.redo = []; h.last = cur; }
+    });
+    updateSceneButtons();
+  }
+  function histSoon() { clearTimeout(histT); histT = setTimeout(histCommit, 700); }
+  function applySceneState(sc, json) {
+    var c = JSON.parse(json), marks = c.__marks || {}; delete c.__marks;
+    Object.keys(sc).forEach(function (k) { if (k !== "id" && k !== "start" && k !== "end" && k.charAt(0) !== "_") delete sc[k]; });
+    Object.assign(sc, c);
+    var ws = track && track.lyrics && track.lyrics.words, touched = false;
+    if (ws) Object.keys(marks).forEach(function (k) { var w = ws[+k]; if (!w) return; var v = marks[k]; if ((w.sp || "") !== v) { touched = true; if (v) w.sp = v; else delete w.sp; } });
+    return touched;
+  }
+  function sceneUndo(i, redo) {
+    histCommit();
+    var sc = mv.scenes[i], h = H[sc.id]; if (!h) return;
+    var from = redo ? h.redo : h.undo, to = redo ? h.undo : h.redo;
+    if (!from.length) return;
+    to.push(h.last); var st = from.pop(); h.last = st;
+    var marksChanged = applySceneState(sc, st);
+    if (marksChanged) saveLyricsNow();
+    save(); after(i); drawWave();
+    status((redo ? "Redid" : "Undid") + " a change in scene " + (i + 1) + ".", "");
+  }
+  function updateSceneButtons() {
+    Array.prototype.forEach.call(document.querySelectorAll(".mv-scene"), function (card) {
+      var sc = mv.scenes[+card.getAttribute("data-i")], h = sc && H[sc.id];
+      var u = card.querySelector('[data-act="undo"]'), r = card.querySelector('[data-act="redo"]');
+      if (u) u.disabled = !(h && h.undo.length); if (r) r.disabled = !(h && h.redo.length);
+    });
+  }
+  // timeline: which scenes exist and where they start and end (contents follow the scene by its id)
+  function tlSnap() {
+    var byId = {};
+    mv.scenes.forEach(function (sc, k) { if (mv.renders[String(k)]) byId[sc.id] = JSON.parse(JSON.stringify(mv.renders[String(k)])); });
+    return { list: mv.scenes.map(function (sc) { return { id: sc.id, start: sc.start, end: sc.end }; }), renders: byId };
+  }
+  function tlRemember() { mv.scenes.forEach(function (sc) { ghosts[sc.id] = JSON.parse(JSON.stringify(sc)); }); }
+  function tlPush(snap) { histCommit(); TL.undo.push(snap || tlSnap()); if (TL.undo.length > HMAX) TL.undo.shift(); TL.redo = []; tlRemember(); updateTlButtons(); }
+  function tlApply(snap) {
+    tlRemember();
+    var cur = {}, curR = {};
+    mv.scenes.forEach(function (sc, k) { cur[sc.id] = sc; curR[sc.id] = mv.renders[String(k)]; });
+    var renders = {};
+    mv.scenes = snap.list.map(function (e, k) {
+      var sc = cur[e.id] || JSON.parse(JSON.stringify(ghosts[e.id] || { id: e.id, prompt: "", shot: "performance", engine: "auto", location: { mode: "none" } }));
+      var same = cur[e.id] && Math.abs(sc.start - e.start) < 0.001 && Math.abs(sc.end - e.end) < 0.001;
+      sc.start = e.start; sc.end = e.end;
+      var R = same ? curR[e.id] : snap.renders[e.id];
+      if (R) renders[String(k)] = R;
+      return sc;
+    });
+    mv.renders = renders; mv._rendersDirty = true;
+    edited();
+  }
+  function tlUndo(redo) {
+    if (!editable()) return;
+    var from = redo ? TL.redo : TL.undo, to = redo ? TL.undo : TL.redo;
+    if (!from.length) return;
+    to.push(tlSnap()); tlApply(from.pop()); updateTlButtons();
+    status((redo ? "Redid" : "Undid") + " a timeline change.", "");
+  }
+  function updateTlButtons() { var u = $("mvTlUndo"), r = $("mvTlRedo"); if (u) u.disabled = !TL.undo.length; if (r) r.disabled = !TL.redo.length; }
   function dropVideo(k) { var R = mv.renders[String(k)]; if (R && R.video_url) { delete R.video_url; R.status = R.still_url ? "still" : ""; mv._rendersDirty = true; } }
   function shiftRenders(from, by) {       // re-key renders after scenes are added or removed
     var out = {};
@@ -236,7 +324,8 @@
     var i = mv.scenes.findIndex(function (s) { return t > s.start && t < s.end; }); if (i < 0) return;
     var s = mv.scenes[i];
     if (t - s.start < MIN_SCENE || s.end - t < MIN_SCENE) { status("Too close to another cut.", "error"); return; }
-    var n = JSON.parse(JSON.stringify(s)); n.start = +t.toFixed(3); n.label = ""; delete n.frame_url;
+    tlPush();
+    var n = JSON.parse(JSON.stringify(s)); n.id = newId(); n.start = +t.toFixed(3); n.label = ""; delete n.frame_url;
     s.end = +t.toFixed(3);
     shiftRenders(i + 1, 1);
     if (mv.renders[String(i)]) { var st = mv.renders[String(i)].still_url; dropVideo(i); if (st) mv.renders[String(i + 1)] = { still_url: st, status: "still" }; }
@@ -248,15 +337,19 @@
     var a = mv.scenes[k], b = mv.scenes[k + 1]; if (!b) return;
     var hasStuff = (b.prompt || "").trim() || (b.cast || []).length && JSON.stringify(b.cast) !== JSON.stringify(a.cast) || b.frame_url || (b.location && b.location.mode !== "none" && JSON.stringify(b.location) !== JSON.stringify(a.location));
     if (hasStuff && !confirm("Remove the cut between scene " + (k + 1) + " and scene " + (k + 2) + "? Scene " + (k + 2) + "\u2019s prompt, cast and location are dropped; scene " + (k + 1) + "\u2019s are kept.")) return;
+    tlPush();
     a.end = b.end; mv.scenes.splice(k + 1, 1);
     delete mv.renders[String(k + 1)]; shiftRenders(k + 2, -1); dropVideo(k);
     mv._sel = k; status("Merged into scene " + (k + 1) + ".", "success");
     edited();
   }
-  function edited() { mv._rendersDirty = true; save(); renderScenes(); loadAllPhotos(); drawWave(); }
+  function edited() { mv._rendersDirty = true; histRebase(); save(); renderScenes(); loadAllPhotos(); drawWave(); }
+  function histRebase() {            // a timeline change moves words between scenes: that's not a change inside a scene
+    mv.scenes.forEach(function (sc) { var h = H[sc.id] || (H[sc.id] = { undo: [], redo: [], last: null }); h.last = sceneState(sc); });
+  }
   function startCutDrag(k, el, e) {
     if (!editable()) return;
-    cutDrag = { k: k, el: el, t0: mv.scenes[k].end, moved: false };
+    cutDrag = { k: k, el: el, t0: mv.scenes[k].end, moved: false, snap: tlSnap() };
     try { el.setPointerCapture(e.pointerId); } catch (x) {}
     e.preventDefault();
   }
@@ -270,7 +363,7 @@
   function endCutDrag() {
     if (!cutDrag) return;
     var d = cutDrag; cutDrag = null;
-    if (d.moved) { justDragged = true; setTimeout(function () { justDragged = false; }, 50); dropVideo(d.k); dropVideo(d.k + 1); edited(); }
+    if (d.moved) { tlPush(d.snap); justDragged = true; setTimeout(function () { justDragged = false; }, 50); dropVideo(d.k); dropVideo(d.k + 1); edited(); }
   }
   function renderSong() {
     var el = $("mvSongInfo");
@@ -317,7 +410,9 @@
         '<div class="mv-scene-head"><span class="mv-n">Scene ' + (i + 1) + '</span>' +
           '<input class="mv-label" data-f="label" maxlength="60" placeholder="Name (e.g. Hook)" value="' + esc(s.label || "") + '" />' +
           '<span class="mv-time">' + VT.fmt(s.start) + " – " + VT.fmt(s.end) + " <small>(" + len.toFixed(1) + " s)</small></span>" +
-          '<button type="button" class="btn btn-secondary btn-small" data-act="play">▶</button>' + stat + "</div>" +
+          '<button type="button" class="btn btn-secondary btn-small" data-act="play">▶</button>' + stat +
+          '<span class="mv-hist" title="Undo / redo changes in this scene only"><button type="button" data-act="undo" aria-label="Undo in scene ' + (i + 1) + '"' + (H[s.id] && H[s.id].undo.length ? "" : " disabled") + '>' + UNDO_SVG + '</button>' +
+          '<button type="button" data-act="redo" aria-label="Redo in scene ' + (i + 1) + '"' + (H[s.id] && H[s.id].redo.length ? "" : " disabled") + '>' + REDO_SVG + "</button></span></div>" +
         '<div class="mv-scene-body"><div class="mv-col">' +
           '<div class="mv-words">' + chips + "</div>" +
           (ws.length ? '<div class="mv-sp-tools"><span>Who sings:</span>' + ["A", "B", "AB"].map(function (k) {
@@ -514,7 +609,7 @@
   }
 
   // ------------------------------------------------------------- saving
-  function save(soon) { if (!mv) return; $("mvSaved").textContent = "Saving…"; clearTimeout(saveT); saveT = setTimeout(saveNow, soon ? 900 : 300); }
+  function save(soon) { if (!mv) return; histSoon(); $("mvSaved").textContent = "Saving…"; clearTimeout(saveT); saveT = setTimeout(saveNow, soon ? 900 : 300); }
   async function saveNow() {
     clearTimeout(saveT); if (!mv) return;
     var body = { title: mv.title, format: mv.format, engine: mv.engine, master_prompt: mv.master_prompt || "",
@@ -523,7 +618,9 @@
     var r = await client.from("music_videos").update(body).eq("id", mv.id);
     $("mvSaved").textContent = r.error ? "Couldn’t save: " + r.error.message : "Saved";
   }
+  function saveLyricsNow() { clearTimeout(lyrT); if (track && track.lyrics) client.from("vocal_tracks").update({ lyrics: track.lyrics }).eq("id", track.id); }
   function saveLyrics() {
+    histSoon();
     clearTimeout(lyrT);
     lyrT = setTimeout(async function () { if (track && track.lyrics) await client.from("vocal_tracks").update({ lyrics: track.lyrics }).eq("id", track.id); }, 600);
   }
@@ -558,8 +655,9 @@
     $("mvBuildFinal").addEventListener("click", function () { render("none", "all", true); });
     $("mvResplit").addEventListener("click", function () {
       if (!track || !confirm("Rebuild the scenes from the track’s current pieces? Scene prompts and locations are kept for pieces that start at the same time.")) return;
+      tlPush();
       var old = mv.scenes; mv.scenes = scenesFromTrack(track).map(function (n) { var o = old.filter(function (x) { return Math.abs(x.start - n.start) < 0.05; })[0]; return o ? Object.assign({}, o, { start: n.start, end: n.end }) : n; });
-      mv.renders = {}; save(); renderScenes(); loadAllPhotos(); drawWave();
+      mv.renders = {}; mv._rendersDirty = true; save(); renderScenes(); loadAllPhotos(); drawWave();
     });
     $("mvDelete").addEventListener("click", async function () {
       if (!mv || !confirm("Delete “" + mv.title + "”? Rendered scene clips stay in My lip syncs.")) return;
@@ -579,6 +677,8 @@
         }, 2500); })();
       } catch (e) { this.disabled = false; this.textContent = "Transcribe vocals"; status("Couldn’t transcribe: " + e.message, "error"); }
     });
+    $("mvTlUndo").addEventListener("click", function () { tlUndo(false); });
+    $("mvTlRedo").addEventListener("click", function () { tlUndo(true); });
     $("mvPlay").addEventListener("click", function () { if (!buf) return; if (player.playing) player.stop(); else player.play(buf, 0, null); });
     player.onend = function () { drawWave(); };
     (function tick() { if (player.playing) { drawWave(); $("mvTime").textContent = VT.fmt(player.position()); } requestAnimationFrame(tick); })();
@@ -671,6 +771,7 @@
       var ph = e.target.closest(".mv-photo");
       if (ph) { var box = ph.closest(".mv-photos"), p = box._list[+ph.getAttribute("data-k")]; s.location = Object.assign({}, s.location, { photo_url: p.url, photo_thumb: p.thumb, photo_credit: p.credit, photo_page: p.page }); save(); after(i); return; }
       var act = e.target.closest("[data-act]"); act = act && act.getAttribute("data-act");
+      if (act === "undo" || act === "redo") { sceneUndo(i, act === "redo"); return; }
       if (act === "find") { var q = card.querySelector(".mv-loc-q").value.trim(); if (q) { s.location = Object.assign({}, s.location, { query: q }); findPlace(i, q); } }
       else if (act === "nophoto") { delete s.location.photo_url; delete s.location.photo_thumb; delete s.location.photo_credit; delete s.location.photo_page; if (s.location.mode === "photo") s.location = { mode: "none" }; save(); after(i); }
       else if (act === "play") { if (!buf) return; if (player.playing) player.stop(); else { mv._sel = i; player.play(buf, s.start, s.end); } }
