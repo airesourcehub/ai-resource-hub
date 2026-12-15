@@ -22,7 +22,7 @@
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/video.css" />
 <link rel="stylesheet" href="css/vocal-splitter.css?v=20261215d" />
-<link rel="stylesheet" href="css/music-video.css?v=20261215e" />
+<link rel="stylesheet" href="css/music-video.css?v=20261215f" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
 <style>.lip-chars-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.lip-char{display:flex;align-items:center;gap:8px;padding:5px 12px 5px 5px;border-radius:999px;border:1px solid var(--color-border);background:none;color:inherit;font:inherit;cursor:pointer}.lip-char img{width:30px;height:30px;border-radius:50%;object-fit:cover}.lip-char.is-on{border-color:var(--color-accent);background:var(--color-accent-soft)}</style>
@@ -71,10 +71,11 @@
           <div class="field"><span class="vs-label">Format</span>
             <label class="blend-radio"><input name="mvFormat" type="radio" value="portrait"/> Vertical 9:16</label>
             <label class="blend-radio"><input name="mvFormat" type="radio" value="landscape"/> Wide 16:9</label></div>
-          <div class="field"><span class="vs-label">Artists</span>
+          <div class="field mv-artists" id="mvArtists"><span class="vs-label">Main artists <small>(every scene, unless you cast scenes one by one)</small></span>
+            <div class="info-banner mv-cast-note" id="mvCastNote" hidden>You're casting each scene, so these are off. <button type="button" class="btn btn-secondary btn-small" id="mvCastBack">Use the main artists again</button></div>
             <div class="mv-art"><span class="mv-art-thumb is-empty" id="mvArtThumbA"></span><div><b class="sp-tag sp-A">A</b><select id="mvArtA"></select><textarea id="mvArtDescA" rows="2" hidden placeholder="Describe them: look, hair, outfit"></textarea></div></div>
             <div class="mv-art"><span class="mv-art-thumb is-empty" id="mvArtThumbB"></span><div><b class="sp-tag sp-B">B</b><select id="mvArtB"></select><textarea id="mvArtDescB" rows="2" hidden placeholder="Describe them: look, hair, outfit"></textarea></div></div>
-            <p class="frame-res" style="margin:4px 0 0;">For a duet, pick Artist B, then mark who sings each word in the scenes.</p></div>
+            <p class="frame-res" style="margin:4px 0 0;">For a duet, pick Artist B, then mark who sings each word. For dancers, extras or different people per scene, use "+ Cast this scene" on a scene.</p></div>
           <div class="field"><span class="vs-label">Full song <small>(beat + vocals, for the final cut)</small></span>
             <label class="vs-drop" data-kind="audio"><input accept="audio/*,.wav,.mp3,.m4a,.flac" id="mvSongFile" type="file"/><span class="vs-drop-ui"><span class="vs-drop-txt"><strong>Upload the full song</strong><small>It's lined up with the acapella automatically</small></span></span><span class="vs-drop-file" aria-live="polite"></span></label>
             <p class="frame-res" id="mvSongInfo" style="margin:6px 0 0;"></p></div>
@@ -110,7 +111,7 @@
       <div class="mv-final" id="mvFinalWrap" hidden><video id="mvFinalVideo" controls playsinline preload="metadata"></video><div class="output-actions"><a class="btn btn-primary btn-small" id="mvFinalDl" download>Download music video</a></div></div>
       <div class="vsp-transport"><button type="button" class="btn btn-primary btn-small" id="mvPlay">▶ Play</button><span class="vsp-time" id="mvTime"></span>
         <span class="mv-legend"><b class="sp-tag sp-A">A</b> Artist A <b class="sp-tag sp-B">B</b> Artist B <b class="sp-tag sp-AB">Both</b> together</span></div>
-      <div class="vsp-wave-wrap"><canvas id="mvWave" class="vsp-wave mv-wave"></canvas><div class="frame-res" id="mvWaveMsg"></div></div>
+      <div class="vsp-wave-wrap mv-timeline"><div class="mv-strip" id="mvStrip" aria-label="Scenes"></div><canvas id="mvWave" class="vsp-wave mv-wave"></canvas><div class="frame-res" id="mvWaveMsg"></div></div>
       <div class="info-banner mv-lyr-banner" id="mvLyrBanner" hidden>No lyrics on this track yet. Lyrics let you mark who sings what and make the scene prompts match the song.
         <button type="button" class="btn btn-primary btn-small" id="mvTranscribe">Transcribe vocals</button> <a href="vocal-splitter.html" class="btn btn-secondary btn-small">or paste lyrics in Vocal Splitter</a></div>
       <p class="frame-res">Click a word to set who sings it (A → B → both → unmarked). Unmarked words count as Artist A.</p>
@@ -147,7 +148,7 @@
 <script src="js/render-status.js"></script>
 <script src="js/cloudinary-config.js"></script>
 <script src="js/vocal-tracks.js?v=20261215d"></script>
-<script src="js/music-video.js?v=20261215e"></script>
+<script src="js/music-video.js?v=20261215f"></script>
 <script src="js/char-sort.js?v=20261210c"></script>
 <script src="js/render-archive.js?v=20261215a"></script>
 <script src="js/file-thumb.js"></script>

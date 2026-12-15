@@ -98,7 +98,7 @@
     renderFinal(); renderScenes();
     buf = null; peaks = null; hp = null;
     if (track) {
-      try { buf = await VT.decode(VT.abs(track.preview_url)); peaks = VT.peaks(buf, 1400); hp = VT.hiPeaks(buf, 0.004); drawWave(); }
+      try { buf = await VT.decode(VT.abs(track.preview_url)); peaks = VT.peaks(buf, 1400); hp = VT.hiPeaks(buf, 0.004); drawWave(); renderStrip(); }
       catch (e) { $("mvWaveMsg").textContent = "Couldn’t load the audio from your GPU. Is the render PC on?"; }
     }
     if (sceneIdx >= 0 && !isNaN(sceneIdx)) { var c = document.querySelector('.mv-scene[data-i="' + sceneIdx + '"]'); if (c) { c.classList.add("is-flash"); c.scrollIntoView({ block: "center", behavior: "smooth" }); } }
@@ -106,8 +106,8 @@
   }
 
   // ------------------------------------------------------------- left panel settings
-  function charOptions(sel, allowNone) {
-    var o = allowNone ? '<option value="">— none —</option>' : '<option value=""' + (sel ? "" : " selected") + '>— pick the artist —</option>';
+  function charOptions(sel, allowNone, ph) {
+    var o = allowNone ? '<option value="">— none —</option>' : '<option value=""' + (sel ? "" : " selected") + '>' + (ph || "— pick the artist —") + '</option>';
     o += chars.map(function (c) { return '<option value="' + esc(c.handle) + '"' + (sel === c.handle ? " selected" : "") + ">@" + esc(c.handle) + (c.name && c.name !== c.handle ? " · " + esc(c.name) : "") + "</option>"; }).join("");
     o += '<option value="__orig"' + (sel === "__orig" ? " selected" : "") + ">An original person (describe them)</option>";
     return o;
@@ -127,13 +127,80 @@
       $("mvArt" + k).innerHTML = charOptions(a.handle || "", k === "B");
       $("mvArtDesc" + k).value = a.desc || ""; $("mvArtDesc" + k).hidden = a.handle !== "__orig";
       thumb(k);
+      $("mvArt" + k).disabled = castMode(); $("mvArtDesc" + k).disabled = castMode();
     });
+    $("mvArtists").classList.toggle("is-off", castMode());
+    $("mvCastNote").hidden = !castMode();
     renderSong();
   }
+  function charThumb(handle) {
+    var c = handle && chars.filter(function (x) { return x.handle === handle; })[0];
+    return c && c.thumb ? (/^https?:/.test(c.thumb) ? c.thumb : VT.base() + (c.thumb.charAt(0) === "/" ? "" : "/") + c.thumb) : "";
+  }
   function thumb(k) {
-    var a = artist(k), c = a && chars.filter(function (x) { return x.handle === a.handle; })[0], el = $("mvArtThumb" + k);
-    var t = c && c.thumb ? (/^https?:/.test(c.thumb) ? c.thumb : VT.base() + (c.thumb.charAt(0) === "/" ? "" : "/") + c.thumb) : "";
+    var a = artist(k), el = $("mvArtThumb" + k), t = charThumb(a && a.handle);
     el.style.backgroundImage = t ? "url('" + t + "')" : ""; el.classList.toggle("is-empty", !t);
+  }
+
+  // ------------------------------------------------------------- cast: the main artists for the whole video, or a cast per scene
+  var ROLES = { artist: "Artist (sings)", dancer: "Dancer", backup: "Backup dancer", extra: "Extra" };
+  function castMode() { return mv && mv.cast_mode === "scene"; }
+  function mainCast(s) {
+    return who(s).map(function (k) { var a = artist(k); return a && a.handle ? { handle: a.handle, desc: a.desc || "", role: "artist", sings: k } : null; }).filter(Boolean);
+  }
+  function sceneCast(s) { return castMode() ? (s.cast || []) : mainCast(s); }
+  function singers(s) {
+    var o = {}; sceneCast(s).forEach(function (m) { if (m.role === "artist" && m.handle) o[m.sings || "A"] = 1; });
+    return o;
+  }
+  function hasBIn(s) { return castMode() ? !!singers(s).B : !!(artist("B") && artist("B").handle); }
+  function castName(m) { return m.handle === "__orig" ? (m.desc || "an original person") : m.handle ? "@" + m.handle : "(nobody picked)"; }
+  function startSceneCast() {
+    mv.scenes.forEach(function (s) { s.cast = mainCast(s).map(function (m) { return Object.assign({}, m); }); });
+    mv.cast_mode = "scene"; save(); fillSettings();
+  }
+  function castHtml(i, s) {
+    if (!castMode()) {
+      var w = who(s), hasB = hasBIn(s);
+      return '<div class="mv-cast"><span class="vs-label">Cast</span><div class="mv-row">' +
+        '<span class="mv-who"><label><input type="checkbox" data-who="A"' + (w.indexOf("A") >= 0 ? " checked" : "") + " /> A " + esc(artist("A") && artist("A").handle ? castName(artist("A")) : "") + "</label>" +
+        '<label><input type="checkbox" data-who="B"' + (w.indexOf("B") >= 0 ? " checked" : "") + (hasB ? "" : " disabled") + " /> B " + esc(hasB ? castName(artist("B")) : "") + "</label></span>" +
+        '<button type="button" class="btn btn-secondary btn-small" data-act="cast-start">+ Cast this scene (artists, dancers, extras)</button></div></div>';
+    }
+    var rows = (s.cast || []).map(function (m, j) {
+      var t = charThumb(m.handle);
+      return '<div class="mv-cast-row" data-ci="' + j + '"><span class="mv-art-thumb' + (t ? "" : " is-empty") + '"' + (t ? ' style="background-image:url(\'' + esc(t) + '\')"' : "") + "></span>" +
+        '<select data-cf="handle">' + charOptions(m.handle || "", false, "— pick someone —") + "</select>" +
+        '<select data-cf="role">' + Object.keys(ROLES).map(function (r) { return '<option value="' + r + '"' + (m.role === r ? " selected" : "") + ">" + ROLES[r] + "</option>"; }).join("") + "</select>" +
+        (m.role === "artist" ? '<select data-cf="sings" title="Which lyric marks this person sings">' + ["A", "B"].map(function (k) { return '<option value="' + k + '"' + ((m.sings || "A") === k ? " selected" : "") + ">Sings " + k + "</option>"; }).join("") + "</select>" : "") +
+        '<button type="button" class="mv-cast-del" data-act="cast-del" aria-label="Remove">✕</button>' +
+        (m.handle === "__orig" ? '<input type="text" data-cf="desc" maxlength="300" placeholder="Describe them: look, hair, outfit" value="' + esc(m.desc || "") + '" />' : "") + "</div>";
+    }).join("");
+    return '<div class="mv-cast"><span class="vs-label">Cast <small>(' + (s.cast || []).length + ")</small></span>" + (rows || '<p class="frame-res" style="margin:0;">Nobody in this scene yet.</p>') +
+      '<div class="mv-cast-act"><button type="button" class="btn btn-secondary btn-small" data-act="cast-add">+ Add person</button>' +
+      (i > 0 ? '<button type="button" class="btn btn-secondary btn-small" data-act="cast-copy">Same cast as scene ' + i + "</button>" : "") + "</div></div>";
+  }
+
+  // ------------------------------------------------------------- scene frames: the strip over the waveform + each scene's preview
+  function frameOf(i) {
+    var s = mv.scenes[i], R = mv.renders[String(i)] || {};
+    if (s.frame_url && R.frame_src !== s.frame_url) return s.frame_url;
+    return R.still_url ? VT.abs(R.still_url) : (s.frame_url || "");
+  }
+  function placeholder(i, big) {
+    var s = mv.scenes[i];
+    return '<div class="mv-ph' + (big ? " is-big" : "") + '" style="--ph:' + ((i * 47) % 360) + '"><b>' + (i + 1) + "</b>" +
+      (big ? "<span>" + esc(s.label || "Scene " + (i + 1)) + "</span><small>No frame yet: make one, or use your own image</small>" : (s.label ? "<span>" + esc(s.label) + "</span>" : "")) + "</div>";
+  }
+  function renderStrip() {
+    var el = $("mvStrip"); if (!el || !mv) return;
+    var dur = buf ? buf.duration : (track && track.duration) || (mv.scenes.length ? mv.scenes[mv.scenes.length - 1].end : 1);
+    el.innerHTML = mv.scenes.map(function (s, i) {
+      var f = frameOf(i), R = mv.renders[String(i)] || {};
+      return '<button type="button" class="mv-tile' + (mv._sel === i ? " is-on" : "") + (R.status === "working" ? " is-busy" : "") + '" data-i="' + i + '" style="left:' + (s.start / dur * 100) + "%;width:" + ((s.end - s.start) / dur * 100) + '%" title="Scene ' + (i + 1) + (s.label ? ": " + esc(s.label) : "") + '">' +
+        (f ? '<img alt="" loading="lazy" src="' + esc(f) + '" /><b class="mv-tile-n">' + (i + 1) + "</b>" : placeholder(i)) +
+        (R.video_url ? '<span class="mv-tile-v">▶</span>' : "") + "</button>";
+    }).join("");
   }
   function renderSong() {
     var el = $("mvSongInfo");
@@ -164,18 +231,18 @@
   }
   function who(s) { return s.who && s.who.length ? s.who : autoWho(s); }
   function renderScenes() {
-    var el = $("mvScenes"), hasB = !!(artist("B") && artist("B").handle);
+    var el = $("mvScenes");
     if (!track) { el.innerHTML = '<p class="frame-res">This music video’s track was deleted.</p>'; return; }
     var noLyr = !(track.lyrics && track.lyrics.words && track.lyrics.words.length);
     $("mvLyrBanner").hidden = !noLyr;
     el.innerHTML = mv.scenes.map(function (s, i) {
-      var R = mv.renders[String(i)] || {}, ws = sceneWords(s), len = s.end - s.start, w = who(s), loc = s.location || { mode: "none" };
+      var R = mv.renders[String(i)] || {}, ws = sceneWords(s), len = s.end - s.start, loc = s.location || { mode: "none" }, hasB = hasBIn(s), f = frameOf(i);
       var chips = ws.length ? ws.map(function (x) {
         return '<button type="button" class="mv-w sp-' + (x.w.sp || "none") + '" data-k="' + x.k + '" title="Click: who sings this word">' + esc(x.w.w) + "</button>";
       }).join("") : '<span class="frame-res" style="margin:0;">' + (noLyr ? "No lyrics yet." : "No words in this scene.") + "</span>";
       var stat = R.status ? '<span class="vsp-chip m-' + ({ done: "dry", working: "processing", queued: "processing", error: "error" }[R.status] || "raw") + '">' + esc({ done: "Rendered", working: "Rendering…", queued: "Queued", error: "Failed", still: "First frame ready" }[R.status] || R.status) + "</span>" : "";
-      var prev = R.video_url ? '<video src="' + esc(VT.abs(R.video_url)) + '" controls playsinline preload="metadata"></video>'
-               : R.still_url ? '<img alt="First frame" src="' + esc(VT.abs(R.still_url)) + '" />' : '<div class="mv-prev-empty">No preview yet</div>';
+      var prev = R.video_url ? '<video src="' + esc(VT.abs(R.video_url)) + '"' + (f ? ' poster="' + esc(f) + '"' : "") + ' controls playsinline preload="metadata"></video>'
+               : f ? '<img alt="First frame" src="' + esc(f) + '" />' : placeholder(i, true);
       return '<div class="mv-scene" data-i="' + i + '">' +
         '<div class="mv-scene-head"><span class="mv-n">Scene ' + (i + 1) + '</span>' +
           '<input class="mv-label" data-f="label" maxlength="60" placeholder="Name (e.g. Hook)" value="' + esc(s.label || "") + '" />' +
@@ -184,22 +251,23 @@
         '<div class="mv-scene-body"><div class="mv-col">' +
           '<div class="mv-words">' + chips + "</div>" +
           (ws.length ? '<div class="mv-sp-tools"><span>Who sings:</span>' + ["A", "B", "AB"].map(function (k) {
-            return '<button type="button" class="mv-sp-all sp-' + k + '" data-sp="' + k + '"' + ((k !== "A" && !hasB) ? " disabled title=\"Pick Artist B first\"" : "") + ">All " + (k === "AB" ? "both" : k) + "</button>";
+            return '<button type="button" class="mv-sp-all sp-' + k + '" data-sp="' + k + '"' + ((k !== "A" && !hasB) ? " disabled title=\"Nobody sings B in this scene\"" : "") + ">All " + (k === "AB" ? "both" : k) + "</button>";
           }).join("") + '<button type="button" class="mv-sp-all" data-sp="">Clear</button></div>' : "") +
-          '<div class="mv-row"><label>In the scene ' +
-            '<span class="mv-who"><label><input type="checkbox" data-who="A"' + (w.indexOf("A") >= 0 ? " checked" : "") + " /> A</label>" +
-            '<label><input type="checkbox" data-who="B"' + (w.indexOf("B") >= 0 ? " checked" : "") + (hasB ? "" : " disabled") + " /> B</label></span></label>" +
-            '<label>Shot <select data-f="shot">' + Object.keys(SHOTS).map(function (k) { return '<option value="' + k + '"' + (s.shot === k ? " selected" : "") + ">" + SHOTS[k] + "</option>"; }).join("") + "</select></label>" +
+          castHtml(i, s) +
+          '<div class="mv-row"><label>Shot <select data-f="shot">' + Object.keys(SHOTS).map(function (k) { return '<option value="' + k + '"' + (s.shot === k ? " selected" : "") + ">" + SHOTS[k] + "</option>"; }).join("") + "</select></label>" +
             '<label>Engine <select data-f="engine">' + Object.keys(ENGINES).map(function (k) { return '<option value="' + k + '"' + ((s.engine || "auto") === k ? " selected" : "") + ">" + ENGINES[k] + "</option>"; }).join("") + "</select></label></div>" +
           '<label class="mv-prompt-l">Scene prompt <textarea data-f="prompt" rows="2" placeholder="What happens in this scene: action, camera, wardrobe…">' + esc(s.prompt || "") + "</textarea></label>" +
           locHtml(i, loc) +
         "</div>" +
         '<div class="mv-col mv-col-prev"><div class="mv-prev">' + prev + "</div>" +
           (R.error ? '<p class="form-status error" style="margin:4px 0 0;">' + esc(R.error) + "</p>" : "") +
-          '<div class="mv-prev-act"><button type="button" class="btn btn-secondary btn-small" data-act="still">' + (R.still_url ? "New first frame" : "Make first frame") + "</button>" +
-          '<button type="button" class="btn btn-primary btn-small" data-act="video">' + (R.video_url ? "Render again" : "Render scene") + "</button></div></div>" +
+          '<div class="mv-prev-act"><button type="button" class="btn btn-secondary btn-small" data-act="still"' + (s.frame_url ? ' title="Uses your image"' : "") + ">" + (s.frame_url ? "Use my image" : R.still_url ? "New first frame" : "Make first frame") + "</button>" +
+          '<button type="button" class="btn btn-primary btn-small" data-act="video">' + (R.video_url ? "Render again" : "Render scene") + "</button></div>" +
+          '<div class="mv-prev-act">' + (s.frame_url ? '<button type="button" class="btn btn-secondary btn-small" data-act="noframe">Remove my image</button>'
+            : '<label class="btn btn-secondary btn-small mv-frame-btn">Use my own image<input type="file" accept="image/*" class="mv-frame-file" hidden /></label>') + "</div></div>" +
         "</div></div>";
     }).join("");
+    renderStrip();
   }
   function locHtml(i, loc) {
     var m = loc.mode || "none";
@@ -266,17 +334,27 @@
       box._list = list;
     } catch (e) { box.innerHTML = '<span class="frame-res" style="margin:0;">Couldn’t load photos.</span>'; }
   }
-  async function uploadLocPhoto(i, file) {
-    if (!file || !/^image\//.test(file.type)) return;
+  async function uploadImage(file) {
     var CLOUD = typeof CLOUDINARY_CLOUD_NAME !== "undefined" ? CLOUDINARY_CLOUD_NAME : "xif5o0uw";
     var PRESET = typeof CLOUDINARY_UPLOAD_PRESET !== "undefined" ? CLOUDINARY_UPLOAD_PRESET : "ai_resource_hub_gallery";
     var fd = new FormData(); fd.append("file", file); fd.append("upload_preset", PRESET);
+    var r = await fetch("https://api.cloudinary.com/v1_1/" + CLOUD + "/image/upload", { method: "POST", body: fd });
+    var d = await r.json(); if (!d.secure_url) throw new Error((d.error && d.error.message) || "upload failed");
+    return d.secure_url;
+  }
+  async function uploadLocPhoto(i, file) {
+    if (!file || !/^image\//.test(file.type)) return;
     status("Uploading your location photo…");
     try {
-      var r = await fetch("https://api.cloudinary.com/v1_1/" + CLOUD + "/image/upload", { method: "POST", body: fd });
-      var d = await r.json(); if (!d.secure_url) throw new Error((d.error && d.error.message) || "upload failed");
-      mv.scenes[i].location = { mode: "photo", photo_url: d.secure_url, photo_credit: "Your photo" }; save(); after(i); status("Photo added.", "success");
+      var url = await uploadImage(file);
+      mv.scenes[i].location = { mode: "photo", photo_url: url, photo_credit: "Your photo" }; save(); after(i); status("Photo added.", "success");
     } catch (e) { status("Couldn’t upload the photo: " + e.message, "error"); }
+  }
+  async function uploadFrame(i, file) {
+    if (!file || !/^image\//.test(file.type)) return;
+    status("Uploading your image for scene " + (i + 1) + "…");
+    try { mv.scenes[i].frame_url = await uploadImage(file); save(); after(i); status("Scene " + (i + 1) + " will start from your image.", "success"); }
+    catch (e) { status("Couldn’t upload the image: " + e.message, "error"); }
   }
 
   // ------------------------------------------------------------- copy for Claude / ChatGPT, paste reply
@@ -284,20 +362,21 @@
     var A = artist("A") || {}, B = artist("B") || {};
     var nm = function (a) { return a.handle === "__orig" ? (a.desc || "an original artist") : a.handle ? "@" + a.handle : "the artist"; };
     var lines = mv.scenes.map(function (s, i) {
-      var ws = sceneWords(s), lyr = ws.map(function (x) { return x.w.w; }).join(" "), w = who(s);
+      var ws = sceneWords(s), lyr = ws.map(function (x) { return x.w.w; }).join(" ");
       var sp = {}; ws.forEach(function (x) { sp[x.w.sp || "A"] = 1; });
       var loc = s.location || {}; var place = loc.name || loc.query || (loc.mode === "photo" ? "(my own location photo)" : "");
       return "Scene " + (i + 1) + " (" + VT.fmt(s.start, 0) + "–" + VT.fmt(s.end, 0) + ", " + (s.end - s.start).toFixed(0) + " s)" +
-        (s.label ? " [" + s.label + "]" : "") + " — in it: " + w.map(function (k) { return k === "A" ? "Artist A" : "Artist B"; }).join(" + ") +
+        (s.label ? " [" + s.label + "]" : "") + " — in it: " + (sceneCast(s).map(function (m) {
+          return m.role === "artist" ? "Artist " + (m.sings || "A") : ROLES[m.role] + " (" + castName(m) + ")"; }).join(", ") || "nobody yet") +
         (Object.keys(sp).length > 1 ? " (" + Object.keys(sp).map(function (k) { return SPN[k]; }).join(", ") + " sing)" : "") +
         (place ? " — location: " + place : "") + "\n   Lyrics: " + (lyr || "(no vocals)");
     }).join("\n");
     return "I'm making a music video for my song \"" + mv.title + "\" (" + (mv.format === "landscape" ? "16:9 wide" : "9:16 vertical") + ").\n" +
-      "Artist A: " + nm(A) + (B.handle ? "\nArtist B: " + nm(B) : "") + "\n" +
+      (castMode() ? "Each scene has its own cast (artists sing; dancers, backup dancers and extras don't).\n" : "Artist A: " + nm(A) + (B.handle ? "\nArtist B: " + nm(B) : "") + "\n") +
       (mv.master_prompt ? "My idea for the overall look so far: " + mv.master_prompt + "\n" : "") +
       "\nHere are the scenes in order, with the lyrics sung in each:\n" + lines + "\n\n" +
       "Please write:\n1) MASTER — one paragraph for the overall look that every scene shares: style, era, color grade, lighting, camera feel, wardrobe. No artist names.\n" +
-      "2) One SCENE line per scene (1–2 sentences): what we see and what the artists do, the shot and camera move, matching the lyrics and the location, consistent with the master look. Refer to the artists as \"Artist A\" and \"Artist B\".\n\n" +
+      "2) One SCENE line per scene (1–2 sentences): what we see and what the artists, dancers and extras do, the shot and camera move, matching the lyrics and the location, consistent with the master look. Refer to the artists as \"Artist A\" and \"Artist B\".\n\n" +
       "Reply ONLY in this exact format, nothing else:\nMASTER: ...\nSCENE 1: ...\nSCENE 2: ...\n(one SCENE line for every scene, " + mv.scenes.length + " in total)";
   }
   function applyReply(text) {
@@ -327,7 +406,8 @@
   async function render(scenes, step, final) {
     if (!mv) return;
     var A = artist("A");
-    if (!A || !A.handle) { status("Pick Artist A first (a character, or an original person).", "error"); return; }
+    if (!castMode() && (!A || !A.handle)) { status("Pick Artist A first (a character, or an original person), or cast each scene.", "error"); return; }
+    if (castMode() && mv.scenes.some(function (s) { return (s.cast || []).some(function (m) { return !m.handle; }); })) { status("Someone in a scene's cast isn’t picked yet.", "error"); return; }
     await saveNow();
     var fd = new FormData(); fd.append("scenes", scenes); fd.append("step", step); fd.append("final", final ? "1" : "0");
     status("Sending to your GPU…");
@@ -368,7 +448,7 @@
   async function saveNow() {
     clearTimeout(saveT); if (!mv) return;
     var r = await client.from("music_videos").update({ title: mv.title, format: mv.format, engine: mv.engine, master_prompt: mv.master_prompt || "",
-      artists: mv.artists, scenes: mv.scenes.map(function (s) { var c = Object.assign({}, s); delete c._open; return c; }), updated_at: new Date().toISOString() }).eq("id", mv.id);
+      artists: mv.artists, cast_mode: mv.cast_mode || "main", scenes: mv.scenes.map(function (s) { var c = Object.assign({}, s); delete c._open; return c; }), updated_at: new Date().toISOString() }).eq("id", mv.id);
     $("mvSaved").textContent = r.error ? "Couldn’t save: " + r.error.message : "Saved";
   }
   function saveLyrics() {
@@ -436,6 +516,15 @@
       mv._sel = i; drawWave(); var c = document.querySelector('.mv-scene[data-i="' + i + '"]'); if (c) c.scrollIntoView({ block: "center", behavior: "smooth" });
     });
     window.addEventListener("resize", drawWave);
+    $("mvStrip").addEventListener("click", function (e) {
+      var t = e.target.closest(".mv-tile"); if (!t) return; var i = +t.getAttribute("data-i");
+      mv._sel = i; drawWave(); renderStrip(); var c = document.querySelector('.mv-scene[data-i="' + i + '"]');
+      if (c) { c.scrollIntoView({ block: "center", behavior: "smooth" }); c.classList.remove("is-flash"); void c.offsetWidth; c.classList.add("is-flash"); }
+    });
+    $("mvCastBack").addEventListener("click", function () {
+      if (!confirm("Use the main artists (left) for every scene again? Each scene’s cast is kept, so you can switch back.")) return;
+      mv.cast_mode = "main"; save(); fillSettings(); renderScenes(); loadAllPhotos();
+    });
     var sc = $("mvScenes");
     sc.addEventListener("input", function (e) {
       var card = e.target.closest(".mv-scene"); if (!card) return; var i = +card.getAttribute("data-i"), f = e.target.getAttribute("data-f");
@@ -449,13 +538,26 @@
         var w = Array.prototype.filter.call(card.querySelectorAll("[data-who]"), function (x) { return x.checked; }).map(function (x) { return x.getAttribute("data-who"); });
         s.who = w.length ? w : null; save();
       } else if (e.target.classList.contains("mv-loc-file")) uploadLocPhoto(i, e.target.files[0]);
+      else if (e.target.classList.contains("mv-frame-file")) uploadFrame(i, e.target.files[0]);
+      else if (e.target.hasAttribute("data-cf")) {
+        var row = e.target.closest(".mv-cast-row"), m = s.cast[+row.getAttribute("data-ci")], cf = e.target.getAttribute("data-cf");
+        m[cf] = e.target.value;
+        if (cf === "role" && m.role === "artist") m.sings = singers(s).A && !singers(s).B ? "B" : "A";
+        if (cf === "role" && m.role !== "artist") delete m.sings;
+        save(cf === "desc"); if (cf !== "desc") after(i);
+      }
+    });
+    sc.addEventListener("input", function (e) {
+      if (e.target.getAttribute("data-cf") !== "desc") return;
+      var card = e.target.closest(".mv-scene"), s = mv.scenes[+card.getAttribute("data-i")];
+      s.cast[+e.target.closest(".mv-cast-row").getAttribute("data-ci")].desc = e.target.value; save(true);
     });
     sc.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.classList.contains("mv-loc-q")) { e.preventDefault(); var i = +e.target.closest(".mv-scene").getAttribute("data-i"); mv.scenes[i].location = Object.assign({}, mv.scenes[i].location, { query: e.target.value }); findPlace(i, e.target.value); } });
     sc.addEventListener("click", function (e) {
       var card = e.target.closest(".mv-scene"); if (!card) return; var i = +card.getAttribute("data-i"), s = mv.scenes[i];
       var wbtn = e.target.closest(".mv-w");
       if (wbtn) {
-        var k = +wbtn.getAttribute("data-k"), w = track.lyrics.words[k], hasB = !!(artist("B") && artist("B").handle);
+        var k = +wbtn.getAttribute("data-k"), w = track.lyrics.words[k], hasB = hasBIn(s);
         var order = hasB ? SP : ["", "A"], nx = order[(order.indexOf(w.sp || "") + 1) % order.length];
         if (nx) w.sp = nx; else delete w.sp;
         wbtn.className = "mv-w sp-" + (w.sp || "none"); saveLyrics(); drawWave(); return;
@@ -478,6 +580,11 @@
       if (act === "find") { var q = card.querySelector(".mv-loc-q").value.trim(); if (q) { s.location = Object.assign({}, s.location, { query: q }); findPlace(i, q); } }
       else if (act === "nophoto") { delete s.location.photo_url; delete s.location.photo_thumb; delete s.location.photo_credit; delete s.location.photo_page; if (s.location.mode === "photo") s.location = { mode: "none" }; save(); after(i); }
       else if (act === "play") { if (!buf) return; if (player.playing) player.stop(); else { mv._sel = i; player.play(buf, s.start, s.end); } }
+      else if (act === "cast-start") { startSceneCast(); var c0 = mv.scenes[i]; c0.cast = c0.cast || []; c0.cast.push({ handle: "", role: c0.cast.length ? "dancer" : "artist", sings: c0.cast.length ? undefined : "A" }); save(); after(i); }
+      else if (act === "cast-add") { s.cast = s.cast || []; s.cast.push(s.cast.some(function (m) { return m.role === "artist"; }) ? { handle: "", role: "dancer" } : { handle: "", role: "artist", sings: "A" }); save(); after(i); }
+      else if (act === "cast-del") { s.cast.splice(+e.target.closest(".mv-cast-row").getAttribute("data-ci"), 1); save(); after(i); }
+      else if (act === "cast-copy") { s.cast = JSON.parse(JSON.stringify(mv.scenes[i - 1].cast || [])); save(); after(i); }
+      else if (act === "noframe") { delete s.frame_url; save(); after(i); }
       else if (act === "still") render(String(i), "still", false);
       else if (act === "video") render(String(i), "all", false);
     });
