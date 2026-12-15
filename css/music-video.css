@@ -66,3 +66,6 @@
 .mv-prev-empty { color: var(--color-text-muted); font-size: .82rem; }
 .mv-prev-act { display: flex; gap: 6px; flex-wrap: wrap; }
 @media (max-width: 900px) { .mv-scene-body { grid-template-columns: 1fr; } .mv-prev { max-height: 320px; } }
+
+.mvc .mv-actions { position: static; margin-top: 6px; }
+.mvc .mv-actions .btn { width: 100%; }

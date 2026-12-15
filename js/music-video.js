@@ -107,7 +107,7 @@
 
   // ------------------------------------------------------------- left panel settings
   function charOptions(sel, allowNone) {
-    var o = allowNone ? '<option value="">— none —</option>' : "";
+    var o = allowNone ? '<option value="">— none —</option>' : '<option value=""' + (sel ? "" : " selected") + '>— pick the artist —</option>';
     o += chars.map(function (c) { return '<option value="' + esc(c.handle) + '"' + (sel === c.handle ? " selected" : "") + ">@" + esc(c.handle) + (c.name && c.name !== c.handle ? " · " + esc(c.name) : "") + "</option>"; }).join("");
     o += '<option value="__orig"' + (sel === "__orig" ? " selected" : "") + ">An original person (describe them)</option>";
     return o;
