@@ -271,7 +271,6 @@
     if (!cutDrag) return;
     var d = cutDrag; cutDrag = null;
     if (d.moved) { justDragged = true; setTimeout(function () { justDragged = false; }, 50); dropVideo(d.k); dropVideo(d.k + 1); edited(); }
-    else renderStrip();
   }
   function renderSong() {
     var el = $("mvSongInfo");
@@ -596,8 +595,8 @@
     strip.addEventListener("pointermove", moveCutDrag);
     strip.addEventListener("pointerup", endCutDrag); strip.addEventListener("pointercancel", endCutDrag);
     strip.addEventListener("dblclick", function (e) {
-      if (!editable()) return; var h = e.target.closest(".mv-handle");
-      if (h) mergeCut(+h.getAttribute("data-k")); else if (e.target.closest(".mv-tile")) splitAt(snapT(timeAt(strip, e.clientX), e.shiftKey));
+      if (!editable()) return; var k = cutNear(strip, e.clientX, 9);
+      if (k >= 0) mergeCut(k); else splitAt(snapT(timeAt(strip, e.clientX), e.shiftKey));
     });
     // a single click jumps to the scene, but waits a moment so a double-click (add/remove a cut) doesn't scroll the page away
     var clickT = null;
