@@ -112,13 +112,25 @@
 
   async function onGenerate() {
     var img = document.getElementById("lipImage").files[0];
-    var aud = document.getElementById("lipAudio").files[0];
+    var useTrack = !!(window.LipTracks && window.LipTracks.active());
+    var aud = useTrack ? null : document.getElementById("lipAudio").files[0];
     var prompt = (document.getElementById("lipPrompt").value || "").trim();
 
     if (!img && !lipChar) { setStatus("Add a photo of the face, or pick a trained character.", "error"); return; }
     if (img && img.type.indexOf("image/") !== 0) { setStatus("The photo must be an image.", "error"); return; }
     if (img && img.size > MAX_IMG) { setStatus("Photo must be under 250 MB.", "error"); return; }
-    if (!aud) { setStatus("Add an audio clip.", "error"); return; }
+    if (useTrack) {
+      var pc = window.LipTracks.piece(), eng = getEngine(), maxS = eng === "ltx" ? 30 : 60;
+      if (pc.len > maxS + 0.5) {
+        setStatus("That piece is " + pc.len.toFixed(1) + " s. " + (eng === "ltx" ? "LTX 2" : eng === "s2v" ? "Wan 2.2 S2V" : "InfiniteTalk") + " takes up to " + maxS + " s — pick another engine or split it shorter in Vocal Splitter.", "error");
+        return;
+      }
+      setStatus("Getting piece " + (pc.index + 1) + " from your track…");
+      try { aud = await window.LipTracks.file(function (p) { setStatus("Getting piece " + (pc.index + 1) + " from your track… " + Math.round(p * 100) + "%"); }); }
+      catch (e) { setStatus("Couldn’t get that piece from your GPU. Is the render PC on?", "error"); return; }
+      if (!prompt) prompt = "";
+    }
+    if (!aud) { setStatus("Add an audio clip, or pick a piece of a saved track.", "error"); return; }
     if (aud.type.indexOf("audio/") !== 0) { setStatus("The audio must be an audio file (mp3, wav, m4a).", "error"); return; }
     if (aud.size > MAX_AUDIO) { setStatus("Audio must be under 60 MB.", "error"); return; }
 

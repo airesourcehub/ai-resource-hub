@@ -1,0 +1,81 @@
+/* AI Resource Hub — Vocal Splitter + the track picker on Lip Sync */
+.vsp-seg-ctl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.vsp-seg-ctl label { position: relative; cursor: pointer; }
+.vsp-seg-ctl input { position: absolute; opacity: 0; pointer-events: none; }
+.vsp-seg-ctl span { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border: 1px solid var(--color-border); border-radius: 10px; font-weight: 600; font-size: .86rem; text-align: center; }
+.vsp-seg-ctl small { font-weight: 400; font-size: .7rem; color: var(--color-text-muted); }
+.vsp-seg-ctl input:checked + span { border-color: var(--color-accent); background: var(--color-accent-soft, rgba(255,106,31,.12)); }
+
+.vsp-tracks { display: flex; flex-direction: column; gap: 6px; }
+.vsp-track { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; padding: 9px 11px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface); color: var(--color-text); text-align: left; cursor: pointer; font: inherit; }
+.vsp-track:hover:not([disabled]) { border-color: var(--color-accent); }
+.vsp-track.is-on { border-color: var(--color-accent); background: var(--color-accent-soft, rgba(255,106,31,.12)); }
+.vsp-track[disabled] { opacity: .7; cursor: default; }
+.vsp-track-name { font-weight: 600; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.vsp-track-meta { display: flex; align-items: center; gap: 6px; font-size: .76rem; color: var(--color-text-muted); }
+.vsp-chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .7rem; font-weight: 700; border: 1px solid transparent; vertical-align: middle; }
+.vsp-chip.m-dry { background: rgba(34,197,94,.15); color: #4ade80; border-color: rgba(34,197,94,.4); }
+.vsp-chip.m-raw { background: rgba(148,163,184,.15); color: var(--color-text-muted); border-color: var(--color-border); }
+.vsp-chip.m-queued, .vsp-chip.m-processing { background: rgba(250,204,21,.14); color: #facc15; border-color: rgba(250,204,21,.4); }
+.vsp-chip.m-error { background: rgba(239,68,68,.14); color: #f87171; border-color: rgba(239,68,68,.4); }
+.vsp-chip.m-quiet { background: rgba(148,163,184,.15); color: var(--color-text-muted); }
+.vsp-chip.m-mid { background: rgba(250,204,21,.14); color: #eab308; }
+.vsp-chip.m-long { background: rgba(239,68,68,.14); color: #f87171; }
+html[data-theme=light] .vsp-chip.m-dry { color: #15803d; }
+
+.vsp-art { background: linear-gradient(135deg, #2a1b3d, #ff6a1f33); position: relative; }
+.vsp-art-1 { background: radial-gradient(circle at 30% 40%, #ff6a1f55, transparent 60%), linear-gradient(135deg, #1b1424, #3a1d10); }
+.vsp-art-2 { background: repeating-linear-gradient(90deg, #ff6a1f88 0 2px, transparent 2px 70px), linear-gradient(135deg, #14161f, #23233a); }
+.vsp-art-3 { background: radial-gradient(circle at 60% 50%, #8b5cf655, transparent 60%), linear-gradient(135deg, #16121f, #2a1838); }
+
+.vsp-track-view { display: flex; flex-direction: column; gap: 12px; }
+.vsp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.vsp-name { flex: 1 1 260px; font-family: var(--font-display, inherit); font-size: 1.25rem; font-weight: 700; padding: 8px 10px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--color-text); }
+.vsp-name:hover, .vsp-name:focus { border-color: var(--color-border); background: var(--color-surface); }
+.vsp-meta { font-size: .85rem; color: var(--color-text-muted); }
+.vsp-saved { font-size: .78rem; color: var(--color-text-muted); min-width: 50px; }
+.vsp-transport { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.vsp-time { font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--color-text-muted); }
+.vsp-listen { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-size: .82rem; color: var(--color-text-muted); }
+.vsp-listen button { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--color-border); background: transparent; color: var(--color-text); cursor: pointer; font: inherit; font-size: .8rem; }
+.vsp-listen button.is-on { border-color: var(--color-accent); background: var(--color-accent-soft, rgba(255,106,31,.12)); }
+.vsp-wave-wrap { position: relative; border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-surface); padding: 8px; }
+.vsp-wave { display: block; width: 100%; height: 170px; cursor: pointer; touch-action: none; }
+.vsp-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; background: color-mix(in srgb, var(--color-surface) 85%, transparent); border-radius: 14px; font-size: .9rem; }
+.vsp-tip { margin: 0; }
+.vsp-tip kbd { font-size: .72rem; padding: 0 5px; border: 1px solid var(--color-border); border-radius: 4px; }
+.vsp-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); }
+.vsp-tools label { display: inline-flex; align-items: center; gap: 6px; font-size: .86rem; }
+.vsp-tools select, .vsp-tools input[type=number] { width: auto; padding: 5px 8px; }
+.vsp-tools input[type=number] { width: 70px; }
+.vsp-check input { width: auto; margin: 0; }
+.vsp-segs-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.vsp-segs-head h3 { margin: 0; font-family: var(--font-display, inherit); text-transform: uppercase; font-size: 1.05rem; }
+.vsp-segs { display: flex; flex-direction: column; gap: 6px; }
+.vsp-seg { display: grid; grid-template-columns: 34px minmax(120px, 1fr) minmax(170px, 1.3fr) auto; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface); cursor: pointer; }
+.vsp-seg.is-sel { border-color: var(--color-accent); background: var(--color-accent-soft, rgba(255,106,31,.1)); }
+.vsp-seg-n { font-weight: 700; text-align: center; color: var(--color-accent); }
+.vsp-label { padding: 5px 8px; font-size: .86rem; }
+.vsp-seg-time { font-variant-numeric: tabular-nums; font-size: .86rem; }
+.vsp-seg-time small { color: var(--color-text-muted); }
+.vsp-seg-act { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 760px) {
+  .vsp-seg { grid-template-columns: 28px 1fr; }
+  .vsp-seg-time, .vsp-seg-act { grid-column: 1 / -1; justify-content: flex-start; }
+  .vsp-wave { height: 130px; }
+}
+
+/* Lip Sync: pick a piece of a saved track */
+.lip-src-tabs { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid var(--color-border); border-radius: 999px; margin: 0 0 10px; }
+.lip-src-tabs button { padding: 5px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--color-text-muted); font: inherit; font-size: .84rem; font-weight: 600; cursor: pointer; }
+.lip-src-tabs button.is-on { background: var(--color-accent); color: var(--color-on-accent, #fff); }
+.lip-tracks select { width: 100%; }
+.lip-tracks .vsp-wave { height: 84px; margin-top: 8px; }
+.lip-pieces { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.lip-piece { padding: 5px 10px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); color: var(--color-text); font: inherit; font-size: .8rem; cursor: pointer; }
+.lip-piece small { color: var(--color-text-muted); }
+.lip-piece.is-on { border-color: var(--color-accent); background: var(--color-accent-soft, rgba(255,106,31,.14)); }
+.lip-piece.is-quiet { opacity: .55; }
+.lip-track-pick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: .84rem; }
+.lip-using { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--color-accent); border-radius: 10px; background: var(--color-accent-soft, rgba(255,106,31,.1)); font-size: .82rem; font-weight: 600; }
+#lipUploadBox.is-replaced { opacity: .45; }
