@@ -10,7 +10,7 @@
     var ss = s.toFixed(dec == null ? 1 : dec); if (s < 10) ss = "0" + ss;
     return m + ":" + ss;
   };
-  VT.COLS = "id,title,mode,strength,status,error,duration,wav_url,preview_url,raw_url,split_len,splits,created_at,updated_at";
+  VT.COLS = "id,title,mode,strength,status,error,duration,wav_url,preview_url,raw_url,split_len,splits,lyrics,lyrics_status,song_url,song_offset,created_at,updated_at";
   VT.list = async function (client, doneOnly) {
     var q = client.from("vocal_tracks").select(VT.COLS).order("created_at", { ascending: false });
     if (doneOnly) q = q.eq("status", "done");
@@ -96,6 +96,18 @@
     }
     return out;
   };
+  // Fine-grained peaks (one value per `per` seconds) so a zoomed-in view stays sharp.
+  VT.hiPeaks = function (buf, per) {
+    per = per || 0.004;
+    var chs = []; for (var c = 0; c < buf.numberOfChannels; c++) chs.push(buf.getChannelData(c));
+    var sr = buf.sampleRate, step = Math.max(1, Math.round(sr * per)), n = Math.ceil(chs[0].length / step), out = new Float32Array(n), mx = 0.0001;
+    for (var i = 0; i < n; i++) {
+      var s0 = i * step, e0 = Math.min(chs[0].length, s0 + step), m = 0;
+      for (var k = s0; k < e0; k++) for (c = 0; c < chs.length; c++) { var v = chs[c][k]; if (v < 0) v = -v; if (v > m) m = v; }
+      out[i] = m; if (m > mx) mx = m;
+    }
+    return { data: out, per: step / sr, max: mx };
+  };
   function smooth(env, w) {
     var out = new Float32Array(env.length), h = Math.floor(w / 2), acc = 0, cnt = 0;
     for (var i = 0; i < env.length + h; i++) {
@@ -143,6 +155,16 @@
     for (var i = 0; i < pts.length - 1; i++) out.push({ start: +pts[i].toFixed(3), end: +pts[i + 1].toFixed(3), label: (labels && labels[i]) || "" });
     return out;
   };
+  // Words whose middle falls inside [start, end)
+  VT.wordsIn = function (lyr, start, end) {
+    if (!lyr || !lyr.words) return [];
+    return lyr.words.filter(function (w) { var m = (w.s + w.e) / 2; return m >= start && m < end; });
+  };
+  VT.wordsText = function (ws) {             // keep the lyric line breaks
+    var out = "", ln = null;
+    ws.forEach(function (w) { if (ln != null && w.ln !== ln) out += " / "; else if (out) out += " "; out += w.w; ln = w.ln; });
+    return out;
+  };
   VT.boundsFrom = function (segs) { return (segs || []).slice(0, -1).map(function (s) { return +s.end; }); };
 
   // ---- drawing
@@ -152,33 +174,68 @@
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
     var acc = VT.css("--color-accent", "#ff6a1f"), mute = VT.css("--color-text-muted", "#9a9aa3"), dur = o.dur || 1;
-    var X = function (t) { return t / dur * w; };
+    var vs = o.view ? o.view.start : 0, vw = o.view ? o.view.span : dur, gain = o.gain || 1, ve = vs + vw;
+    var X = function (t) { return (t - vs) / vw * w; };
     var segs = VT.segmentsFrom(o.bounds || [], dur);
     segs.forEach(function (s, i) {
+      if (s.end < vs || s.start > ve) return;
       if (i === o.sel) { g.fillStyle = "rgba(255,106,31,0.14)"; g.fillRect(X(s.start), 0, X(s.end) - X(s.start), h); }
       else if (i % 2) { g.fillStyle = "rgba(127,127,127,0.07)"; g.fillRect(X(s.start), 0, X(s.end) - X(s.start), h); }
     });
-    var n = peaks ? peaks.length : 0, mid = h / 2, bw = w / Math.max(1, n), mx = 0.0001;
-    for (var i = 0; i < n; i++) if (peaks[i] > mx) mx = peaks[i];
-    for (i = 0; i < n; i++) {
-      var t = (i + 0.5) / n * dur, inSel = o.sel != null && segs[o.sel] && t >= segs[o.sel].start && t < segs[o.sel].end;
-      var ph = Math.max(1, peaks[i] / mx * (h * 0.46));
+    var mid = h / 2, hp = o.hp, cols = [], mx = 0.0001, i;
+    if (hp) {                                   // zoom-aware: one bar per ~2 px, from the fine peaks
+      var bwp = 2, nc = Math.ceil(w / bwp);
+      for (i = 0; i < nc; i++) {
+        var t0 = vs + i * bwp / w * vw, t1 = vs + (i + 1) * bwp / w * vw, a = Math.max(0, Math.floor(t0 / hp.per)), z = Math.min(hp.data.length, Math.max(a + 1, Math.ceil(t1 / hp.per))), m = 0;
+        for (var k = a; k < z; k++) if (hp.data[k] > m) m = hp.data[k];
+        cols.push(m);
+      }
+      mx = hp.max;
+    } else {
+      var n = peaks ? peaks.length : 0; for (i = 0; i < n; i++) { cols.push(peaks[i]); if (peaks[i] > mx) mx = peaks[i]; }
+    }
+    var bw = w / Math.max(1, cols.length);
+    for (i = 0; i < cols.length; i++) {
+      var t = vs + (i + 0.5) / cols.length * vw, inSel = o.sel != null && segs[o.sel] && t >= segs[o.sel].start && t < segs[o.sel].end;
+      var ph = Math.max(1, Math.min(h * 0.49, cols[i] / mx * (h * 0.46) * gain));
       g.fillStyle = inSel ? acc : (o.playhead != null && t < o.playhead ? acc : mute);
       g.globalAlpha = inSel ? 1 : (o.playhead != null && t < o.playhead ? 0.75 : 0.55);
       g.fillRect(i * bw, mid - ph, Math.max(1, bw - 0.6), ph * 2);
     }
     g.globalAlpha = 1;
+    if (vw < dur) {                              // time ruler when zoomed
+      var stepT = [0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60].filter(function (x) { return x / vw * w >= 70; })[0] || 60;
+      g.font = "10px Inter, system-ui, sans-serif"; g.fillStyle = mute;
+      for (var tt = Math.ceil(vs / stepT) * stepT; tt <= ve; tt += stepT) {
+        var xx = X(tt); g.fillRect(xx, 0, 1, 5); g.fillText(VT.fmt(tt, stepT < 1 ? 2 : stepT < 10 ? 1 : 0), xx + 3, 14);
+      }
+    }
     (o.bounds || []).forEach(function (b, k) {
+      if (b < vs || b > ve) return;
       var x = Math.round(X(b)) + 0.5;
       g.strokeStyle = k === o.drag ? "#fff" : acc; g.lineWidth = k === o.drag ? 2.5 : 2;
       g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke();
       g.fillStyle = acc; g.beginPath(); g.moveTo(x - 6, 0); g.lineTo(x + 6, 0); g.lineTo(x, 9); g.closePath(); g.fill();
     });
+    // lyric words (when zoomed in far enough to read them); colour = who sings it (A / B / both)
+    if (o.words && o.words.length && vw <= 40) {
+      g.font = "600 11px Inter, system-ui, sans-serif"; var lastX = -1e9;
+      var SPC = { A: acc, B: "#a78bfa", AB: "#4ade80" };
+      o.words.forEach(function (wd) {
+        if (wd.e < vs || wd.s > ve) return;
+        var x = X(wd.s), tw = g.measureText(wd.w).width;
+        if (x < lastX + 4) return;
+        g.fillStyle = "rgba(0,0,0,0.55)"; g.fillRect(x - 2, 18, tw + 4, 15);
+        g.fillStyle = (wd.sp && SPC[wd.sp]) || VT.css("--color-text", "#fff"); g.fillText(wd.w, x, 29);
+        g.fillStyle = "rgba(255,255,255,0.25)"; g.fillRect(x, 34, Math.max(2, X(wd.e) - x), 2);
+        lastX = x + tw;
+      });
+    }
     if (o.labels !== false) {
       g.font = "600 11px Inter, system-ui, sans-serif"; g.fillStyle = VT.css("--color-text", "#f3f3f1");
-      segs.forEach(function (s, i) { if (X(s.end) - X(s.start) > 22) g.fillText(String(i + 1), X(s.start) + 5, h - 6); });
+      segs.forEach(function (s, i) { var xa = Math.max(0, X(s.start)), xb = Math.min(w, X(s.end)); if (xb - xa > 22) g.fillText(String(i + 1), xa + 5, h - 6); });
     }
-    if (o.playhead != null) { var px = Math.round(X(o.playhead)) + 0.5; g.strokeStyle = VT.css("--color-text", "#fff"); g.lineWidth = 1.5; g.beginPath(); g.moveTo(px, 0); g.lineTo(px, h); g.stroke(); }
+    if (o.playhead != null && o.playhead >= vs && o.playhead <= ve) { var px = Math.round(X(o.playhead)) + 0.5; g.strokeStyle = VT.css("--color-text", "#fff"); g.lineWidth = 1.5; g.beginPath(); g.moveTo(px, 0); g.lineTo(px, h); g.stroke(); }
   };
 
   // ---- simple player over a decoded buffer: play(from, to), stop(), position()

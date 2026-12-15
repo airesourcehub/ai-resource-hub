@@ -8,7 +8,9 @@
   if (!gate || !form) return;
   var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   var user = null, tracks = [], cur = null, pollT = null, saveT = null;
-  var st = { buf: null, rawBuf: null, an: null, peaks: null, bounds: [], labels: [], sel: null, drag: null, listen: "dry", playStart: null };
+  var st = { buf: null, rawBuf: null, an: null, peaks: null, hp: null, bounds: [], labels: [], sel: null, drag: null, listen: "dry", playStart: null,
+             view: { start: 0, span: 1 }, gain: 1 };
+  var ZMAX = 64;
   var player = new VT.Player();
 
   init();
@@ -110,15 +112,20 @@
     $("vspLen").value = [10, 15, 20, 30].indexOf(t.split_len) >= 0 ? String(t.split_len) : (t.split_len ? "custom" : "20");
     $("vspLenCustom").hidden = $("vspLen").value !== "custom"; if ($("vspLen").value === "custom") $("vspLenCustom").value = t.split_len;
     history.replaceState(null, "", "vocal-splitter.html?track=" + id);
+    var mvb = $("vspMakeMV"); if (mvb) mvb.href = "music-video.html?track=" + encodeURIComponent(id);
+    $("vspLyrText").value = "";
     $("vspLoading").hidden = false; $("vspLoading").textContent = "Loading the waveform…";
     try {
       st.buf = await VT.decode(VT.abs(t.preview_url));
       st.an = VT.envelope(st.buf, 0.02);
       st.peaks = VT.peaks(st.buf, 1400);
+      st.hp = VT.hiPeaks(st.buf, 0.004);
+      st.view = { start: 0, span: st.buf.duration }; st.gain = 1; updateZoomUI();
       var segs = t.splits || [];
       if (segs.length) { st.bounds = VT.boundsFrom(segs); st.labels = segs.map(function (s) { return s.label || ""; }); }
       else { st.bounds = VT.autoSplit(st.an, st.buf.duration, curLen(), true); st.labels = []; save(); }
       $("vspLoading").hidden = true;
+      renderLyricsBox();
       redraw(); renderSegs();
     } catch (e) { $("vspLoading").textContent = "Couldn’t load the audio from your GPU (" + (e.message || e) + "). Is the render PC on?"; }
   }
@@ -149,12 +156,40 @@
       });
     });
     var cv = $("vspWave");
-    var px2t = function (e) { var r = cv.getBoundingClientRect(); return Math.max(0, Math.min(dur(), (e.clientX - r.left) / r.width * dur())); };
+    var px2t = function (e) { var r = cv.getBoundingClientRect(); return Math.max(0, Math.min(dur(), st.view.start + (e.clientX - r.left) / r.width * st.view.span)); };
     var near = function (e) {
       var r = cv.getBoundingClientRect(), x = e.clientX - r.left, best = -1, bd = 9;
-      st.bounds.forEach(function (b, k) { var d = Math.abs(b / dur() * r.width - x); if (d < bd) { bd = d; best = k; } });
+      st.bounds.forEach(function (b, k) { var d = Math.abs((b - st.view.start) / st.view.span * r.width - x); if (d < bd) { bd = d; best = k; } });
       return best;
     };
+    // ---- zoom: Ctrl/⌘ + wheel (or trackpad pinch) = horizontal, Alt + wheel = vertical, wheel = scroll when zoomed in
+    cv.addEventListener("wheel", function (e) {
+      if (!st.buf) return;
+      if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoomH(e.deltaY < 0 ? 1.25 : 0.8, px2t(e)); }
+      else if (e.altKey) { e.preventDefault(); setGain(st.gain * (e.deltaY < 0 ? 1.2 : 1 / 1.2)); }
+      else if (st.view.span < dur() - 0.001) {
+        e.preventDefault(); var r = cv.getBoundingClientRect(), d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+        setView(st.view.start + d / r.width * st.view.span, st.view.span);
+      }
+    }, { passive: false });
+    $("vspTranscribe").addEventListener("click", function () {
+      if (cur && cur.lyrics && !confirm("Replace the current lyrics with a fresh transcription?")) return;
+      startLyrics("");
+    });
+    $("vspPasteToggle").addEventListener("click", function () { $("vspPasteBox").hidden = !$("vspPasteBox").hidden; });
+    $("vspLyrAlign").addEventListener("click", function () {
+      var t = $("vspLyrText").value.trim(); if (!t) { $("vspLyrInfo").textContent = "Paste the lyrics first, one lyric line per line."; return; }
+      startLyrics(t); $("vspPasteBox").hidden = true;
+    });
+    $("vspZoomH").addEventListener("input", function () { var z = Math.pow(ZMAX, this.value / 100); var c = st.view.start + st.view.span / 2, sp = dur() / z; setView(c - sp / 2, sp); });
+    $("vspZoomV").addEventListener("input", function () { setGain(+this.value); });
+    $("vspZoomInH").addEventListener("click", function () { zoomH(1.6, focusT()); });
+    $("vspZoomOutH").addEventListener("click", function () { zoomH(1 / 1.6, focusT()); });
+    $("vspZoomInV").addEventListener("click", function () { setGain(st.gain * 1.4); });
+    $("vspZoomOutV").addEventListener("click", function () { setGain(st.gain / 1.4); });
+    $("vspZoomFit").addEventListener("click", function () { st.gain = 1; setView(0, dur()); });
+    $("vspZoomSel").addEventListener("click", function () { var s = segs()[st.sel != null ? st.sel : 0]; if (s) { var pad = (s.end - s.start) * 0.06; setView(s.start - pad, s.end - s.start + pad * 2); } });
+    $("vspScroll").addEventListener("input", function () { setView(+this.value, st.view.span); });
     cv.addEventListener("pointerdown", function (e) {
       if (!st.buf) return;
       var k = near(e);
@@ -181,6 +216,9 @@
       if (!cur || /input|textarea|select/i.test((e.target.tagName || ""))) return;
       if (e.code === "Space") { e.preventDefault(); $("vspPlay").click(); }
       else if (e.key === "s" || e.key === "S") { e.preventDefault(); $("vspAdd").click(); }
+      else if (e.key === "=" || e.key === "+") { e.preventDefault(); zoomH(1.6, focusT()); }
+      else if (e.key === "-" || e.key === "_") { e.preventDefault(); zoomH(1 / 1.6, focusT()); }
+      else if (e.key === "0") { e.preventDefault(); $("vspZoomFit").click(); }
     });
     $("vspSegs").addEventListener("click", onSegClick);
     $("vspSegs").addEventListener("input", function (e) {
@@ -202,7 +240,11 @@
     });
     player.onend = function () { setPlayUI(); };
     (function tick() {
-      if (st.buf && player.playing) { redraw(); $("vspTime").textContent = VT.fmt(player.position()) + " / " + VT.fmt(dur()); }
+      if (st.buf && player.playing) {
+        var pp = player.position();
+        if (st.view.span < dur() - 0.001 && (pp > st.view.start + st.view.span * 0.92 || pp < st.view.start)) setView(pp - st.view.span * 0.08, st.view.span);
+        redraw(); $("vspTime").textContent = VT.fmt(pp) + " / " + VT.fmt(dur());
+      }
       requestAnimationFrame(tick);
     })();
   }
@@ -218,6 +260,29 @@
   }
   async function playFrom(a, b) { var buf = await listenBuf(); if (!buf) return; player.play(buf, a, b); setPlayUI(); }
   function setPlayUI() { $("vspPlay").textContent = player.playing ? "❚❚ Pause" : "▶ Play"; if (!player.playing) redraw(); }
+  function focusT() { var p = player.position(); if (p != null) return p; if (st.playStart != null && st.playStart >= st.view.start && st.playStart <= st.view.start + st.view.span) return st.playStart; return st.view.start + st.view.span / 2; }
+  function zoomH(f, at) {
+    var d = dur(), sp = Math.min(d, Math.max(d / ZMAX, st.view.span / f));
+    if (at == null) at = st.view.start + st.view.span / 2;
+    var rel = (at - st.view.start) / st.view.span; setView(at - rel * sp, sp);
+  }
+  function setView(start, span) {
+    var d = dur(); span = Math.min(d, Math.max(d / ZMAX, span)); start = Math.max(0, Math.min(d - span, start));
+    st.view = { start: start, span: span }; updateZoomUI(); redraw();
+  }
+  function setGain(g) { st.gain = Math.max(1, Math.min(12, g)); updateZoomUI(); redraw(); }
+  function updateZoomUI() {
+    var d = dur(), z = d / st.view.span, sc = $("vspScroll");
+    $("vspZoomH").value = Math.round(Math.log(Math.max(1, z)) / Math.log(ZMAX) * 100);
+    $("vspZoomHOut").textContent = (z < 10 ? z.toFixed(1) : Math.round(z)) + "×";
+    $("vspZoomV").value = st.gain; $("vspZoomVOut").textContent = st.gain.toFixed(1) + "×";
+    sc.hidden = z <= 1.001; sc.max = Math.max(0, d - st.view.span).toFixed(2); sc.value = st.view.start;
+    $("vspViewInfo").textContent = z > 1.001 ? "Showing " + VT.fmt(st.view.start) + " – " + VT.fmt(st.view.start + st.view.span) : "";
+  }
+  function showPiece(s) {
+    if (!s || st.view.span >= dur() - 0.001) return;
+    if (s.start < st.view.start || s.end > st.view.start + st.view.span) setView(s.start - Math.min(1, st.view.span * 0.1), st.view.span);
+  }
   function segIndexAt(t) { var s = segs(); for (var i = 0; i < s.length; i++) if (t >= s[i].start && t < s[i].end) return i; return s.length - 1; }
   function addSplit(t) {
     t = Math.round(t * 100) / 100;
@@ -227,7 +292,8 @@
   }
   function redraw() {
     if (!st.peaks) return;
-    VT.draw($("vspWave"), st.peaks, { dur: dur(), bounds: st.bounds, sel: st.sel, drag: st.drag,
+    VT.draw($("vspWave"), st.peaks, { dur: dur(), bounds: st.bounds, sel: st.sel, drag: st.drag, view: st.view, gain: st.gain, hp: st.hp,
+      words: cur && cur.lyrics ? cur.lyrics.words : null,
       playhead: player.playing ? player.position() : st.playStart });
     if (!player.playing) $("vspTime").textContent = VT.fmt(st.playStart || 0) + " / " + VT.fmt(dur());
   }
@@ -250,22 +316,75 @@
           '<button type="button" class="btn btn-secondary btn-small" data-act="play">▶</button>' +
           '<button type="button" class="btn btn-secondary btn-small" data-act="wav">WAV</button>' +
           '<button type="button" class="btn btn-primary btn-small" data-act="lip">Lip sync →</button>' +
-        '</span></div>';
+          '<button type="button" class="btn btn-secondary btn-small" data-act="mv" title="Use this piece as a scene in a music video">Music video →</button>' +
+        '</span>' + lyrLine(s) + '</div>';
     }).join("");
   }
   async function onSegClick(e) {
     var row = e.target.closest(".vsp-seg"); if (!row) return;
     var i = +row.getAttribute("data-i"), s = segs()[i], act = (e.target.closest("[data-act]") || {}).getAttribute ? e.target.closest("[data-act]").getAttribute("data-act") : null;
-    if (e.target.closest(".vsp-label")) { st.sel = i; redraw(); renderSegs(true); return; }
-    st.sel = i;
+    if (e.target.closest(".vsp-label")) { st.sel = i; showPiece(s); redraw(); renderSegs(true); return; }
+    st.sel = i; showPiece(s);
     if (act === "play") { if (player.playing) { player.stop(); } else { st.playStart = s.start; playFrom(s.start, s.end); } }
     else if (act === "wav") { var w = await wavOrNull(); if (w) VT.saveBlob(VT.sliceWav(w, s.start, s.end), pieceName(i, s) + ".wav"); }
+    else if (act === "mv") {
+      save(); location.href = "music-video.html?track=" + encodeURIComponent(cur.id) + "&scene=" + i;
+      return;
+    }
     else if (act === "lip") {
       save(); location.href = "lip-sync.html?track=" + encodeURIComponent(cur.id) + "&seg=" + i + "&s=" + s.start + "&e=" + s.end;
       return;
     } else { st.playStart = s.start; }
     redraw(); renderSegs(true);
   }
+  function lyrLine(s) {
+    if (!cur || !cur.lyrics || !cur.lyrics.words) return "";
+    var t = VT.wordsText(VT.wordsIn(cur.lyrics, s.start, s.end));
+    return '<span class="vsp-seg-lyr">' + (t ? esc(t) : '<em>no words</em>') + '</span>';
+  }
+
+  // ------------------------------------------------------------- lyrics: transcribe or paste + line up
+  var lyrPoll = null;
+  function renderLyricsBox() {
+    var L = cur && cur.lyrics, info = $("vspLyrInfo"), busy = cur && cur.lyrics_status === "working";
+    $("vspTranscribe").textContent = L && L.source === "transcribed" ? "Transcribe again" : "Transcribe vocals";
+    $("vspTranscribe").disabled = !!busy; $("vspLyrAlign").disabled = !!busy;
+    if (busy) { info.textContent = "Working on the lyrics on your GPU…"; pollLyrics(); return; }
+    if (!L) { info.textContent = cur && cur.lyrics_status === "error" ? "The last lyrics run failed. Try again." : "No lyrics yet. Transcribe the vocals, or paste your lyrics and they’ll be lined up with the audio."; return; }
+    info.innerHTML = "<strong>" + (L.words || []).length + " words</strong>, " + (L.lines || []).length + " lines · " +
+      (L.source === "imported" ? "your lyrics, lined up with the audio (" + Math.round((L.matched || 0) * 100) + "% of words heard)" : "transcribed by Whisper") +
+      " · zoom in to see each word on the waveform";
+    if (!$("vspLyrText").value) $("vspLyrText").value = (L.lines || []).map(function (x) { return x.text; }).join("\n");
+  }
+  async function startLyrics(text) {
+    if (!cur) return;
+    var fd = new FormData(); fd.append("text", text || "");
+    $("vspLyrInfo").textContent = text ? "Sending your lyrics…" : "Sending the vocals to be transcribed…";
+    try {
+      var r = await fetch(VT.base() + "/vocal-tracks/" + cur.id + "/lyrics", { method: "POST", headers: { Authorization: "Bearer " + await token() }, body: fd });
+      if (!r.ok) { var t = ""; try { t = (await r.json()).detail; } catch (e) {} throw new Error(t || "HTTP " + r.status); }
+      var d = await r.json(); cur.lyrics_status = "working"; renderLyricsBox(); pollLyricsJob(d.job_id);
+    } catch (e) { $("vspLyrInfo").textContent = "Couldn’t start: " + (e.message || e); }
+  }
+  function pollLyricsJob(id) {
+    clearTimeout(lyrPoll);
+    lyrPoll = setTimeout(async function () {
+      try {
+        var r = await fetch(VT.base() + "/jobs/" + id, { headers: { Authorization: "Bearer " + await token() } });
+        var j = r.ok ? await r.json() : { status: "error", error: "HTTP " + r.status };
+        if (j.status === "done" || j.status === "error" || j.status === "cancelled") { await reloadLyrics(); if (j.status !== "done") $("vspLyrInfo").textContent = "Lyrics failed: " + (j.error || j.status); return; }
+        $("vspLyrInfo").textContent = (j.stage || "Working…") + (j.elapsed_seconds ? " · " + j.elapsed_seconds + " s" : "");
+        pollLyricsJob(id);
+      } catch (e) { pollLyricsJob(id); }
+    }, 2500);
+  }
+  function pollLyrics() { clearTimeout(lyrPoll); lyrPoll = setTimeout(reloadLyrics, 5000); }
+  async function reloadLyrics() {
+    if (!cur) return;
+    try { var t = await VT.get(client, cur.id); if (t) { cur.lyrics = t.lyrics; cur.lyrics_status = t.lyrics_status; } } catch (e) {}
+    renderLyricsBox(); renderSegs(); redraw();
+  }
+
   function pieceName(i, s) {
     return VT.safeName(cur.title) + " - " + String(i + 1).padStart(2, "0") + (s.label ? " " + VT.safeName(s.label) : "") + " (" + VT.fmt(s.start, 0).replace(":", "m") + "s)";
   }

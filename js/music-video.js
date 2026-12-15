@@ -1,0 +1,485 @@
+// AI Resource Hub — Music Video Creator.
+// A saved vocal track (Vocal Splitter) -> scenes (one per piece) -> who sings each word, who's in each scene,
+// where it happens (a place found on OpenStreetMap + a free Wikimedia photo, or your own photo), a master look and a
+// prompt per scene -> the render service makes each scene's first frame, lip syncs it (duets included) and cuts the
+// final video over the full song.
+(function () {
+  if (!window.supabase || typeof SUPABASE_URL === "undefined" || !window.VT) return;
+  var VT = window.VT, $ = function (id) { return document.getElementById(id); };
+  var gate = $("mvGate"), form = $("mvForm"); if (!gate || !form) return;
+  var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  var user = null, tracks = [], chars = [], mvs = [], mv = null, track = null;
+  var buf = null, peaks = null, hp = null, player = new VT.Player(), saveT = null, lyrT = null, pollT = null, rowPollT = null;
+  var SP = ["", "A", "B", "AB"], SPN = { A: "Artist A", B: "Artist B", AB: "Both" };
+  var SHOTS = { performance: "Performance (lip sync)", closeup: "Close-up (lip sync)", wide: "Wide shot (lip sync)", broll: "B-roll (no lip sync)" };
+  var ENGINES = { auto: "Auto", infinitetalk: "InfiniteTalk", s2v: "Wan 2.2 S2V", ltx: "LTX 2" };
+  var qs = new URLSearchParams(location.search);
+
+  init();
+  async function init() {
+    var s = await client.auth.getSession(); user = s.data.session ? s.data.session.user : null;
+    if (!user) { gate.innerHTML = 'Log in to make music videos. <a href="auth.html">Log in</a>'; gate.style.display = ""; gate.classList.add("show"); return; }
+    gate.style.display = "none"; form.style.display = "";
+    wire();
+    await Promise.all([loadChars(), loadTracks(), loadMVs()]);
+    var id = qs.get("id"), tid = qs.get("track");
+    if (id) openMV(id);
+    else if (tid) {
+      var ex = mvs.filter(function (m) { return m.track_id === tid; })[0];
+      if (ex) openMV(ex.id, +qs.get("scene"));
+      else { showNew(true); $("mvNewTrack").value = tid; var t = trackById(tid); if (t) $("mvNewTitle").value = t.title.replace(/\s*\((dry|acapella)\)\s*$/i, ""); }
+    }
+  }
+  async function token() {
+    var r = await client.auth.getSession(), sess = r.data.session;
+    if (sess && sess.expires_at && sess.expires_at - Date.now() / 1000 < 120) { try { var rr = await client.auth.refreshSession(); if (rr.data && rr.data.session) sess = rr.data.session; } catch (e) {} }
+    return sess ? sess.access_token : null;
+  }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function trackById(id) { return tracks.filter(function (t) { return t.id === id; })[0]; }
+  function status(m, k) { var el = $("mvStatus"); el.textContent = m || ""; el.className = "form-status" + (k ? " " + k : ""); }
+
+  // ------------------------------------------------------------- data
+  async function loadChars() {
+    try {
+      var r = await fetch(VT.base() + "/my-characters", { headers: { Authorization: "Bearer " + await token() } });
+      chars = ((await r.json()).characters || []).filter(function (c) { return c.handle; });
+    } catch (e) { chars = []; }
+  }
+  async function loadTracks() { try { tracks = await VT.list(client, true); } catch (e) { tracks = []; } fillTrackSelect(); }
+  async function loadMVs() {
+    var r = await client.from("music_videos").select("id,title,track_id,status,final_url,updated_at").order("updated_at", { ascending: false });
+    mvs = r.data || []; renderList();
+  }
+  function fillTrackSelect() {
+    $("mvNewTrack").innerHTML = tracks.length ? tracks.map(function (t) {
+      return '<option value="' + t.id + '">' + esc(t.title) + " · " + VT.fmt(t.duration, 0) + ((t.splits || []).length ? " · " + t.splits.length + " pieces" : "") + "</option>";
+    }).join("") : '<option value="">No tracks yet — make one in Vocal Splitter</option>';
+  }
+  function renderList() {
+    var el = $("mvList");
+    el.innerHTML = mvs.length ? mvs.map(function (m) {
+      var t = trackById(m.track_id);
+      return '<button type="button" class="vsp-track' + (mv && mv.id === m.id ? " is-on" : "") + '" data-id="' + m.id + '"><span class="vsp-track-name">' + esc(m.title) + '</span>' +
+        '<span class="vsp-track-meta"><span class="vsp-chip m-' + (m.status === "done" ? "dry" : m.status === "rendering" ? "processing" : m.status === "error" ? "error" : "raw") + '">' +
+        ({ draft: "Draft", rendering: "Rendering…", done: "Done", error: "Error" }[m.status] || m.status) + '</span>' + (t ? esc(t.title) : "") + '</span></button>';
+    }).join("") : '<p class="frame-res">No music videos yet.</p>';
+  }
+
+  // ------------------------------------------------------------- new / open
+  function showNew(on) { $("mvNewBox").hidden = !on; }
+  async function createMV() {
+    var tid = $("mvNewTrack").value, t = trackById(tid);
+    if (!t) { status("Pick a vocal track first (make one in Vocal Splitter).", "error"); return; }
+    var fmt = (document.querySelector('input[name="mvNewFormat"]:checked') || {}).value || "portrait";
+    var row = { user_id: user.id, track_id: tid, title: ($("mvNewTitle").value || t.title).trim().slice(0, 120), format: fmt,
+                engine: "infinitetalk", scenes: scenesFromTrack(t), artists: [{ key: "A", handle: "", name: "", desc: "" }] };
+    var r = await client.from("music_videos").insert(row).select().single();
+    if (r.error) { status("Couldn’t create it: " + r.error.message, "error"); return; }
+    showNew(false); await loadMVs(); openMV(r.data.id, +qs.get("scene"));
+  }
+  function scenesFromTrack(t) {
+    var segs = (t.splits && t.splits.length) ? t.splits : VT.segmentsFrom([], t.duration);
+    return segs.map(function (s) { return { start: +s.start, end: +s.end, label: s.label || "", prompt: "", shot: "performance", engine: "auto", who: null, location: { mode: "none" } }; });
+  }
+  async function openMV(id, sceneIdx) {
+    var r = await client.from("music_videos").select("*").eq("id", id).maybeSingle();
+    if (r.error || !r.data) { status("Music video not found.", "error"); return; }
+    mv = r.data; mv.renders = mv.renders || {}; mv.artists = mv.artists && mv.artists.length ? mv.artists : [{ key: "A" }];
+    track = mv.track_id ? (trackById(mv.track_id) || await VT.get(client, mv.track_id)) : null;
+    if (!mv.scenes || !mv.scenes.length) { mv.scenes = track ? scenesFromTrack(track) : []; save(); }
+    history.replaceState(null, "", "music-video.html?id=" + id);
+    renderList(); fillSettings();
+    $("mvEmpty").hidden = true; $("mvView").hidden = false; $("mvSettings").hidden = false;
+    $("mvHeadTitle").textContent = mv.title;
+    var root = document.querySelector(".mvc"); if (root) root.setAttribute("data-format", mv.format || "portrait");
+    $("mvTrackLink").href = track ? "vocal-splitter.html?track=" + track.id : "vocal-splitter.html";
+    $("mvTrackLink").textContent = track ? "Track: " + track.title + " →" : "Track missing";
+    renderFinal(); renderScenes();
+    buf = null; peaks = null; hp = null;
+    if (track) {
+      try { buf = await VT.decode(VT.abs(track.preview_url)); peaks = VT.peaks(buf, 1400); hp = VT.hiPeaks(buf, 0.004); drawWave(); }
+      catch (e) { $("mvWaveMsg").textContent = "Couldn’t load the audio from your GPU. Is the render PC on?"; }
+    }
+    if (sceneIdx >= 0 && !isNaN(sceneIdx)) { var c = document.querySelector('.mv-scene[data-i="' + sceneIdx + '"]'); if (c) { c.classList.add("is-flash"); c.scrollIntoView({ block: "center", behavior: "smooth" }); } }
+    if (mv.status === "rendering" && mv.job_id) pollJob(mv.job_id);
+  }
+
+  // ------------------------------------------------------------- left panel settings
+  function charOptions(sel, allowNone) {
+    var o = allowNone ? '<option value="">— none —</option>' : "";
+    o += chars.map(function (c) { return '<option value="' + esc(c.handle) + '"' + (sel === c.handle ? " selected" : "") + ">@" + esc(c.handle) + (c.name && c.name !== c.handle ? " · " + esc(c.name) : "") + "</option>"; }).join("");
+    o += '<option value="__orig"' + (sel === "__orig" ? " selected" : "") + ">An original person (describe them)</option>";
+    return o;
+  }
+  function artist(key) { return (mv.artists || []).filter(function (a) { return a.key === key; })[0] || null; }
+  function setArtist(key, patch) {
+    var a = artist(key); if (!a) { a = { key: key }; mv.artists.push(a); }
+    Object.assign(a, patch); mv.artists = mv.artists.filter(function (x) { return x.key === "A" || x.handle; });
+  }
+  function fillSettings() {
+    $("mvTitle").value = mv.title || "";
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="mvFormat"]'), function (r) { r.checked = r.value === mv.format; });
+    $("mvEngine").value = mv.engine || "infinitetalk";
+    $("mvMaster").value = mv.master_prompt || "";
+    ["A", "B"].forEach(function (k) {
+      var a = artist(k) || {};
+      $("mvArt" + k).innerHTML = charOptions(a.handle || "", k === "B");
+      $("mvArtDesc" + k).value = a.desc || ""; $("mvArtDesc" + k).hidden = a.handle !== "__orig";
+      thumb(k);
+    });
+    renderSong();
+  }
+  function thumb(k) {
+    var a = artist(k), c = a && chars.filter(function (x) { return x.handle === a.handle; })[0], el = $("mvArtThumb" + k);
+    var t = c && c.thumb ? (/^https?:/.test(c.thumb) ? c.thumb : VT.base() + (c.thumb.charAt(0) === "/" ? "" : "/") + c.thumb) : "";
+    el.style.backgroundImage = t ? "url('" + t + "')" : ""; el.classList.toggle("is-empty", !t);
+  }
+  function renderSong() {
+    var el = $("mvSongInfo");
+    if (track && track.song_url) el.innerHTML = "Full song added" + (track.song_offset != null ? " · lined up " + (track.song_offset >= 0 ? "+" : "") + (+track.song_offset).toFixed(2) + " s" : "") + ' · <a href="' + esc(VT.abs(track.song_url)) + '" target="_blank" rel="noopener">play</a>';
+    else el.textContent = "No full song yet — the final video will use the acapella.";
+  }
+
+  // ------------------------------------------------------------- waveform
+  function drawWave() {
+    if (!peaks || !buf) return;
+    VT.draw($("mvWave"), peaks, { dur: buf.duration, bounds: VT.boundsFrom(mv.scenes), sel: mv._sel, hp: hp,
+      words: track && track.lyrics ? track.lyrics.words : null, view: { start: 0, span: buf.duration },
+      playhead: player.playing ? player.position() : null });
+  }
+
+  // ------------------------------------------------------------- scenes
+  function sceneWords(s) {
+    if (!track || !track.lyrics || !track.lyrics.words) return [];
+    var out = [];
+    track.lyrics.words.forEach(function (w, k) { var m = (w.s + w.e) / 2; if (m >= s.start && m < s.end) out.push({ w: w, k: k }); });
+    return out;
+  }
+  function autoWho(s) {
+    var ws = sceneWords(s), a = false, b = false;
+    ws.forEach(function (x) { var sp = x.w.sp || "A"; if (sp.indexOf("A") >= 0) a = true; if (sp.indexOf("B") >= 0) b = true; });
+    if (!ws.length) a = true;
+    return (a ? ["A"] : []).concat(b ? ["B"] : []);
+  }
+  function who(s) { return s.who && s.who.length ? s.who : autoWho(s); }
+  function renderScenes() {
+    var el = $("mvScenes"), hasB = !!(artist("B") && artist("B").handle);
+    if (!track) { el.innerHTML = '<p class="frame-res">This music video’s track was deleted.</p>'; return; }
+    var noLyr = !(track.lyrics && track.lyrics.words && track.lyrics.words.length);
+    $("mvLyrBanner").hidden = !noLyr;
+    el.innerHTML = mv.scenes.map(function (s, i) {
+      var R = mv.renders[String(i)] || {}, ws = sceneWords(s), len = s.end - s.start, w = who(s), loc = s.location || { mode: "none" };
+      var chips = ws.length ? ws.map(function (x) {
+        return '<button type="button" class="mv-w sp-' + (x.w.sp || "none") + '" data-k="' + x.k + '" title="Click: who sings this word">' + esc(x.w.w) + "</button>";
+      }).join("") : '<span class="frame-res" style="margin:0;">' + (noLyr ? "No lyrics yet." : "No words in this scene.") + "</span>";
+      var stat = R.status ? '<span class="vsp-chip m-' + ({ done: "dry", working: "processing", queued: "processing", error: "error" }[R.status] || "raw") + '">' + esc({ done: "Rendered", working: "Rendering…", queued: "Queued", error: "Failed", still: "First frame ready" }[R.status] || R.status) + "</span>" : "";
+      var prev = R.video_url ? '<video src="' + esc(VT.abs(R.video_url)) + '" controls playsinline preload="metadata"></video>'
+               : R.still_url ? '<img alt="First frame" src="' + esc(VT.abs(R.still_url)) + '" />' : '<div class="mv-prev-empty">No preview yet</div>';
+      return '<div class="mv-scene" data-i="' + i + '">' +
+        '<div class="mv-scene-head"><span class="mv-n">Scene ' + (i + 1) + '</span>' +
+          '<input class="mv-label" data-f="label" maxlength="60" placeholder="Name (e.g. Hook)" value="' + esc(s.label || "") + '" />' +
+          '<span class="mv-time">' + VT.fmt(s.start) + " – " + VT.fmt(s.end) + " <small>(" + len.toFixed(1) + " s)</small></span>" +
+          '<button type="button" class="btn btn-secondary btn-small" data-act="play">▶</button>' + stat + "</div>" +
+        '<div class="mv-scene-body"><div class="mv-col">' +
+          '<div class="mv-words">' + chips + "</div>" +
+          (ws.length ? '<div class="mv-sp-tools"><span>Who sings:</span>' + ["A", "B", "AB"].map(function (k) {
+            return '<button type="button" class="mv-sp-all sp-' + k + '" data-sp="' + k + '"' + ((k !== "A" && !hasB) ? " disabled title=\"Pick Artist B first\"" : "") + ">All " + (k === "AB" ? "both" : k) + "</button>";
+          }).join("") + '<button type="button" class="mv-sp-all" data-sp="">Clear</button></div>' : "") +
+          '<div class="mv-row"><label>In the scene ' +
+            '<span class="mv-who"><label><input type="checkbox" data-who="A"' + (w.indexOf("A") >= 0 ? " checked" : "") + " /> A</label>" +
+            '<label><input type="checkbox" data-who="B"' + (w.indexOf("B") >= 0 ? " checked" : "") + (hasB ? "" : " disabled") + " /> B</label></span></label>" +
+            '<label>Shot <select data-f="shot">' + Object.keys(SHOTS).map(function (k) { return '<option value="' + k + '"' + (s.shot === k ? " selected" : "") + ">" + SHOTS[k] + "</option>"; }).join("") + "</select></label>" +
+            '<label>Engine <select data-f="engine">' + Object.keys(ENGINES).map(function (k) { return '<option value="' + k + '"' + ((s.engine || "auto") === k ? " selected" : "") + ">" + ENGINES[k] + "</option>"; }).join("") + "</select></label></div>" +
+          '<label class="mv-prompt-l">Scene prompt <textarea data-f="prompt" rows="2" placeholder="What happens in this scene: action, camera, wardrobe…">' + esc(s.prompt || "") + "</textarea></label>" +
+          locHtml(i, loc) +
+        "</div>" +
+        '<div class="mv-col mv-col-prev"><div class="mv-prev">' + prev + "</div>" +
+          (R.error ? '<p class="form-status error" style="margin:4px 0 0;">' + esc(R.error) + "</p>" : "") +
+          '<div class="mv-prev-act"><button type="button" class="btn btn-secondary btn-small" data-act="still">' + (R.still_url ? "New first frame" : "Make first frame") + "</button>" +
+          '<button type="button" class="btn btn-primary btn-small" data-act="video">' + (R.video_url ? "Render again" : "Render scene") + "</button></div></div>" +
+        "</div></div>";
+    }).join("");
+  }
+  function locHtml(i, loc) {
+    var m = loc.mode || "none";
+    var tabs = '<div class="mv-loc-tabs">' + [["none", "No location"], ["place", "Find a place"], ["photo", "My photo"]].map(function (t) {
+      return '<button type="button" data-loc="' + t[0] + '" class="' + (m === t[0] ? "is-on" : "") + '">' + t[1] + "</button>";
+    }).join("") + (i > 0 ? '<button type="button" data-loc="prev">Same as scene ' + i + "</button>" : "") + "</div>";
+    var body = "";
+    if (m === "place") {
+      body = '<div class="mv-loc-search"><input type="text" class="mv-loc-q" placeholder="e.g. Ocean Drive, Miami Beach" value="' + esc(loc.query || "") + '" /><button type="button" class="btn btn-secondary btn-small" data-act="find">Find</button></div>' +
+        '<div class="mv-loc-res"></div>' +
+        (loc.lat != null ? '<div class="mv-loc-pick"><iframe class="mv-map" loading="lazy" title="Map" src="https://www.openstreetmap.org/export/embed.html?bbox=' +
+          (loc.lon - 0.006) + "%2C" + (loc.lat - 0.004) + "%2C" + (+loc.lon + 0.006) + "%2C" + (+loc.lat + 0.004) + "&layer=mapnik&marker=" + loc.lat + "%2C" + loc.lon + '"></iframe>' +
+          '<div class="mv-loc-name">' + esc(loc.name || "") + "</div>" +
+          '<div class="mv-photos" data-i="' + i + '"><span class="frame-res" style="margin:0;">Loading free photos of this place…</span></div></div>' : "");
+    } else if (m === "photo") {
+      body = '<label class="vs-drop mv-loc-drop" data-kind="image"><input type="file" accept="image/*" class="mv-loc-file" /><span class="vs-drop-ui"><span class="vs-drop-txt"><strong>Upload a photo of the location</strong><small>Click or drop</small></span></span></label>';
+    }
+    if (loc.photo_url) body += '<div class="mv-loc-chosen"><img alt="" src="' + esc(loc.photo_url) + '" /><span>' + esc(loc.photo_credit || (m === "photo" ? "Your photo" : "Reference photo")) + '</span><button type="button" class="btn btn-secondary btn-small" data-act="nophoto">Remove photo</button></div>';
+    if (m === "place" && loc.name && !loc.photo_url) body += '<p class="frame-res" style="margin:4px 0 0;">No photo picked: the place is described in words only. Pick a photo above for a closer match.</p>';
+    return '<div class="mv-loc"><span class="vs-label">Location</span>' + tabs + body + "</div>";
+  }
+  function after(i) { var y = window.scrollY; renderScenes(); loadAllPhotos(); window.scrollTo(0, y); }
+
+  // ------------------------------------------------------------- locations: OpenStreetMap search + free Wikimedia photos
+  async function findPlace(i, q) {
+    var res = document.querySelector('.mv-scene[data-i="' + i + '"] .mv-loc-res'); if (!res) return;
+    res.innerHTML = '<span class="frame-res" style="margin:0;">Searching…</span>';
+    try {
+      var r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&addressdetails=0&q=" + encodeURIComponent(q), { headers: { "Accept-Language": "en" } });
+      var list = await r.json();
+      res.innerHTML = list.length ? list.map(function (p, k) {
+        return '<button type="button" class="mv-place" data-k="' + k + '" data-lat="' + p.lat + '" data-lon="' + p.lon + '" data-name="' + esc(p.display_name) + '">' + esc(p.display_name) + "</button>";
+      }).join("") : '<span class="frame-res" style="margin:0;">Nothing found. Try a different spelling, or add the city.</span>';
+    } catch (e) { res.innerHTML = '<span class="frame-res" style="margin:0;">Couldn’t search right now.</span>'; }
+  }
+  var photoCache = {};
+  async function loadPhotos(i) {
+    var s = mv.scenes[i], loc = s && s.location; if (!loc || loc.mode !== "place" || loc.lat == null) return;
+    var box = document.querySelector('.mv-photos[data-i="' + i + '"]'); if (!box) return;
+    var key = loc.lat + "," + loc.lon + "|" + (loc.query || "");
+    try {
+      var list = photoCache[key];
+      if (!list) {
+        var base = "https://commons.wikimedia.org/w/api.php?format=json&origin=*&action=query&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=640";
+        var geo = base + "&generator=geosearch&ggsnamespace=6&ggsradius=800&ggslimit=24&ggscoord=" + loc.lat + "%7C" + loc.lon;
+        var txt = base + "&generator=search&gsrnamespace=6&gsrlimit=12&gsrsearch=" + encodeURIComponent((loc.query || loc.name || "").split(",").slice(0, 2).join(" ") + " filetype:bitmap");
+        var parts = await Promise.all([geo, txt].map(function (u) { return fetch(u).then(function (r) { return r.json(); }).catch(function () { return {}; }); }));
+        var seen = {}; list = [];
+        parts.forEach(function (d) {
+          Object.values((d.query && d.query.pages) || {}).forEach(function (p) {
+            var ii = p.imageinfo && p.imageinfo[0]; if (!ii || seen[p.title]) return;
+            if (!/\.(jpe?g|png|webp)$/i.test(p.title)) return;
+            seen[p.title] = 1;
+            var md = ii.extmetadata || {}, by = md.Artist ? md.Artist.value.replace(/<[^>]+>/g, "").trim() : "", lic = md.LicenseShortName ? md.LicenseShortName.value : "";
+            list.push({ thumb: ii.thumburl || ii.url, url: ii.url, page: ii.descriptionurl, credit: (by ? by + ", " : "") + (lic || "Wikimedia Commons") });
+          });
+        });
+        photoCache[key] = list;
+      }
+      box.innerHTML = list.length ? list.slice(0, 18).map(function (p, k) {
+        return '<button type="button" class="mv-photo' + (loc.photo_url === p.url ? " is-on" : "") + '" data-k="' + k + '" title="' + esc(p.credit) + '"><img loading="lazy" alt="" src="' + esc(p.thumb) + '" /></button>';
+      }).join("") + '<p class="frame-res mv-photo-note">Free photos from Wikimedia Commons (credit is saved with the scene). Pick one to match, or leave it and the place is described in words.</p>'
+        : '<span class="frame-res" style="margin:0;">No free photos found here. Use “My photo”, or leave it: the place is described in words.</span>';
+      box._list = list;
+    } catch (e) { box.innerHTML = '<span class="frame-res" style="margin:0;">Couldn’t load photos.</span>'; }
+  }
+  async function uploadLocPhoto(i, file) {
+    if (!file || !/^image\//.test(file.type)) return;
+    var CLOUD = typeof CLOUDINARY_CLOUD_NAME !== "undefined" ? CLOUDINARY_CLOUD_NAME : "xif5o0uw";
+    var PRESET = typeof CLOUDINARY_UPLOAD_PRESET !== "undefined" ? CLOUDINARY_UPLOAD_PRESET : "ai_resource_hub_gallery";
+    var fd = new FormData(); fd.append("file", file); fd.append("upload_preset", PRESET);
+    status("Uploading your location photo…");
+    try {
+      var r = await fetch("https://api.cloudinary.com/v1_1/" + CLOUD + "/image/upload", { method: "POST", body: fd });
+      var d = await r.json(); if (!d.secure_url) throw new Error((d.error && d.error.message) || "upload failed");
+      mv.scenes[i].location = { mode: "photo", photo_url: d.secure_url, photo_credit: "Your photo" }; save(); after(i); status("Photo added.", "success");
+    } catch (e) { status("Couldn’t upload the photo: " + e.message, "error"); }
+  }
+
+  // ------------------------------------------------------------- copy for Claude / ChatGPT, paste reply
+  function aiRequest() {
+    var A = artist("A") || {}, B = artist("B") || {};
+    var nm = function (a) { return a.handle === "__orig" ? (a.desc || "an original artist") : a.handle ? "@" + a.handle : "the artist"; };
+    var lines = mv.scenes.map(function (s, i) {
+      var ws = sceneWords(s), lyr = ws.map(function (x) { return x.w.w; }).join(" "), w = who(s);
+      var sp = {}; ws.forEach(function (x) { sp[x.w.sp || "A"] = 1; });
+      var loc = s.location || {}; var place = loc.name || loc.query || (loc.mode === "photo" ? "(my own location photo)" : "");
+      return "Scene " + (i + 1) + " (" + VT.fmt(s.start, 0) + "–" + VT.fmt(s.end, 0) + ", " + (s.end - s.start).toFixed(0) + " s)" +
+        (s.label ? " [" + s.label + "]" : "") + " — in it: " + w.map(function (k) { return k === "A" ? "Artist A" : "Artist B"; }).join(" + ") +
+        (Object.keys(sp).length > 1 ? " (" + Object.keys(sp).map(function (k) { return SPN[k]; }).join(", ") + " sing)" : "") +
+        (place ? " — location: " + place : "") + "\n   Lyrics: " + (lyr || "(no vocals)");
+    }).join("\n");
+    return "I'm making a music video for my song \"" + mv.title + "\" (" + (mv.format === "landscape" ? "16:9 wide" : "9:16 vertical") + ").\n" +
+      "Artist A: " + nm(A) + (B.handle ? "\nArtist B: " + nm(B) : "") + "\n" +
+      (mv.master_prompt ? "My idea for the overall look so far: " + mv.master_prompt + "\n" : "") +
+      "\nHere are the scenes in order, with the lyrics sung in each:\n" + lines + "\n\n" +
+      "Please write:\n1) MASTER — one paragraph for the overall look that every scene shares: style, era, color grade, lighting, camera feel, wardrobe. No artist names.\n" +
+      "2) One SCENE line per scene (1–2 sentences): what we see and what the artists do, the shot and camera move, matching the lyrics and the location, consistent with the master look. Refer to the artists as \"Artist A\" and \"Artist B\".\n\n" +
+      "Reply ONLY in this exact format, nothing else:\nMASTER: ...\nSCENE 1: ...\nSCENE 2: ...\n(one SCENE line for every scene, " + mv.scenes.length + " in total)";
+  }
+  function applyReply(text) {
+    var m = text.match(/MASTER\s*[:\-–]\s*([\s\S]*?)(?=\n\s*\**\s*SCENE\s*\d+|$)/i), n = 0;
+    if (m) mv.master_prompt = m[1].replace(/\*+/g, "").trim();
+    var re = /SCENE\s*(\d+)\s*[:\-–]\s*([\s\S]*?)(?=\n\s*\**\s*SCENE\s*\d+\s*[:\-–]|$)/gi, x;
+    while ((x = re.exec(text))) { var k = +x[1] - 1; if (mv.scenes[k]) { mv.scenes[k].prompt = x[2].replace(/\*+/g, "").trim(); n++; } }
+    if (!m && !n) { status("Couldn’t find MASTER: or SCENE lines in that reply.", "error"); return; }
+    $("mvMaster").value = mv.master_prompt || ""; save(); renderScenes(); loadAllPhotos();
+    status("Filled in " + (m ? "the master look and " : "") + n + " scene prompt" + (n === 1 ? "" : "s") + ".", "success");
+  }
+  function loadAllPhotos() { mv.scenes.forEach(function (_, i) { loadPhotos(i); }); }
+
+  // ------------------------------------------------------------- full song upload (lined up with the acapella on the server)
+  async function uploadSong(file) {
+    if (!file || !track) return;
+    var fd = new FormData(); fd.append("song", file);
+    $("mvSongInfo").textContent = "Uploading the full song and lining it up with the vocals…";
+    try {
+      var r = await fetch(VT.base() + "/vocal-tracks/" + track.id + "/song", { method: "POST", headers: { Authorization: "Bearer " + await token() }, body: fd });
+      if (!r.ok) { var t = ""; try { t = (await r.json()).detail; } catch (e) {} throw new Error(t || "HTTP " + r.status); }
+      var d = await r.json(); track.song_url = d.song_url; track.song_offset = d.offset; renderSong();
+    } catch (e) { $("mvSongInfo").textContent = "Couldn’t add the song: " + e.message; }
+  }
+
+  // ------------------------------------------------------------- render (the render service does the work and writes renders back)
+  async function render(scenes, step, final) {
+    if (!mv) return;
+    var A = artist("A");
+    if (!A || !A.handle) { status("Pick Artist A first (a character, or an original person).", "error"); return; }
+    await saveNow();
+    var fd = new FormData(); fd.append("scenes", scenes); fd.append("step", step); fd.append("final", final ? "1" : "0");
+    status("Sending to your GPU…");
+    try {
+      var r = await fetch(VT.base() + "/music-videos/" + mv.id + "/render", { method: "POST", headers: { Authorization: "Bearer " + await token() }, body: fd });
+      if (!r.ok) { var t = ""; try { t = (await r.json()).detail; } catch (e) {} throw new Error(t || "HTTP " + r.status); }
+      var d = await r.json(); mv.status = "rendering"; mv.job_id = d.job_id; renderList(); pollJob(d.job_id);
+    } catch (e) { status("Couldn’t start: " + e.message, "error"); }
+  }
+  function pollJob(id) {
+    clearTimeout(pollT);
+    pollT = setTimeout(async function () {
+      try {
+        var r = await fetch(VT.base() + "/jobs/" + id, { headers: { Authorization: "Bearer " + await token() } });
+        if (r.status === 404) { status("The render service restarted; finished scenes are kept.", "error"); await refreshRow(); return; }
+        var j = await r.json();
+        var p = Math.max(2, Math.min(99, j.progress || 0)); $("mvProg").style.display = ""; $("mvProgFill").style.width = p + "%"; $("mvProgLabel").textContent = (j.stage || "Working…") + (j.queue_position ? " · " + j.queue_position + " in line" : "");
+        await refreshRow();
+        if (j.status === "done" || j.status === "error" || j.status === "cancelled") {
+          $("mvProg").style.display = "none"; status(j.status === "done" ? "Done." : "Stopped: " + (j.error || j.status), j.status === "done" ? "success" : "error"); loadMVs(); return;
+        }
+        pollJob(id);
+      } catch (e) { pollJob(id); }
+    }, 3500);
+  }
+  async function refreshRow() {
+    var r = await client.from("music_videos").select("renders,status,final_url,progress,error").eq("id", mv.id).maybeSingle();
+    if (r.data) { var ch = JSON.stringify(r.data.renders) !== JSON.stringify(mv.renders) || r.data.final_url !== mv.final_url; Object.assign(mv, r.data); mv.renders = mv.renders || {}; if (ch) { renderScenes(); loadAllPhotos(); renderFinal(); } }
+  }
+  function renderFinal() {
+    var w = $("mvFinalWrap");
+    if (mv.final_url) { w.hidden = false; var u = VT.abs(mv.final_url) + "?v=" + Date.parse(mv.updated_at || "") ; if ($("mvFinalVideo").getAttribute("data-u") !== u) { $("mvFinalVideo").src = u; $("mvFinalVideo").setAttribute("data-u", u); } $("mvFinalDl").href = u; }
+    else w.hidden = true;
+  }
+
+  // ------------------------------------------------------------- saving
+  function save(soon) { if (!mv) return; $("mvSaved").textContent = "Saving…"; clearTimeout(saveT); saveT = setTimeout(saveNow, soon ? 900 : 300); }
+  async function saveNow() {
+    clearTimeout(saveT); if (!mv) return;
+    var r = await client.from("music_videos").update({ title: mv.title, format: mv.format, engine: mv.engine, master_prompt: mv.master_prompt || "",
+      artists: mv.artists, scenes: mv.scenes.map(function (s) { var c = Object.assign({}, s); delete c._open; return c; }), updated_at: new Date().toISOString() }).eq("id", mv.id);
+    $("mvSaved").textContent = r.error ? "Couldn’t save: " + r.error.message : "Saved";
+  }
+  function saveLyrics() {
+    clearTimeout(lyrT);
+    lyrT = setTimeout(async function () { if (track && track.lyrics) await client.from("vocal_tracks").update({ lyrics: track.lyrics }).eq("id", track.id); }, 600);
+  }
+
+  // ------------------------------------------------------------- events
+  function wire() {
+    $("mvNewBtn").addEventListener("click", function () { showNew($("mvNewBox").hidden); });
+    $("mvCreate").addEventListener("click", createMV);
+    $("mvList").addEventListener("click", function (e) { var b = e.target.closest(".vsp-track"); if (b) openMV(b.getAttribute("data-id")); });
+    $("mvTitle").addEventListener("input", function () { mv.title = this.value; $("mvHeadTitle").textContent = this.value; save(true); });
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="mvFormat"]'), function (r) { r.addEventListener("change", function () { mv.format = this.value; var root = document.querySelector(".mvc"); if (root) root.setAttribute("data-format", mv.format); save(); }); });
+    $("mvEngine").addEventListener("change", function () { mv.engine = this.value; save(); });
+    $("mvMaster").addEventListener("input", function () { mv.master_prompt = this.value; save(true); });
+    ["A", "B"].forEach(function (k) {
+      $("mvArt" + k).addEventListener("change", function () {
+        var c = chars.filter(function (x) { return x.handle === this.value; }.bind(this))[0];
+        setArtist(k, { handle: this.value, name: c ? c.name : (this.value === "__orig" ? "Original" : "") });
+        $("mvArtDesc" + k).hidden = this.value !== "__orig"; thumb(k); save(); renderScenes(); loadAllPhotos();
+      });
+      $("mvArtDesc" + k).addEventListener("input", function () { setArtist(k, { desc: this.value }); save(true); });
+    });
+    $("mvSongFile").addEventListener("change", function () { uploadSong(this.files[0]); });
+    $("mvCopyAI").addEventListener("click", async function () {
+      var t = aiRequest();
+      try { await navigator.clipboard.writeText(t); status("Copied. Paste it into Claude or ChatGPT, then paste the reply below.", "success"); }
+      catch (e) { $("mvPasteBox").hidden = false; $("mvPasteText").value = t; status("Copy the request from the box below.", ""); }
+      $("mvPasteBox").hidden = false;
+    });
+    $("mvPasteApply").addEventListener("click", function () { applyReply($("mvPasteText").value || ""); });
+    $("mvRenderAll").addEventListener("click", function () { render("all", "all", true); });
+    $("mvFirstFrames").addEventListener("click", function () { render("all", "still", false); });
+    $("mvBuildFinal").addEventListener("click", function () { render("none", "all", true); });
+    $("mvResplit").addEventListener("click", function () {
+      if (!track || !confirm("Rebuild the scenes from the track’s current pieces? Scene prompts and locations are kept for pieces that start at the same time.")) return;
+      var old = mv.scenes; mv.scenes = scenesFromTrack(track).map(function (n) { var o = old.filter(function (x) { return Math.abs(x.start - n.start) < 0.05; })[0]; return o ? Object.assign({}, o, { start: n.start, end: n.end }) : n; });
+      mv.renders = {}; save(); renderScenes(); loadAllPhotos(); drawWave();
+    });
+    $("mvDelete").addEventListener("click", async function () {
+      if (!mv || !confirm("Delete “" + mv.title + "”? Rendered scene clips stay in My lip syncs.")) return;
+      await client.from("music_videos").delete().eq("id", mv.id); mv = null; $("mvView").hidden = true; $("mvSettings").hidden = true; $("mvEmpty").hidden = false;
+      history.replaceState(null, "", "music-video.html"); loadMVs();
+    });
+    $("mvTranscribe").addEventListener("click", async function () {
+      if (!track) return; this.disabled = true; this.textContent = "Transcribing…";
+      var fd = new FormData(); fd.append("text", "");
+      try {
+        var r = await fetch(VT.base() + "/vocal-tracks/" + track.id + "/lyrics", { method: "POST", headers: { Authorization: "Bearer " + await token() }, body: fd });
+        var d = await r.json(); if (!r.ok) throw new Error(d.detail || r.status);
+        (function wait() { setTimeout(async function () {
+          var j = await (await fetch(VT.base() + "/jobs/" + d.job_id, { headers: { Authorization: "Bearer " + await token() } })).json();
+          if (j.status === "done" || j.status === "error") { track = await VT.get(client, track.id); renderScenes(); loadAllPhotos(); drawWave(); $("mvTranscribe").disabled = false; $("mvTranscribe").textContent = "Transcribe vocals"; return; }
+          $("mvTranscribe").textContent = (j.stage || "Working…"); wait();
+        }, 2500); })();
+      } catch (e) { this.disabled = false; this.textContent = "Transcribe vocals"; status("Couldn’t transcribe: " + e.message, "error"); }
+    });
+    $("mvPlay").addEventListener("click", function () { if (!buf) return; if (player.playing) player.stop(); else player.play(buf, 0, null); });
+    player.onend = function () { drawWave(); };
+    (function tick() { if (player.playing) { drawWave(); $("mvTime").textContent = VT.fmt(player.position()); } requestAnimationFrame(tick); })();
+    $("mvWave").addEventListener("click", function (e) {
+      if (!buf) return; var r = this.getBoundingClientRect(), t = (e.clientX - r.left) / r.width * buf.duration;
+      var i = mv.scenes.findIndex(function (s) { return t >= s.start && t < s.end; }); if (i < 0) return;
+      mv._sel = i; drawWave(); var c = document.querySelector('.mv-scene[data-i="' + i + '"]'); if (c) c.scrollIntoView({ block: "center", behavior: "smooth" });
+    });
+    window.addEventListener("resize", drawWave);
+    var sc = $("mvScenes");
+    sc.addEventListener("input", function (e) {
+      var card = e.target.closest(".mv-scene"); if (!card) return; var i = +card.getAttribute("data-i"), f = e.target.getAttribute("data-f");
+      if (f && e.target.tagName !== "SELECT") { mv.scenes[i][f] = e.target.value; save(true); }
+    });
+    sc.addEventListener("change", function (e) {
+      var card = e.target.closest(".mv-scene"); if (!card) return; var i = +card.getAttribute("data-i"), s = mv.scenes[i];
+      var f = e.target.getAttribute("data-f");
+      if (f && e.target.tagName === "SELECT") { s[f] = e.target.value; save(); }
+      else if (e.target.hasAttribute("data-who")) {
+        var w = Array.prototype.filter.call(card.querySelectorAll("[data-who]"), function (x) { return x.checked; }).map(function (x) { return x.getAttribute("data-who"); });
+        s.who = w.length ? w : null; save();
+      } else if (e.target.classList.contains("mv-loc-file")) uploadLocPhoto(i, e.target.files[0]);
+    });
+    sc.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.classList.contains("mv-loc-q")) { e.preventDefault(); var i = +e.target.closest(".mv-scene").getAttribute("data-i"); mv.scenes[i].location = Object.assign({}, mv.scenes[i].location, { query: e.target.value }); findPlace(i, e.target.value); } });
+    sc.addEventListener("click", function (e) {
+      var card = e.target.closest(".mv-scene"); if (!card) return; var i = +card.getAttribute("data-i"), s = mv.scenes[i];
+      var wbtn = e.target.closest(".mv-w");
+      if (wbtn) {
+        var k = +wbtn.getAttribute("data-k"), w = track.lyrics.words[k], hasB = !!(artist("B") && artist("B").handle);
+        var order = hasB ? SP : ["", "A"], nx = order[(order.indexOf(w.sp || "") + 1) % order.length];
+        if (nx) w.sp = nx; else delete w.sp;
+        wbtn.className = "mv-w sp-" + (w.sp || "none"); saveLyrics(); drawWave(); return;
+      }
+      var all = e.target.closest(".mv-sp-all");
+      if (all && !all.disabled) { var v = all.getAttribute("data-sp"); sceneWords(s).forEach(function (x) { if (v) x.w.sp = v; else delete x.w.sp; }); saveLyrics(); after(i); drawWave(); return; }
+      var lt = e.target.closest("[data-loc]");
+      if (lt) {
+        var m = lt.getAttribute("data-loc");
+        if (m === "prev") s.location = JSON.parse(JSON.stringify(mv.scenes[i - 1].location || { mode: "none" }));
+        else s.location = Object.assign({}, s.location, { mode: m });
+        if (m === "none") s.location = { mode: "none" };
+        save(); after(i); return;
+      }
+      var pl = e.target.closest(".mv-place");
+      if (pl) { s.location = { mode: "place", query: (card.querySelector(".mv-loc-q") || {}).value || "", name: pl.getAttribute("data-name"), lat: +pl.getAttribute("data-lat"), lon: +pl.getAttribute("data-lon") }; save(); after(i); return; }
+      var ph = e.target.closest(".mv-photo");
+      if (ph) { var box = ph.closest(".mv-photos"), p = box._list[+ph.getAttribute("data-k")]; s.location = Object.assign({}, s.location, { photo_url: p.url, photo_thumb: p.thumb, photo_credit: p.credit, photo_page: p.page }); save(); after(i); return; }
+      var act = e.target.closest("[data-act]"); act = act && act.getAttribute("data-act");
+      if (act === "find") { var q = card.querySelector(".mv-loc-q").value.trim(); if (q) { s.location = Object.assign({}, s.location, { query: q }); findPlace(i, q); } }
+      else if (act === "nophoto") { delete s.location.photo_url; delete s.location.photo_thumb; delete s.location.photo_credit; delete s.location.photo_page; if (s.location.mode === "photo") s.location = { mode: "none" }; save(); after(i); }
+      else if (act === "play") { if (!buf) return; if (player.playing) player.stop(); else { mv._sel = i; player.play(buf, s.start, s.end); } }
+      else if (act === "still") render(String(i), "still", false);
+      else if (act === "video") render(String(i), "all", false);
+    });
+  }
+})();
