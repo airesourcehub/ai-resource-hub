@@ -542,7 +542,7 @@
   }
   function tileHtml(t, on) {
     var pic = t.anim ? '<span class="mv-tl-pic mv-tl-anim"><img class="' + t.cls + '" src="' + esc(t.anim) + '" alt="" loading="lazy" /></span>'
-      : t.img ? '<span class="mv-tl-pic"><img src="' + esc(t.img) + '" alt="" loading="lazy" /></span>'
+      : t.img ? '<span class="mv-tl-pic"><img src="' + esc(t.img) + '" alt="" loading="lazy" data-fb="' + esc((t.label || "?").replace(/^@/, "").slice(0, 2).toUpperCase()) + '" onerror="var p=this.parentNode;p.className=\'mv-tl-pic mv-tl-big\';p.textContent=this.getAttribute(\'data-fb\')" /></span>'
       : '<span class="mv-tl-pic mv-tl-big' + (t.small ? " is-small" : "") + '">' + esc(t.big || "") + "</span>";
     return pic + '<b>' + esc(t.label || "") + "</b>" + (t.sub ? "<small>" + esc(t.sub) + "</small>" : "");
   }
