@@ -203,3 +203,16 @@
 
 .mv-snap { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; color: var(--color-text-muted); margin-right: 8px; }
 .mv-snap select { width: auto; padding: 2px 6px; font-size: .8rem; }
+
+/* ---- program monitor over the timeline */
+.mv-monitor { margin: 6px 0 10px; }
+.mv-mon-stage { position: relative; width: 100%; max-width: calc(60vh * 16 / 9); aspect-ratio: 16 / 9; margin: 0 auto; background: #000; border-radius: 12px; overflow: hidden; cursor: pointer; border: 1px solid var(--color-border); }
+.mv-monitor.is-port .mv-mon-stage { max-width: calc(60vh * 9 / 16); aspect-ratio: 9 / 16; }
+.mv-mon-stage video, .mv-mon-stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.mv-mon-stage [hidden] { display: none; }
+.mv-mon-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #888; font-size: .9rem; text-align: center; padding: 20px; }
+.mv-mon-label, .mv-mon-time { position: absolute; top: 10px; background: rgba(0,0,0,.6); color: #fff; font-size: .78rem; padding: 3px 10px; border-radius: 999px; pointer-events: none; }
+.mv-mon-label { left: 10px; }
+.mv-mon-label:empty { display: none; }
+.mv-mon-time { right: 10px; font-variant-numeric: tabular-nums; }
+#mvToStart { margin-right: 6px; }

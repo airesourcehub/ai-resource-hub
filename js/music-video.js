@@ -666,12 +666,64 @@
     } catch (e) { $("mvInstInfo").textContent = "Couldn\u2019t add it: " + e.message; }
   }
 
+
+  // ------------------------------------------------------------- program monitor: the rendered scenes playing in time with the song
+  var cursor = 0, lastPlayed = 0, monA = null, monB = null, monCur = null;
+  function monPos() { return player.playing ? player.position() : cursor; }
+  function sceneAt(t) {
+    if (!mv || !mv.scenes) return -1;
+    for (var i = 0; i < mv.scenes.length; i++) if (t >= mv.scenes[i].start && t < mv.scenes[i].end) return i;
+    return -1;
+  }
+  function monSet(v, url) { v.setAttribute("data-u", url); v.src = url; v.preload = "auto"; }
+  function monitor() {
+    var box = $("mvMon"); if (!box || !mv) return;
+    if (!monA) { monA = $("mvMonA"); monB = $("mvMonB"); }
+    box.classList.toggle("is-port", mv.format !== "landscape");
+    var t = monPos(), i = sceneAt(t), s = mv.scenes[i], R = i >= 0 ? ((mv.renders || {})[String(i)] || {}) : {};
+    var url = R.video_url ? VT.abs(R.video_url) : "", img = $("mvMonStill"), msg = "";
+    if (url) {
+      var v = monA.getAttribute("data-u") === url ? monA : monB.getAttribute("data-u") === url ? monB : null;
+      if (!v) { v = monCur === monA ? monB : monA; monSet(v, url); }
+      var other = v === monA ? monB : monA, want = Math.max(0, t - s.start);
+      if (v.readyState >= 1) {
+        var end = (v.duration || want + 1) - 0.04;
+        if (Math.abs(v.currentTime - Math.min(want, end)) > (player.playing ? 0.2 : 0.04)) { try { v.currentTime = Math.min(want, end); } catch (e) {} }
+        if (player.playing && v.paused && want < end) v.play().catch(function () {});
+        if ((!player.playing || want >= end) && !v.paused) v.pause();
+      }
+      if (v.hidden) v.hidden = false;
+      if (!other.hidden) { other.hidden = true; }
+      if (!other.paused) other.pause();
+      img.hidden = true; monCur = v;
+      var nR = player.playing && (mv.renders || {})[String(i + 1)], nu = nR && nR.video_url ? VT.abs(nR.video_url) : "";
+      if (nu && other.getAttribute("data-u") !== nu) monSet(other, nu);          // load the next scene ahead, so the cut is clean
+      var tk = currentTake(R); msg = "Scene " + (i + 1) + (tk ? " · take " + (tk.n || 1) + (tk.label ? " · " + tk.label : "") : "");
+    } else {
+      [monA, monB].forEach(function (x) { if (!x.paused) x.pause(); x.hidden = true; });
+      var f = i >= 0 ? frameOf(i) : "";
+      img.hidden = !f; if (f && img.getAttribute("src") !== f) img.setAttribute("src", f);
+      msg = i < 0 ? "No scene here" : "Scene " + (i + 1) + (f ? " · first frame only, not rendered yet" : " · not rendered yet");
+    }
+    $("mvMonEmpty").hidden = !!url || (i >= 0 && !!frameOf(i));
+    var lab = $("mvMonLabel"); if (lab.textContent !== msg) lab.textContent = msg;
+    var tm = VT.fmt(t) + (buf ? " / " + VT.fmt(buf.duration) : ""); if ($("mvMonTime").textContent !== tm) $("mvMonTime").textContent = tm;
+  }
+  function playLabel() { $("mvPlay").textContent = player.playing ? "⏸ Pause" : "▶ Play"; }
+  function playFrom(t) { if (!buf) return; cursor = Math.max(0, Math.min(t, buf.duration)); if (player.playing) player.play(buf, cursor, null); drawWave(); playLabel(); }
+  function togglePlay() {
+    if (!buf) return;
+    if (player.playing) { cursor = player.position(); player.stop(true); }
+    else { if (cursor >= buf.duration - 0.05) cursor = 0; player.play(buf, cursor, null); }
+    drawWave(); playLabel();
+  }
+
   // ------------------------------------------------------------- waveform
   function drawWave() {
     if (!peaks || !buf) return;
     VT.draw($("mvWave"), peaks, { dur: buf.duration, bounds: VT.boundsFrom(mv.scenes), sel: mv._sel, hp: hp,
       words: track && track.lyrics ? track.lyrics.words : null, view: { start: 0, span: buf.duration },
-      playhead: player.playing ? player.position() : null });
+      playhead: player.playing ? player.position() : (cursor > 0 ? cursor : null) });
     drawBeats();
   }
   function drawBeats() {
@@ -1109,9 +1161,14 @@
     $("mvExport").addEventListener("click", function () { render("none", "all", true); });
     $("mvTlUndo").addEventListener("click", function () { tlUndo(false); });
     $("mvTlRedo").addEventListener("click", function () { tlUndo(true); });
-    $("mvPlay").addEventListener("click", function () { if (!buf) return; if (player.playing) player.stop(); else player.play(buf, 0, null); });
-    player.onend = function () { drawWave(); };
-    (function tick() { if (player.playing) { drawWave(); $("mvTime").textContent = VT.fmt(player.position()); } requestAnimationFrame(tick); })();
+    $("mvPlay").addEventListener("click", togglePlay);
+    $("mvToStart").addEventListener("click", function () { playFrom(0); });
+    $("mvMonStage").addEventListener("click", togglePlay);
+    player.onend = function () { cursor = lastPlayed; drawWave(); playLabel(); };
+    (function tick() {
+      if (player.playing) { lastPlayed = player.position(); drawWave(); $("mvTime").textContent = VT.fmt(lastPlayed); }
+      monitor(); requestAnimationFrame(tick);
+    })();
     var wave = $("mvWave");
     wave.addEventListener("pointerdown", function (e) { if (!buf) return; var k = cutNear(wave, e.clientX); if (k >= 0) startCutDrag(k, wave, e); });
     wave.addEventListener("pointermove", function (e) { if (cutDrag) return moveCutDrag(e); if (buf) wave.style.cursor = cutNear(wave, e.clientX) >= 0 ? "ew-resize" : "pointer"; });
@@ -1136,12 +1193,14 @@
     [wave, strip].forEach(function (el) { el.addEventListener("mousedown", function (e) { e.preventDefault(); }); });
     $("mvWave").addEventListener("click", function (e) {
       if (!buf || justDragged || e.detail > 1) return; var r = this.getBoundingClientRect(), t = (e.clientX - r.left) / r.width * buf.duration;
+      playFrom(t);
       var i = mv.scenes.findIndex(function (s) { return t >= s.start && t < s.end; }); if (i < 0) return;
       later(function () { mv._sel = i; drawWave(); renderStrip(); var c = document.querySelector('.mv-scene[data-i="' + i + '"]'); if (c) c.scrollIntoView({ block: "center", behavior: "smooth" }); });
     });
     window.addEventListener("resize", drawWave);
     $("mvStrip").addEventListener("click", function (e) {
       if (justDragged || e.detail > 1) return; var t = e.target.closest(".mv-tile"); if (!t) return; var i = +t.getAttribute("data-i");
+      if (mv.scenes[i]) playFrom(mv.scenes[i].start);
       later(function () { mv._sel = i; drawWave(); renderStrip(); var c = document.querySelector('.mv-scene[data-i="' + i + '"]');
       if (c) { c.scrollIntoView({ block: "center", behavior: "smooth" }); c.classList.remove("is-flash"); void c.offsetWidth; c.classList.add("is-flash"); } });
     });
@@ -1230,7 +1289,7 @@
       if (act === "undo" || act === "redo") { sceneUndo(i, act === "redo"); return; }
       if (act === "find") { var q = card.querySelector(".mv-loc-q").value.trim(); if (q) { s.location = Object.assign({}, s.location, { query: q }); findPlace(i, q); } }
       else if (act === "nophoto") { delete s.location.photo_url; delete s.location.photo_thumb; delete s.location.photo_credit; delete s.location.photo_page; if (s.location.mode === "photo") s.location = { mode: "none" }; save(); after(i); }
-      else if (act === "play") { if (!buf) return; if (player.playing) player.stop(); else { mv._sel = i; player.play(buf, s.start, s.end); } }
+      else if (act === "play") { if (!buf) return; if (player.playing) player.stop(); else { mv._sel = i; cursor = s.start; player.play(buf, s.start, s.end); } playLabel(); }
       else if (act === "cast-start") { startSceneCast(); var c0 = mv.scenes[i]; c0.cast = c0.cast || []; c0.cast.push({ handle: "", role: c0.cast.length ? "dancer" : "artist", sings: c0.cast.length ? undefined : "A" }); save(); after(i); }
       else if (act === "cast-add") { s.cast = s.cast || []; s.cast.push(s.cast.some(function (m) { return m.role === "artist"; }) ? { handle: "", role: "dancer" } : { handle: "", role: "artist", sings: "A" }); save(); after(i); }
       else if (act === "cast-del") { var gone = s.cast.splice(+e.target.closest(".mv-cast-row").getAttribute("data-ci"), 1)[0]; s.cast.forEach(function (x) { if (gone && x.sync === gone.cid) delete x.sync; }); save(); after(i); }
