@@ -233,3 +233,60 @@
 .mv-campos .mv-cam-note { flex: 1 0 100%; margin-top: 0; }
 .mv-campos > label { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; width: auto; margin: 0; }
 .mv-campos > .mv-cam-note { display: block; flex: 1 0 100%; width: 100%; }
+
+/* ---- picture tiles for scene settings (Baddies look) */
+.mv-pk-src { display: none !important; }
+.mv-tl { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; width: 92px; padding: 4px 4px 6px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); color: inherit; cursor: pointer; text-align: center; vertical-align: top; font: inherit; line-height: 1.15; }
+.mv-tl:hover { border-color: var(--color-text-muted); }
+.mv-tl.is-on { border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent); }
+.mv-tl-pic { display: block; width: 100%; aspect-ratio: 1; border-radius: 9px; overflow: hidden; background: var(--color-surface-2, #1c1d22); }
+.mv-tl-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mv-tl-big { display: grid; place-items: center; font-weight: 800; font-size: 1.2rem; color: var(--color-text-muted); letter-spacing: .02em; }
+.mv-tl-big.is-small { font-size: .78rem; font-weight: 700; padding: 4px; }
+.mv-tl b { font-size: .74rem; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mv-tl small { font-size: .66rem; color: var(--color-text-muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mv-pk { width: 86px; }
+.mv-scene .mv-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.mv-scene .mv-row > label, .mv-cam-grid > label, .mv-campos > label { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: .8rem; color: var(--color-text-muted); }
+.mv-cam-grid > label > span { display: flex; gap: 6px; flex-wrap: wrap; }
+.mv-cam-grid { display: flex !important; flex-wrap: wrap; gap: 12px; }
+.mv-cast-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding: 8px 0; border-top: 1px solid var(--color-border); }
+.mv-cast-row:first-of-type { border-top: 0; }
+.mv-cast-row > .mv-art-thumb { display: none; }
+.mv-cast-row .mv-dance { flex: 0 1 auto; padding: 0; gap: 8px; align-items: flex-start; }
+.mv-cast-row .mv-cast-del { align-self: flex-start; }
+.mv-cast-row input[data-cf="desc"] { flex: 1 0 100%; }
+.mv-dance-note { align-self: center; }
+.mv-tod { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.mv-tod > span { flex: 0 0 100%; font-size: .8rem; color: var(--color-text-muted); }
+.mv-tod .mv-tl { width: 80px; padding: 4px 4px 6px; border-radius: 12px; }
+.mv-pop { position: absolute; z-index: 1000; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 14px; padding: 10px 12px 12px; box-shadow: 0 12px 40px rgba(0,0,0,.55); max-height: 70vh; overflow: auto; }
+.mv-pop-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.mv-pop-x { background: none; border: 0; color: inherit; cursor: pointer; font-size: 1rem; }
+.mv-pop-g { font-size: .72rem; color: var(--color-text-muted); margin: 10px 0 4px; text-transform: uppercase; letter-spacing: .06em; }
+.mv-pop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.mv-pop-grid .mv-tl { width: auto; }
+/* camera-move tiles: the scene's own first frame moves the way the camera will (hover to see it) */
+.mv-tl-anim img { transform: scale(1.25); }
+.mv-tl:hover .mv-tl-anim img { animation: 2.2s ease-in-out infinite alternate; }
+.mv-tl:hover .mv-an-glide-right { animation-name: mvGlR; } .mv-tl:hover .mv-an-glide-left { animation-name: mvGlL; }
+.mv-tl:hover .mv-an-glide-up { animation-name: mvGlU; } .mv-tl:hover .mv-an-glide-down { animation-name: mvGlD; }
+.mv-tl:hover .mv-an-zoom-in, .mv-tl:hover .mv-an-trick-push { animation-name: mvZin; } .mv-tl:hover .mv-an-zoom-out, .mv-tl:hover .mv-an-trick-pull, .mv-tl:hover .mv-an-trick-dolly { animation-name: mvZout; }
+.mv-tl:hover .mv-an-rotate-left { animation-name: mvRl; } .mv-tl:hover .mv-an-rotate-right { animation-name: mvRr; }
+.mv-tl:hover .mv-an-trick-crane { animation-name: mvGlU; } .mv-tl:hover .mv-an-trick-whip { animation: mvWhip 1.6s ease-in infinite; }
+.mv-tl:hover .mv-an-trick-crash { animation: mvCrash 1.6s ease-in infinite; } .mv-tl:hover .mv-an-trick-handheld { animation: mvShake 1.4s linear infinite; }
+.mv-tl:hover .mv-an-trick-orbit_left { animation-name: mvOl; } .mv-tl:hover .mv-an-trick-orbit_right { animation-name: mvOr; }
+.mv-tl-anim { perspective: 300px; }
+@keyframes mvGlR { from { transform: scale(1.25) translateX(9%); } to { transform: scale(1.25) translateX(-9%); } }
+@keyframes mvGlL { from { transform: scale(1.25) translateX(-9%); } to { transform: scale(1.25) translateX(9%); } }
+@keyframes mvGlU { from { transform: scale(1.25) translateY(-9%); } to { transform: scale(1.25) translateY(9%); } }
+@keyframes mvGlD { from { transform: scale(1.25) translateY(9%); } to { transform: scale(1.25) translateY(-9%); } }
+@keyframes mvZin { from { transform: scale(1); } to { transform: scale(1.45); } }
+@keyframes mvZout { from { transform: scale(1.45); } to { transform: scale(1); } }
+@keyframes mvRl { from { transform: scale(1.4) rotate(0); } to { transform: scale(1.4) rotate(-14deg); } }
+@keyframes mvRr { from { transform: scale(1.4) rotate(0); } to { transform: scale(1.4) rotate(14deg); } }
+@keyframes mvOl { from { transform: scale(1.2) rotateY(-20deg); } to { transform: scale(1.2) rotateY(20deg); } }
+@keyframes mvOr { from { transform: scale(1.2) rotateY(20deg); } to { transform: scale(1.2) rotateY(-20deg); } }
+@keyframes mvWhip { 0%, 40% { transform: scale(1.25) translateX(10%); filter: blur(0); } 55% { filter: blur(5px); } 70%, 100% { transform: scale(1.25) translateX(-10%); filter: blur(0); } }
+@keyframes mvCrash { 0%, 55% { transform: scale(1); } 70%, 100% { transform: scale(1.6); } }
+@keyframes mvShake { 0% { transform: scale(1.25) translate(0,0) rotate(0); } 20% { transform: scale(1.25) translate(1.5%,-1%) rotate(.6deg); } 40% { transform: scale(1.25) translate(-1%,1.2%) rotate(-.5deg); } 60% { transform: scale(1.25) translate(1%,.8%) rotate(.4deg); } 80% { transform: scale(1.25) translate(-1.4%,-.6%) rotate(-.6deg); } 100% { transform: scale(1.25) translate(0,0) rotate(0); } }

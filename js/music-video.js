@@ -486,6 +486,113 @@
     return true;
   }
 
+
+  // ------------------------------------------------------------- picture tiles: every scene setting shows as a picture you click, like the Baddies page.
+  // The real <select>s stay in the page (hidden) and keep doing the work; a tile click sets the select and fires its change event.
+  var TH_V = "1216a", TH = {};
+  ["shot-performance", "shot-closeup", "shot-wide", "shot-broll", "facing-camera", "facing-three_quarter", "facing-back", "role-artist", "role-dancer", "role-backup", "role-extra",
+   "view-eye", "view-low", "view-high", "view-drone", "view-drone_high", "tod-morning", "tod-noon", "tod-evening", "tod-night",
+   "dance-video-vixen", "dance-afrobeats", "dance-amapiano", "dance-pouncing-cat", "dance-gwara-gwara", "dance-legwork", "dance-shaku-shaku", "dance-belly-dance", "dance-bollywood", "dance-bhangra"
+  ].forEach(function (k) { TH[k] = 1; });
+  function thUrl(k) { return TH[k] ? "img/mv/opt/" + k + ".webp?v=" + TH_V : ""; }
+  var SHOT_T = { performance: ["Performance", "waist up, lip sync"], closeup: ["Close-up", "face, lip sync"], wide: ["Wide", "full body, lip sync"], broll: ["B-roll", "no lip sync"] };
+  var ENG_T = { auto: ["Auto", "picks for you"], infinitetalk: ["InfiniteTalk", "tightest lips, duets"], s2v: ["Wan 2.2 S2V", "body moves to the music"], ltx: ["LTX-2.5", "sharpest, 1080p"] };
+  var VIEW_T = { "": ["Auto", "fits the shot"], eye: ["Eye level", "5 ft"], low: ["Low angle", "looking up"], high: ["High angle", "10 ft"], drone: ["Drone", "30 ft"], drone_high: ["High drone", "200 ft"], custom: ["Custom", "type a height"] };
+  var FACE_T = { "": ["Auto", ""], camera: ["To camera", ""], three_quarter: ["Three-quarter", ""], back: ["Back turned", "over the shoulder"] };
+  var ROLE_T = { artist: ["Artist", "sings"], dancer: ["Dancer", ""], backup: ["Backup", "vibes behind"], extra: ["Extra", "background"] };
+  var CAM_T = {
+    glide: { none: "No glide", down: "Top → bottom", up: "Bottom → top", right: "Left → right", left: "Right → left" },
+    zoom: { none: "No zoom", "in": "Zoom in", out: "Zoom out" },
+    rotate: { none: "No rotate", left: "Rotate left", right: "Rotate right" },
+    trick: { none: "No effect", push: "Push-in", pull: "Pull-out", crane: "Crane up", whip: "Whip pan", crash: "Crash zoom", handheld: "Handheld", dolly: "Dolly zoom", orbit_left: "Orbit left", orbit_right: "Orbit right" }
+  };
+  function sceneOfEl(el) { var c = el.closest(".mv-scene"); return c ? +c.getAttribute("data-i") : -1; }
+  // what one option looks like as a tile: {img | icon | big | anim}, label, sub
+  function tileOf(sel, v, text) {
+    var f = sel.getAttribute("data-f"), cf = sel.getAttribute("data-cf"), vw = sel.getAttribute("data-view"), cm = sel.getAttribute("data-cam");
+    if (f === "shot") return { img: thUrl("shot-" + v), label: (SHOT_T[v] || [text])[0], sub: (SHOT_T[v] || [])[1] };
+    if (f === "engine") return { big: (ENG_T[v] || [text])[0].replace(/^Wan 2\.2 /, ""), label: (ENG_T[v] || [text])[0], sub: (ENG_T[v] || [])[1] };
+    if (f === "res") return { big: v ? v.toUpperCase().replace("P", "p") : "★", label: v ? (v === "custom" ? "Custom" : v === "4k" ? "4K" : v) : "Video setting", sub: v === "1080p" || v === "4k" ? "SeedVR2" : "" };
+    if (vw === "pos") return { img: thUrl("view-" + v), big: !v ? "AUTO" : v === "custom" ? "ft" : "", label: (VIEW_T[v] || [text])[0], sub: (VIEW_T[v] || [])[1] };
+    if (cf === "role") return { img: thUrl("role-" + v), label: (ROLE_T[v] || [text])[0], sub: (ROLE_T[v] || [])[1] };
+    if (cf === "facing") return { img: thUrl("facing-" + v), big: v ? "" : "AUTO", label: (FACE_T[v] || [text])[0], sub: (FACE_T[v] || [])[1] };
+    if (cf === "sings") return { big: v, label: "Sings " + v };
+    if (cf === "style") {
+      if (!v) return { img: thUrl("dance-video-vixen"), label: "Default moves", sub: "video vibe" };
+      if (v === "__manage") return { big: "+", label: "Add / edit", sub: "your styles" };
+      var st = styleById(v) || {};
+      return { img: st.slug ? thUrl("dance-" + st.slug) : "", big: st.slug && TH["dance-" + st.slug] ? "" : (st.name || "?").slice(0, 2).toUpperCase(), label: st.name || text, sub: st.user_id ? "yours" : "" };
+    }
+    if (cf === "handle") {
+      if (!v) return { big: "?", label: "Pick someone" };
+      if (v === "__orig") return { big: "✎", label: "Original person", sub: "describe them" };
+      return { img: charThumb(v), big: charThumb(v) ? "" : v.slice(0, 2).toUpperCase(), label: "@" + v };
+    }
+    if (cf === "sync") {
+      if (!v) return { big: "SOLO", label: "Own moves" };
+      var i = sceneOfEl(sel), lead = i >= 0 ? (mv.scenes[i].cast || []).find(function (x) { return x.cid === v; }) : null;
+      return { img: lead ? charThumb(lead.handle) : "", big: lead && charThumb(lead.handle) ? "" : "=", label: "In unison", sub: "with " + (lead ? castName2(lead) : "lead") };
+    }
+    if (cm && CAM_T[cm]) {
+      var i2 = sceneOfEl(sel), fr = i2 >= 0 ? frameOf(i2) : "";
+      return { anim: (fr || thUrl("shot-wide")), cls: "mv-an-" + cm + "-" + v, label: CAM_T[cm][v] || text };
+    }
+    if (cm) return { big: text.replace(/^Super slow$/, "Super slow"), label: text, small: true };
+    return { big: text.slice(0, 3), label: text };
+  }
+  function tileHtml(t, on) {
+    var pic = t.anim ? '<span class="mv-tl-pic mv-tl-anim"><img class="' + t.cls + '" src="' + esc(t.anim) + '" alt="" loading="lazy" /></span>'
+      : t.img ? '<span class="mv-tl-pic"><img src="' + esc(t.img) + '" alt="" loading="lazy" /></span>'
+      : '<span class="mv-tl-pic mv-tl-big' + (t.small ? " is-small" : "") + '">' + esc(t.big || "") + "</span>";
+    return pic + '<b>' + esc(t.label || "") + "</b>" + (t.sub ? "<small>" + esc(t.sub) + "</small>" : "");
+  }
+  function pickify(root) {
+    Array.prototype.forEach.call((root || document).querySelectorAll(".mv-scene select[data-f], .mv-scene select[data-cf], .mv-scene select[data-view], .mv-scene select[data-cam]"), function (sel) {
+      if (sel._pk) return;
+      var b = document.createElement("button"); b.type = "button"; b.className = "mv-tl mv-pk";
+      var o = sel.options[sel.selectedIndex] || sel.options[0];
+      b.innerHTML = tileHtml(tileOf(sel, sel.value, o ? o.textContent : ""), true);
+      b.title = (sel.getAttribute("title") || "") + (sel.getAttribute("title") ? " — " : "") + "click to choose";
+      sel.classList.add("mv-pk-src"); sel.parentNode.insertBefore(b, sel); sel._pk = b;
+      b.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); openPicker(sel, b); });
+    });
+  }
+  var pop = null;
+  function closePicker() { if (pop) { pop.remove(); pop = null; } }
+  function openPicker(sel, btn) {
+    closePicker();
+    var lab = sel.closest("label"), head = lab ? (lab.childNodes[0] && lab.childNodes[0].nodeType === 3 ? lab.childNodes[0].textContent.trim() : "") : "";
+    if (!head) head = { style: "Dance style", facing: "Facing", sync: "Moves", role: "Role", handle: "Who", sings: "Sings" }[sel.getAttribute("data-cf")] || "Choose";
+    pop = document.createElement("div"); pop.className = "mv-pop";
+    var groups = [], cur = { name: "", opts: [] };
+    Array.prototype.forEach.call(sel.children, function (ch) {
+      if (ch.tagName === "OPTGROUP") { if (cur.opts.length) groups.push(cur); cur = { name: ch.label, opts: Array.prototype.slice.call(ch.children) }; groups.push(cur); cur = { name: "", opts: [] }; }
+      else cur.opts.push(ch);
+    });
+    if (cur.opts.length) groups.push(cur);
+    pop.innerHTML = '<div class="mv-pop-head"><b>' + esc(head) + '</b><button type="button" class="mv-pop-x" aria-label="Close">✕</button></div>' + groups.map(function (g) {
+      return (g.name ? '<div class="mv-pop-g">' + esc(g.name) + "</div>" : "") + '<div class="mv-pop-grid">' + g.opts.map(function (o) {
+        return '<button type="button" class="mv-tl' + (o.value === sel.value ? " is-on" : "") + '" data-v="' + esc(o.value) + '">' + tileHtml(tileOf(sel, o.value, o.textContent)) + "</button>";
+      }).join("") + "</div>";
+    }).join("");
+    document.body.appendChild(pop);
+    var r = btn.getBoundingClientRect(), pw = Math.min(560, innerWidth - 20);
+    pop.style.width = pw + "px";
+    pop.style.left = Math.max(10, Math.min(r.left + scrollX, scrollX + innerWidth - pw - 10)) + "px";
+    pop.style.top = (r.bottom + scrollY + 6) + "px";
+    pop.addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (e.target.closest(".mv-pop-x")) { closePicker(); return; }
+      var t = e.target.closest("[data-v]"); if (!t) return;
+      var v = t.getAttribute("data-v"); closePicker();
+      if (v === sel.value && v !== "__manage") return;
+      sel.value = v; sel.dispatchEvent(new Event("change", { bubbles: true }));
+      if (document.body.contains(sel)) { var o = sel.options[sel.selectedIndex]; btn.innerHTML = tileHtml(tileOf(sel, sel.value, o ? o.textContent : ""), true); }
+    });
+  }
+  document.addEventListener("click", function (e) { if (pop && !pop.contains(e.target)) closePicker(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closePicker(); });
+
   // ------------------------------------------------------------- copy / paste scene settings + saved scene presets
   var CLIP_KEY = "airh-mv-scene-clip", presets = [], KEEP = ["id", "start", "end", "label", "frame_url"];
   function getClip() { try { return JSON.parse(localStorage.getItem(CLIP_KEY) || "null"); } catch (e) { return null; } }
@@ -948,7 +1055,7 @@
             : '<label class="btn btn-secondary btn-small mv-frame-btn">Use my own image<input type="file" accept="image/*" class="mv-frame-file" hidden /></label>') + "</div></div>" +
         "</div></div>";
     }).join("");
-    renderStrip(); updateButtons();
+    pickify(el); renderStrip(); updateButtons();
   }
   var TODS = { morning: "Morning", noon: "Noon", evening: "Evening", night: "Night" };
   var genJobs = {};                 // scene index -> set job running
@@ -980,7 +1087,7 @@
       '<span class="mv-gen"><button type="button" class="btn btn-primary btn-small" data-act="genset"' + (job ? " disabled" : "") + ">" + (job ? "Generating…" : "Generate scene") + "</button>" +
       '<input type="text" class="mv-gen-q" maxlength="400" placeholder="e.g. Lagos, Africa at night with the candle torches lit" value="' + esc(sc._genq || "") + '" /></span></div>' +
       '<div class="mv-tod"><span>Time of day</span>' + [["", "Any"]].concat(Object.keys(TODS).map(function (k) { return [k, TODS[k]]; })).map(function (t) {
-        return '<button type="button" data-tod="' + t[0] + '" class="' + ((sc.tod || "") === t[0] ? "is-on" : "") + '">' + t[1] + "</button>";
+        return '<button type="button" data-tod="' + t[0] + '" class="mv-tl' + ((sc.tod || "") === t[0] ? " is-on" : "") + '">' + tileHtml({ img: thUrl("tod-" + t[0]), big: t[0] ? "" : "ANY", label: t[1] }) + "</button>";
       }).join("") + "</div>" + setsHtml(i, loc);
     var body = "";
     if (m === "place") {
