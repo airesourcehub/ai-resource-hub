@@ -266,27 +266,16 @@
 .mv-pop-g { font-size: .72rem; color: var(--color-text-muted); margin: 10px 0 4px; text-transform: uppercase; letter-spacing: .06em; }
 .mv-pop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
 .mv-pop-grid .mv-tl { width: auto; }
-/* camera-move tiles: the scene's own first frame moves the way the camera will (hover to see it) */
-.mv-tl-anim img { transform: scale(1.25); }
-.mv-tl:hover .mv-tl-anim img { animation: 2.2s ease-in-out infinite alternate; }
-.mv-tl:hover .mv-an-glide-right { animation-name: mvGlR; } .mv-tl:hover .mv-an-glide-left { animation-name: mvGlL; }
-.mv-tl:hover .mv-an-glide-up { animation-name: mvGlU; } .mv-tl:hover .mv-an-glide-down { animation-name: mvGlD; }
-.mv-tl:hover .mv-an-zoom-in, .mv-tl:hover .mv-an-trick-push { animation-name: mvZin; } .mv-tl:hover .mv-an-zoom-out, .mv-tl:hover .mv-an-trick-pull, .mv-tl:hover .mv-an-trick-dolly { animation-name: mvZout; }
-.mv-tl:hover .mv-an-rotate-left { animation-name: mvRl; } .mv-tl:hover .mv-an-rotate-right { animation-name: mvRr; }
-.mv-tl:hover .mv-an-trick-crane { animation-name: mvGlU; } .mv-tl:hover .mv-an-trick-whip { animation: mvWhip 1.6s ease-in infinite; }
-.mv-tl:hover .mv-an-trick-crash { animation: mvCrash 1.6s ease-in infinite; } .mv-tl:hover .mv-an-trick-handheld { animation: mvShake 1.4s linear infinite; }
-.mv-tl:hover .mv-an-trick-orbit_left { animation-name: mvOl; } .mv-tl:hover .mv-an-trick-orbit_right { animation-name: mvOr; }
-.mv-tl-anim { perspective: 300px; }
-@keyframes mvGlR { from { transform: scale(1.25) translateX(9%); } to { transform: scale(1.25) translateX(-9%); } }
-@keyframes mvGlL { from { transform: scale(1.25) translateX(-9%); } to { transform: scale(1.25) translateX(9%); } }
-@keyframes mvGlU { from { transform: scale(1.25) translateY(-9%); } to { transform: scale(1.25) translateY(9%); } }
-@keyframes mvGlD { from { transform: scale(1.25) translateY(9%); } to { transform: scale(1.25) translateY(-9%); } }
-@keyframes mvZin { from { transform: scale(1); } to { transform: scale(1.45); } }
-@keyframes mvZout { from { transform: scale(1.45); } to { transform: scale(1); } }
-@keyframes mvRl { from { transform: scale(1.4) rotate(0); } to { transform: scale(1.4) rotate(-14deg); } }
-@keyframes mvRr { from { transform: scale(1.4) rotate(0); } to { transform: scale(1.4) rotate(14deg); } }
-@keyframes mvOl { from { transform: scale(1.2) rotateY(-20deg); } to { transform: scale(1.2) rotateY(20deg); } }
-@keyframes mvOr { from { transform: scale(1.2) rotateY(20deg); } to { transform: scale(1.2) rotateY(-20deg); } }
-@keyframes mvWhip { 0%, 40% { transform: scale(1.25) translateX(10%); filter: blur(0); } 55% { filter: blur(5px); } 70%, 100% { transform: scale(1.25) translateX(-10%); filter: blur(0); } }
-@keyframes mvCrash { 0%, 55% { transform: scale(1); } 70%, 100% { transform: scale(1.6); } }
-@keyframes mvShake { 0% { transform: scale(1.25) translate(0,0) rotate(0); } 20% { transform: scale(1.25) translate(1.5%,-1%) rotate(.6deg); } 40% { transform: scale(1.25) translate(-1%,1.2%) rotate(-.5deg); } 60% { transform: scale(1.25) translate(1%,.8%) rotate(.4deg); } 80% { transform: scale(1.25) translate(-1.4%,-.6%) rotate(-.6deg); } 100% { transform: scale(1.25) translate(0,0) rotate(0); } }
+/* line icons inside tiles, in the site's accent colour; camera-move icons nudge the way the camera moves on hover */
+.mv-tl-ic { display: grid; place-items: center; color: var(--color-text-muted); background: var(--color-surface-2, #1c1d22); }
+.mv-tl-ic svg { width: 46%; height: 46%; transition: transform .25s ease; }
+.mv-tl:hover .mv-tl-ic, .mv-tl.is-on .mv-tl-ic, .mv-pk .mv-tl-ic { color: var(--color-accent); }
+.mv-tl:hover .mv-ic-glide-right svg { transform: translateX(3px); } .mv-tl:hover .mv-ic-glide-left svg { transform: translateX(-3px); }
+.mv-tl:hover .mv-ic-glide-up svg, .mv-tl:hover .mv-ic-trick-crane svg { transform: translateY(-3px); } .mv-tl:hover .mv-ic-glide-down svg { transform: translateY(3px); }
+.mv-tl:hover .mv-ic-zoom-in svg, .mv-tl:hover .mv-ic-trick-push svg, .mv-tl:hover .mv-ic-trick-crash svg { transform: scale(1.15); }
+.mv-tl:hover .mv-ic-zoom-out svg, .mv-tl:hover .mv-ic-trick-pull svg, .mv-tl:hover .mv-ic-trick-dolly svg { transform: scale(.88); }
+.mv-tl:hover .mv-ic-rotate-left svg, .mv-tl:hover .mv-ic-trick-orbit_left svg { transform: rotate(-20deg); }
+.mv-tl:hover .mv-ic-rotate-right svg, .mv-tl:hover .mv-ic-trick-orbit_right svg { transform: rotate(20deg); }
+.mv-tl:hover .mv-ic-trick-whip svg { transform: translateX(4px) skewX(-8deg); }
+.mv-tl:hover .mv-ic-trick-handheld svg { animation: mvShake .5s linear infinite; }
+@keyframes mvShake { 0%, 100% { transform: translate(0,0); } 25% { transform: translate(1px,-1px) rotate(2deg); } 50% { transform: translate(-1px,1px); } 75% { transform: translate(1px,1px) rotate(-2deg); } }

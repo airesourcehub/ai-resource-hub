@@ -489,59 +489,110 @@
 
   // ------------------------------------------------------------- picture tiles: every scene setting shows as a picture you click, like the Baddies page.
   // The real <select>s stay in the page (hidden) and keep doing the work; a tile click sets the select and fires its change event.
-  var TH_V = "1216a", TH = {};
-  ["shot-performance", "shot-closeup", "shot-wide", "shot-broll", "facing-camera", "facing-three_quarter", "facing-back", "role-artist", "role-dancer", "role-backup", "role-extra",
-   "view-eye", "view-low", "view-high", "view-drone", "view-drone_high", "tod-morning", "tod-noon", "tod-evening", "tod-night",
-   "dance-video-vixen", "dance-afrobeats", "dance-amapiano", "dance-pouncing-cat", "dance-gwara-gwara", "dance-legwork", "dance-shaku-shaku", "dance-belly-dance", "dance-bollywood", "dance-bhangra"
-  ].forEach(function (k) { TH[k] = 1; });
-  function thUrl(k) { return TH[k] ? "img/mv/opt/" + k + ".webp?v=" + TH_V : ""; }
-  var SHOT_T = { performance: ["Performance", "waist up, lip sync"], closeup: ["Close-up", "face, lip sync"], wide: ["Wide", "full body, lip sync"], broll: ["B-roll", "no lip sync"] };
-  var ENG_T = { auto: ["Auto", "picks for you"], infinitetalk: ["InfiniteTalk", "tightest lips, duets"], s2v: ["Wan 2.2 S2V", "body moves to the music"], ltx: ["LTX-2.5", "sharpest, 1080p"] };
-  var VIEW_T = { "": ["Auto", "fits the shot"], eye: ["Eye level", "5 ft"], low: ["Low angle", "looking up"], high: ["High angle", "10 ft"], drone: ["Drone", "30 ft"], drone_high: ["High drone", "200 ft"], custom: ["Custom", "type a height"] };
-  var FACE_T = { "": ["Auto", ""], camera: ["To camera", ""], three_quarter: ["Three-quarter", ""], back: ["Back turned", "over the shoulder"] };
-  var ROLE_T = { artist: ["Artist", "sings"], dancer: ["Dancer", ""], backup: ["Backup", "vibes behind"], extra: ["Extra", "background"] };
-  var CAM_T = {
-    glide: { none: "No glide", down: "Top → bottom", up: "Bottom → top", right: "Left → right", left: "Right → left" },
-    zoom: { none: "No zoom", "in": "Zoom in", out: "Zoom out" },
-    rotate: { none: "No rotate", left: "Rotate left", right: "Rotate right" },
-    trick: { none: "No effect", push: "Push-in", pull: "Pull-out", crane: "Crane up", whip: "Whip pan", crash: "Crash zoom", handheld: "Handheld", dolly: "Dolly zoom", orbit_left: "Orbit left", orbit_right: "Orbit right" }
+  // Line icons in the site's own style (24-grid, 2px round strokes, like the nav and tool icons); characters keep their photos.
+  function fig(o) {   // a little dancing figure: o = {h:[x,y], t:"torso", a:"arms", l:"legs"}
+    var h = o.h || [12, 4.5];
+    return '<circle cx="' + h[0] + '" cy="' + h[1] + '" r="2"/><path d="' + (o.t || "M12 7v7") + '"/><path d="' + o.a + '"/><path d="' + o.l + '"/>';
+  }
+  var IC = {
+    wand: '<path d="M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8 19 13M17.8 6.2 19 5M3 21l9-9M12.2 6.2 11 5"/>',
+    perf: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M6.5 21c.5-3.2 2.8-5.5 5.5-5.5s5 2.3 5.5 5.5"/>',
+    close: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="12" cy="11" r="5"/><path d="M9.5 11h.01M14.5 11h.01M10.5 13.5c.9.6 2.1.6 3 0"/>',
+    wide: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="12" cy="8.5" r="1.5"/><path d="M12 10v4l-1.5 3.5M12 14l1.5 3.5M10.3 11.5h3.4M5 18h14"/>',
+    film: '<rect x="2" y="3" width="20" height="18" rx="2"/><path d="M7 3v18M17 3v18M2 9h5M2 15h5M17 9h5M17 15h5"/>',
+    mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>',
+    two: '<circle cx="8" cy="7" r="3"/><circle cx="16.5" cy="7" r="3"/><path d="M2.5 20c0-3.3 2.5-6 5.5-6s5.5 2.7 5.5 6M11.5 14.6c1.3-.4 2.5-.6 5-.6 3 0 5 2.7 5 6"/>',
+    crowd: '<circle cx="12" cy="7" r="2.5"/><circle cx="5" cy="9" r="2"/><circle cx="19" cy="9" r="2"/><path d="M7.5 20c0-3 2-5 4.5-5s4.5 2 4.5 5M1.5 19c0-2.4 1.5-4 3.5-4 1 0 1.8.3 2.4.9M22.5 19c0-2.4-1.5-4-3.5-4-1 0-1.8.3-2.4.9"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M5 21c0-3.9 3.1-7 7-7s7 3.1 7 7"/>',
+    faceFront: '<circle cx="12" cy="9" r="5.5"/><path d="M10 8.5h.01M14 8.5h.01M10.5 11.5c.9.5 2.1.5 3 0M5.5 21.5c.8-3 3.4-5 6.5-5s5.7 2 6.5 5"/>',
+    face34: '<circle cx="12" cy="9" r="5.5"/><path d="M12.5 8.5h.01M15.8 8.5h.01M17.5 10.5l-1.2 1M5.5 21.5c.8-3 3.4-5 6.5-5s5.7 2 6.5 5"/>',
+    faceBack: '<circle cx="12" cy="9" r="5.5"/><path d="M7 7.5c1.5-2 3-3 5-3s3.5 1 5 3M7.5 10c1-.6 2-.9 3-.9M5.5 21.5c.8-3 3.4-5 6.5-5s5.7 2 6.5 5"/><path d="M16.5 9.2h.01"/>',
+    sunrise: '<path d="M12 2v6M4.9 10.9l1.4 1.4M2 18h2M20 18h2M17.7 12.3l1.4-1.4M22 22H2M8 6l4-4 4 4M16 18a4 4 0 0 0-8 0"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/>',
+    sunset: '<path d="M12 10V2M4.9 10.9l1.4 1.4M2 18h2M20 18h2M17.7 12.3l1.4-1.4M22 22H2M16 6l-4 4-4-4M16 18a4 4 0 0 0-8 0"/>',
+    moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+    clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+    wave: '<path d="M2 13a2 2 0 0 0 2-2V7a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0V4a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0v-4a2 2 0 0 1 2-2"/>',
+    spark: '<path d="M12 3l1.9 5.8L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.2zM19 3v4M17 5h4M5 17v4M3 19h4"/>',
+    ruler: '<path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4M3 12h4M17 12h4"/>',
+    ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+    right: '<path d="M4 12h15M13 6l6 6-6 6"/>', left: '<path d="M20 12H5M11 6l-6 6 6 6"/>',
+    up: '<path d="M12 20V5M6 11l6-6 6 6"/>', down: '<path d="M12 4v15M6 13l6 6 6-6"/>',
+    zin: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/>', zout: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M8 11h6"/>',
+    rotl: '<path d="M3 12a9 9 0 1 0 9-9 9.8 9.8 0 0 0-6.7 2.7L3 8M3 3v5h5"/>', rotr: '<path d="M21 12a9 9 0 1 1-9-9 9.8 9.8 0 0 1 6.7 2.7L21 8M21 3v5h-5"/>',
+    push: '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>', pull: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
+    crane: '<path d="M18 9l-6-6-6 6M12 3v14M5 21h14"/>', whip: '<path d="M3 12h13M3 7h7M3 17h7M15 6l6 6-6 6"/>',
+    zap: '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>', shake: '<path d="M2 8l2 2-2 2 2 2-2 2M22 8l-2 2 2 2-2 2 2 2"/><rect x="7" y="5" width="10" height="14" rx="2"/>',
+    dolly: '<rect x="3" y="3" width="18" height="18" rx="2"/><rect x="7" y="7" width="10" height="10" rx="1"/><rect x="10" y="10" width="4" height="4"/>',
+    orbr: '<circle cx="12" cy="12" r="1.5"/><path d="M20 15.5c-1.6 1.5-4.6 2.5-8 2.5-5 0-9-2.7-9-6s4-6 9-6c3.4 0 6.4 1.2 8 3M20 4v5h-5"/>',
+    orbl: '<circle cx="12" cy="12" r="1.5"/><path d="M4 15.5c1.6 1.5 4.6 2.5 8 2.5 5 0 9-2.7 9-6s-4-6-9-6C8.6 6 5.6 7.2 4 9M4 4v5h5"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>'
   };
+  // the camera views: a small camera, its line of sight, and the person it films
+  function view(cam, line, tiny) {
+    var who = tiny ? '<circle cx="18" cy="17.6" r=".9"/><path d="M18 18.5v1.5M3 21h18"/>' : '<circle cx="18" cy="9" r="1.6"/><path d="M18 10.6v5.4l-1.6 4M18 16l1.6 4M16.4 12.5h3.2M3 21h18"/>';
+    return who + cam + '<path d="' + line + '" stroke-dasharray="1.6 2.4"/>';
+  }
+  IC.vEye = view('<rect x="2" y="8.5" width="5" height="4" rx="1"/><path d="M7 10.5l1.5-1v2z"/>', "M9 10.5h6");
+  IC.vLow = view('<rect x="2" y="16.5" width="5" height="3.5" rx="1"/><path d="M7 18.2l1.4-1.1v2.2z"/>', "M9 17l6.5-6");
+  IC.vHigh = view('<rect x="2" y="2" width="5" height="3.5" rx="1"/><path d="M7 3.7l1.4-1.1v2.2z"/>', "M9 5l6.5 4");
+  IC.vDrone = view('<path d="M2.5 3.5h5M5 3.5v2"/><circle cx="2.5" cy="3.5" r="1"/><circle cx="7.5" cy="3.5" r="1"/><rect x="3.8" y="5" width="2.4" height="1.6" rx=".5"/>', "M6.5 7.5l9 2");
+  IC.vDroneHigh = view('<path d="M8.5 2.5h5M11 2.5v1.6"/><circle cx="8.5" cy="2.5" r=".8"/><circle cx="13.5" cy="2.5" r=".8"/><rect x="10" y="4" width="2" height="1.3" rx=".4"/>', "M11 6.5l6.6 10.2", true);
+  var DANCE = {
+    "video-vixen": { t: "M12 7c-1.2 2.4 1.2 4.6 0 7", a: "M12 9l-3-1.5 1-3.5M12 9.5l3 3", l: "M12 14l-2.2 7M12 14l2.6 7" },
+    afrobeats: { a: "M12 9l-4-2M12 9l4 1-1 3", l: "M12 14l-3 3 1 4M12 14l3 3-1 4" },
+    amapiano: { a: "M12 9l-3 3M12 9l5-1", l: "M12 14l-3 3.5v3.5M12 14l3 3.5v3.5" },
+    "pouncing-cat": { h: [12, 8], t: "M12 10.5v4", a: "M12 11.5l4.5 2M12 11.5l3.5 3.5", l: "M12 14.5l-4 2.5 1 4M12 14.5l3.5 2.5-1 4" },
+    "gwara-gwara": { a: "M12 9l-3-5M12 9l4 2", l: "M12 14l-2 7M12 14l5.5-1.5" },
+    legwork: { a: "M12 9l-4 2M12 9l3 3", l: "M12 14l-1 7M12 14l6.5 2" },
+    "shaku-shaku": { a: "M9 10l5.5 4M15 10l-5.5 4", l: "M12 14l-3 3v4M12 14l3 3v4" },
+    "belly-dance": { a: "M12 9c-3-1-4-3-3-5.5M12 9c3-1 4-3 3-5.5", l: "M12 14l-1.2 7M12 14l1.2 7M10 13.5h4" },
+    bollywood: { a: "M12 9l-4-4.5M12 9l5 .5-1 2", l: "M12 14l-2 7M12 14l3.5 6" },
+    bhangra: { a: "M12 9l-4.5-5M12 9l4.5-5", l: "M12 14l-1 7M12 14l3.5 1.5-.5 3.5" }
+  };
+  function svg(inner) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + "</svg>"; }
+  function danceIcon(slug) { return svg(fig(DANCE[slug] || DANCE.afrobeats)); }
+  var SHOT_IC = { performance: "perf", closeup: "close", wide: "wide", broll: "film" }, ROLE_IC = { artist: "mic", dancer: "dancer", backup: "two", extra: "crowd" };
+  var VIEW_IC = { "": "wand", eye: "vEye", low: "vLow", high: "vHigh", drone: "vDrone", drone_high: "vDroneHigh", custom: "ruler" }, FACE_IC = { "": "wand", camera: "faceFront", three_quarter: "face34", back: "faceBack" };
+  var TOD_IC = { "": "clock", morning: "sunrise", noon: "sun", evening: "sunset", night: "moon" }, ENG_IC = { auto: "wand", infinitetalk: "mic", s2v: "wave", ltx: "spark" };
+  var CAM_IC = { none: "ban", right: "right", left: "left", up: "up", down: "down", "in": "zin", out: "zout", push: "push", pull: "pull", crane: "crane", whip: "whip", crash: "zap", handheld: "shake", dolly: "dolly", orbit_left: "orbl", orbit_right: "orbr" };
+  function ic(name) { return name === "dancer" ? danceIcon("afrobeats") : IC[name] ? svg(IC[name]) : ""; }
   function sceneOfEl(el) { var c = el.closest(".mv-scene"); return c ? +c.getAttribute("data-i") : -1; }
   // what one option looks like as a tile: {img | icon | big | anim}, label, sub
   function tileOf(sel, v, text) {
     var f = sel.getAttribute("data-f"), cf = sel.getAttribute("data-cf"), vw = sel.getAttribute("data-view"), cm = sel.getAttribute("data-cam");
-    if (f === "shot") return { img: thUrl("shot-" + v), label: (SHOT_T[v] || [text])[0], sub: (SHOT_T[v] || [])[1] };
-    if (f === "engine") return { big: (ENG_T[v] || [text])[0].replace(/^Wan 2\.2 /, ""), label: (ENG_T[v] || [text])[0], sub: (ENG_T[v] || [])[1] };
+    if (f === "shot") return { icon: ic(SHOT_IC[v]), label: (SHOT_T[v] || [text])[0], sub: (SHOT_T[v] || [])[1] };
+    if (f === "engine") return { icon: ic(ENG_IC[v] || "spark"), label: (ENG_T[v] || [text])[0], sub: (ENG_T[v] || [])[1] };
     if (f === "res") return { big: v ? v.toUpperCase().replace("P", "p") : "★", label: v ? (v === "custom" ? "Custom" : v === "4k" ? "4K" : v) : "Video setting", sub: v === "1080p" || v === "4k" ? "SeedVR2" : "" };
-    if (vw === "pos") return { img: thUrl("view-" + v), big: !v ? "AUTO" : v === "custom" ? "ft" : "", label: (VIEW_T[v] || [text])[0], sub: (VIEW_T[v] || [])[1] };
-    if (cf === "role") return { img: thUrl("role-" + v), label: (ROLE_T[v] || [text])[0], sub: (ROLE_T[v] || [])[1] };
-    if (cf === "facing") return { img: thUrl("facing-" + v), big: v ? "" : "AUTO", label: (FACE_T[v] || [text])[0], sub: (FACE_T[v] || [])[1] };
+    if (vw === "pos") return { icon: ic(VIEW_IC[v] || "wand"), label: (VIEW_T[v] || [text])[0], sub: (VIEW_T[v] || [])[1] };
+    if (cf === "role") return { icon: ic(ROLE_IC[v] || "user"), label: (ROLE_T[v] || [text])[0], sub: (ROLE_T[v] || [])[1] };
+    if (cf === "facing") return { icon: ic(FACE_IC[v] || "wand"), label: (FACE_T[v] || [text])[0], sub: (FACE_T[v] || [])[1] };
     if (cf === "sings") return { big: v, label: "Sings " + v };
     if (cf === "style") {
-      if (!v) return { img: thUrl("dance-video-vixen"), label: "Default moves", sub: "video vibe" };
-      if (v === "__manage") return { big: "+", label: "Add / edit", sub: "your styles" };
+      if (!v) return { icon: danceIcon("video-vixen"), label: "Default moves", sub: "video vibe" };
+      if (v === "__manage") return { icon: ic("plus"), label: "Add / edit", sub: "your styles" };
       var st = styleById(v) || {};
-      return { img: st.slug ? thUrl("dance-" + st.slug) : "", big: st.slug && TH["dance-" + st.slug] ? "" : (st.name || "?").slice(0, 2).toUpperCase(), label: st.name || text, sub: st.user_id ? "yours" : "" };
+      return { icon: danceIcon(st.slug || ""), label: st.name || text, sub: st.user_id ? "yours" : "" };
     }
     if (cf === "handle") {
       if (!v) return { big: "?", label: "Pick someone" };
-      if (v === "__orig") return { big: "✎", label: "Original person", sub: "describe them" };
+      if (v === "__orig") return { icon: ic("user"), label: "Original person", sub: "describe them" };
       return { img: charThumb(v), big: charThumb(v) ? "" : v.slice(0, 2).toUpperCase(), label: "@" + v };
     }
     if (cf === "sync") {
-      if (!v) return { big: "SOLO", label: "Own moves" };
+      if (!v) return { icon: ic("user"), label: "Own moves" };
       var i = sceneOfEl(sel), lead = i >= 0 ? (mv.scenes[i].cast || []).find(function (x) { return x.cid === v; }) : null;
-      return { img: lead ? charThumb(lead.handle) : "", big: lead && charThumb(lead.handle) ? "" : "=", label: "In unison", sub: "with " + (lead ? castName2(lead) : "lead") };
+      return { img: lead ? charThumb(lead.handle) : "", icon: lead && charThumb(lead.handle) ? "" : ic("link"), label: "In unison", sub: "with " + (lead ? castName2(lead) : "lead") };
     }
     if (cm && CAM_T[cm]) {
-      var i2 = sceneOfEl(sel), fr = i2 >= 0 ? frameOf(i2) : "";
-      return { anim: (fr || thUrl("shot-wide")), cls: "mv-an-" + cm + "-" + v, label: CAM_T[cm][v] || text };
+      return { icon: ic(CAM_IC[v] || "ban"), cls: "mv-ic-" + cm + "-" + v, label: CAM_T[cm][v] || text };
     }
     if (cm) return { big: text.replace(/^Super slow$/, "Super slow"), label: text, small: true };
     return { big: text.slice(0, 3), label: text };
   }
   function tileHtml(t, on) {
-    var pic = t.anim ? '<span class="mv-tl-pic mv-tl-anim"><img class="' + t.cls + '" src="' + esc(t.anim) + '" alt="" loading="lazy" /></span>'
+    var pic = t.icon ? '<span class="mv-tl-pic mv-tl-ic' + (t.cls ? " " + t.cls : "") + '">' + t.icon + "</span>"
       : t.img ? '<span class="mv-tl-pic"><img src="' + esc(t.img) + '" alt="" loading="lazy" data-fb="' + esc((t.label || "?").replace(/^@/, "").slice(0, 2).toUpperCase()) + '" onerror="var p=this.parentNode;p.className=\'mv-tl-pic mv-tl-big\';p.textContent=this.getAttribute(\'data-fb\')" /></span>'
       : '<span class="mv-tl-pic mv-tl-big' + (t.small ? " is-small" : "") + '">' + esc(t.big || "") + "</span>";
     return pic + '<b>' + esc(t.label || "") + "</b>" + (t.sub ? "<small>" + esc(t.sub) + "</small>" : "");
@@ -1087,7 +1138,7 @@
       '<span class="mv-gen"><button type="button" class="btn btn-primary btn-small" data-act="genset"' + (job ? " disabled" : "") + ">" + (job ? "Generating…" : "Generate scene") + "</button>" +
       '<input type="text" class="mv-gen-q" maxlength="400" placeholder="e.g. Lagos, Africa at night with the candle torches lit" value="' + esc(sc._genq || "") + '" /></span></div>' +
       '<div class="mv-tod"><span>Time of day</span>' + [["", "Any"]].concat(Object.keys(TODS).map(function (k) { return [k, TODS[k]]; })).map(function (t) {
-        return '<button type="button" data-tod="' + t[0] + '" class="mv-tl' + ((sc.tod || "") === t[0] ? " is-on" : "") + '">' + tileHtml({ img: thUrl("tod-" + t[0]), big: t[0] ? "" : "ANY", label: t[1] }) + "</button>";
+        return '<button type="button" data-tod="' + t[0] + '" class="mv-tl' + ((sc.tod || "") === t[0] ? " is-on" : "") + '">' + tileHtml({ icon: ic(TOD_IC[t[0]] || "clock"), label: t[1] }) + "</button>";
       }).join("") + "</div>" + setsHtml(i, loc);
     var body = "";
     if (m === "place") {
