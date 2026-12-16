@@ -68,6 +68,7 @@
   var ENGINES = { auto: "Auto", infinitetalk: "InfiniteTalk", s2v: "Wan 2.2 S2V", ltx: "LTX-2.5" };
   var qs = new URLSearchParams(location.search);
 
+  window.addEventListener("storage", function (e) { if (e.key === CLIP_KEY) updatePasteButtons(); });
   init();
   async function init() {
     var s = await client.auth.getSession(); user = s.data.session ? s.data.session.user : null;
@@ -331,8 +332,9 @@
   // ------------------------------------------------------------- scene frames: the strip over the waveform + each scene's preview
   function frameOf(i) {
     var s = mv.scenes[i], R = mv.renders[String(i)] || {};
-    if (s.frame_url && R.frame_src !== s.frame_url) return s.frame_url;
-    return R.still_url ? VT.abs(R.still_url) : (s.frame_url || "");
+    var fu = s.frame_url && /^\/files\//.test(s.frame_url) ? VT.abs(s.frame_url) : s.frame_url;
+    if (s.frame_url && R.frame_src !== s.frame_url) return fu;
+    return R.still_url ? VT.abs(R.still_url) : (fu || "");
   }
   // ------------------------------------------------------------- live progress (percentage + time remaining) and takes
   var ENG_LABEL = { infinitetalk: "InfiniteTalk (Wan 2.1 14B)", s2v: "Wan 2.2 S2V 14B", ltx: "LTX-2.5", ltx23: "LTX-2.3", wan22: "Wan 2.2 I2V (b-roll)" };
@@ -467,6 +469,112 @@
     if (mv.status === "rendering") { status("Wait for the render to finish before changing the scenes.", "error"); return false; }
     return true;
   }
+
+  // ------------------------------------------------------------- copy / paste scene settings + saved scene presets
+  var CLIP_KEY = "airh-mv-scene-clip", presets = [], KEEP = ["id", "start", "end", "label", "frame_url"];
+  function getClip() { try { return JSON.parse(localStorage.getItem(CLIP_KEY) || "null"); } catch (e) { return null; } }
+  function sceneSettings(i) {
+    refreshDanceSnapshots();
+    var s = mv.scenes[i], c = {}, R = (mv.renders || {})[String(i)] || {};
+    Object.keys(s).forEach(function (k) { if (KEEP.indexOf(k) < 0 && k.charAt(0) !== "_") c[k] = s[k]; });
+    var sid = s.location && s.location.set_id, set = sid ? (mv.sets || []).filter(function (x) { return x.id === sid; })[0] : null;
+    return { settings: JSON.parse(JSON.stringify(c)), frame: s.frame_url || R.still_url || "", set_info: set || null,
+             from: { mv: mv.id, title: mv.title, scene: i + 1, label: s.label || "" } };
+  }
+  function applySettings(i, p) {
+    var s = mv.scenes[i];
+    Object.keys(s).forEach(function (k) { if (["id", "start", "end", "label"].indexOf(k) < 0 && k.charAt(0) !== "_") delete s[k]; });
+    Object.assign(s, JSON.parse(JSON.stringify(p.settings || {})));
+    if (p.frame) s.frame_url = p.frame;                    // same first frame = the identical scene
+    var si = p.set_info;
+    if (si && !(mv.sets || []).some(function (x) { return x.id === si.id; })) { mv.sets = (mv.sets || []).concat([si]); mv._setsDirty = true; }
+    save(); after(i); renderStrip(); drawWave();
+  }
+  function who(m) {
+    var n = m.handle && m.handle !== "__orig" ? "@" + m.handle : (m.desc || "someone");
+    var r = m.role === "artist" ? "artist" + (m.sings ? " (sings " + m.sings + ")" : "") : m.role || "extra";
+    var d = m.dance && m.dance.name ? ", " + m.dance.name : "";
+    var f = m.facing && FACING[m.facing] ? ", " + FACING[m.facing].toLowerCase() : "";
+    var lead = m.sync ? ", in unison with " + ((findCid(m) || {}).handle ? "@" + findCid(m).handle : "the lead") : "";
+    return n + " – " + r + d + f + lead;
+  }
+  var _castCtx = [];
+  function findCid(m) { return _castCtx.filter(function (x) { return x.cid === m.sync; })[0]; }
+  function placeText(loc) {
+    loc = loc || {};
+    if (loc.mode === "set") return (loc.photo_credit || "a generated scene").replace(/^Generated scene:\s*/i, "");
+    if (loc.mode === "photo") return loc.photo_credit || "your photo";
+    if (loc.mode === "same") return "same place as the scene before";
+    return loc.query || loc.name || loc.place || "";
+  }
+  function camText(c) {
+    c = c || {}; var out = [];
+    if (c.glide && c.glide !== "none") out.push("glide " + c.glide + (c.glide_speed ? " (" + c.glide_speed + ")" : ""));
+    if (c.zoom && c.zoom !== "none") out.push("zoom " + c.zoom + (c.zoom_speed ? " (" + c.zoom_speed + ")" : ""));
+    if (c.rotate && c.rotate !== "none") out.push("rotate " + c.rotate + " " + (c.degrees || 45) + "°");
+    if (c.trick && c.trick !== "none") out.push(c.trick.replace("_", " "));
+    return out.join(", ");
+  }
+  function presetDesc(p) {
+    var s = p.settings || {}, bits = [];
+    _castCtx = s.cast || [];
+    var place = placeText(s.location); if (place) bits.push("Location: " + place + (s.tod ? " (" + s.tod + ")" : ""));
+    else if (s.tod) bits.push("Time of day: " + s.tod);
+    if ((s.cast || []).length) bits.push("Cast: " + s.cast.map(who).join("; "));
+    bits.push("Shot: " + (SHOTS[s.shot] || s.shot || "performance") + " · engine: " + (ENGINES[s.engine] || s.engine || "auto") + (s.res ? " · " + s.res : ""));
+    var cm = camText(s.cam); if (cm) bits.push("Camera: " + cm);
+    if ((s.prompt || "").trim()) bits.push("Prompt: " + s.prompt.trim().slice(0, 160));
+    return bits.join(". ") + ".";
+  }
+  async function loadPresets() {
+    var r = await client.from("mv_scene_presets").select("*").order("created_at", { ascending: false });
+    presets = r.data || []; return presets;
+  }
+  async function savePreset(i) {
+    var p = sceneSettings(i), s = mv.scenes[i];
+    var base = (mv.title || "Music video") + " – Scene " + (i + 1) + (s.label ? " (" + s.label + ")" : "");
+    await loadPresets();
+    var name = base, k = 2; while (presets.some(function (x) { return x.name === name; })) name = base + " #" + (k++);
+    var row = { name: name, description: presetDesc(p), settings: p.settings, frame_url: p.frame || null, set_info: p.set_info, source: p.from };
+    var r = await client.from("mv_scene_presets").insert(row).select().single();
+    if (r.error) { status("Couldn’t save the preset: " + r.error.message, "error"); return; }
+    presets.unshift(r.data); status("Saved preset “" + name + "”.", "success");
+  }
+  function openPresets(i) {
+    var dlg = $("mvPresetDlg");
+    function draw() {
+      $("mvPresetBody").innerHTML = presets.length ? presets.map(function (p) {
+        var th = p.frame_url ? (/^\/files\//.test(p.frame_url) ? VT.abs(p.frame_url) : p.frame_url) : "";
+        return '<div class="mv-pre-item" data-id="' + p.id + '">' + (th ? '<img alt="" loading="lazy" src="' + esc(th) + '" />' : '<span class="mv-pre-noimg"></span>') +
+          '<div class="mv-pre-txt"><b>' + esc(p.name) + "</b><small>" + esc(p.description || "") + "</small></div>" +
+          '<div class="mv-pre-btns"><button type="button" class="btn btn-primary btn-small" data-pre="use">Use in scene ' + (i + 1) + '</button>' +
+          '<button type="button" class="btn btn-secondary btn-small" data-pre="rename">Rename</button><button type="button" class="btn btn-secondary btn-small" data-pre="del">Delete</button></div></div>';
+      }).join("") : '<p class="frame-res">No presets yet. Press “Save preset” on a scene to keep its settings here for any music video.</p>';
+    }
+    $("mvPresetHead").textContent = "Scene presets"; draw(); dlg.showModal();
+    loadPresets().then(draw);
+    dlg.onclick = async function (e) {
+      var t = e.target;
+      if (t.id === "mvPreClose" || t === dlg) { dlg.close(); return; }
+      var a = t.getAttribute("data-pre"); if (!a) return;
+      var id = t.closest(".mv-pre-item").getAttribute("data-id"), p = presets.filter(function (x) { return x.id === id; })[0]; if (!p) return;
+      if (a === "use") { applySettings(i, p); dlg.close(); status("Scene " + (i + 1) + " now uses the preset “" + p.name + "” (undo in the scene brings back what it had).", "success"); }
+      else if (a === "rename") {
+        var n = prompt("Preset name", p.name); if (!n || !n.trim()) return;
+        var r = await client.from("mv_scene_presets").update({ name: n.trim() }).eq("id", id); if (!r.error) { p.name = n.trim(); draw(); }
+      } else if (a === "del") {
+        if (!confirm("Delete the preset “" + p.name + "”? Scenes that used it keep their settings.")) return;
+        var d = await client.from("mv_scene_presets").delete().eq("id", id); if (!d.error) { presets = presets.filter(function (x) { return x.id !== id; }); draw(); }
+      }
+    };
+  }
+  function updatePasteButtons() {
+    var c = getClip();
+    Array.prototype.forEach.call(document.querySelectorAll('[data-act="pasteset"]'), function (b) {
+      b.disabled = !c; b.title = c ? "Paste the settings copied from " + (c.from && c.from.title !== (mv && mv.title) ? "“" + c.from.title + "” " : "") + "scene " + (c.from ? c.from.scene : "") : "Copy a scene’s settings first";
+    });
+  }
+
   // ------------------------------------------------------------- undo / redo: one history for the timeline (cuts), one per scene (its contents)
   function newId() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); }
   var H = {}, TL = { undo: [], redo: [] }, ghosts = {}, histT = null, HMAX = 100;
@@ -795,7 +903,11 @@
           '<span class="mv-time">' + VT.fmt(s.start) + " – " + VT.fmt(s.end) + " <small>(" + len.toFixed(1) + " s)</small></span>" +
           '<button type="button" class="btn btn-secondary btn-small" data-act="play">▶</button>' + stat +
           '<span class="mv-hist" title="Undo / redo changes in this scene only"><button type="button" data-act="undo" aria-label="Undo in scene ' + (i + 1) + '"' + (H[s.id] && H[s.id].undo.length ? "" : " disabled") + '>' + UNDO_SVG + '</button>' +
-          '<button type="button" data-act="redo" aria-label="Redo in scene ' + (i + 1) + '"' + (H[s.id] && H[s.id].redo.length ? "" : " disabled") + '>' + REDO_SVG + "</button></span></div>" +
+          '<button type="button" data-act="redo" aria-label="Redo in scene ' + (i + 1) + '"' + (H[s.id] && H[s.id].redo.length ? "" : " disabled") + '>' + REDO_SVG + "</button></span>" +
+          '<span class="mv-sc-tools"><button type="button" class="btn btn-secondary btn-small" data-act="copyset" title="Copy everything set in this scene (cast, styles, place, time of day, shot, engine, resolution, camera, prompt, first frame)">Copy settings</button>' +
+          '<button type="button" class="btn btn-secondary btn-small" data-act="pasteset"' + (getClip() ? "" : " disabled") + '>Paste settings</button>' +
+          '<button type="button" class="btn btn-secondary btn-small" data-act="savepreset" title="Save this scene to your presets, for any music video">Save preset</button>' +
+          '<button type="button" class="btn btn-secondary btn-small" data-act="presets" title="Use a saved preset in this scene">Presets…</button></span></div>' +
         '<div class="mv-scene-body"><div class="mv-col">' +
           '<div class="mv-words">' + chips + "</div>" +
           (ws.length ? '<div class="mv-sp-tools"><span>Who sings:</span>' + ["A", "B", "AB"].map(function (k) {
@@ -1069,6 +1181,7 @@
     var body = { title: mv.title, format: mv.format, engine: mv.engine, master_prompt: mv.master_prompt || "",
       artists: mv.artists, cast_mode: mv.cast_mode || "main", output: mv.output || {}, scenes: mv.scenes.map(function (s) { var c = Object.assign({}, s); delete c._open; return c; }), updated_at: new Date().toISOString() };
     if (mv._rendersDirty) { body.renders = mv.renders; mv._rendersDirty = false; }
+    if (mv._setsDirty) { body.sets = mv.sets; mv._setsDirty = false; }
     var r = await client.from("music_videos").update(body).eq("id", mv.id);
     $("mvSaved").textContent = r.error ? "Couldn’t save: " + r.error.message : "Saved";
   }
@@ -1287,6 +1400,10 @@
       if (ph) { var box = ph.closest(".mv-photos"), p = box._list[+ph.getAttribute("data-k")]; s.location = Object.assign({}, s.location, { photo_url: p.url, photo_thumb: p.thumb, photo_credit: p.credit, photo_page: p.page }); save(); after(i); return; }
       var act = e.target.closest("[data-act]"); act = act && act.getAttribute("data-act");
       if (act === "undo" || act === "redo") { sceneUndo(i, act === "redo"); return; }
+      if (act === "copyset") { try { localStorage.setItem(CLIP_KEY, JSON.stringify(sceneSettings(i))); } catch (e2) {} updatePasteButtons(); status("Copied scene " + (i + 1) + "’s settings. Press “Paste settings” on any scene, in this or another music video.", "success"); return; }
+      if (act === "pasteset") { var cl = getClip(); if (!cl) return; applySettings(i, cl); status("Pasted scene " + cl.from.scene + "’s settings into scene " + (i + 1) + ", with the same first frame (undo in the scene brings back what it had).", "success"); return; }
+      if (act === "savepreset") { savePreset(i); return; }
+      if (act === "presets") { openPresets(i); return; }
       if (act === "find") { var q = card.querySelector(".mv-loc-q").value.trim(); if (q) { s.location = Object.assign({}, s.location, { query: q }); findPlace(i, q); } }
       else if (act === "nophoto") { delete s.location.photo_url; delete s.location.photo_thumb; delete s.location.photo_credit; delete s.location.photo_page; if (s.location.mode === "photo") s.location = { mode: "none" }; save(); after(i); }
       else if (act === "play") { if (!buf) return; if (player.playing) player.stop(); else { mv._sel = i; cursor = s.start; player.play(buf, s.start, s.end); } playLabel(); }

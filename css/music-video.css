@@ -216,3 +216,13 @@
 .mv-mon-label:empty { display: none; }
 .mv-mon-time { right: 10px; font-variant-numeric: tabular-nums; }
 #mvToStart { margin-right: 6px; }
+
+/* ---- copy / paste settings + scene presets */
+.mv-sc-tools { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: 8px; }
+.mv-sc-tools .btn-small { padding: 4px 10px; font-size: .78rem; }
+.mv-sc-tools .btn-small:disabled { opacity: .45; cursor: not-allowed; }
+.mv-pre-item { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--color-border); }
+.mv-pre-item img, .mv-pre-noimg { width: 128px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: #111; flex: none; }
+.mv-pre-txt { flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: .86rem; min-width: 0; }
+.mv-pre-txt small { color: var(--color-text-muted); line-height: 1.35; }
+.mv-pre-btns { display: flex; flex-direction: column; gap: 6px; }
