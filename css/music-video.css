@@ -279,3 +279,13 @@
 .mv-tl:hover .mv-ic-trick-whip svg { transform: translateX(4px) skewX(-8deg); }
 .mv-tl:hover .mv-ic-trick-handheld svg { animation: mvShake .5s linear infinite; }
 @keyframes mvShake { 0%, 100% { transform: translate(0,0); } 25% { transform: translate(1px,-1px) rotate(2deg); } 50% { transform: translate(-1px,1px); } 75% { transform: translate(1px,1px) rotate(-2deg); } }
+
+/* captions over unlabeled tiles, and thin frames around settings that belong together */
+.mv-tlw { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.mv-tlcap { font-size: .72rem; color: var(--color-text-muted); line-height: 1; }
+.mv-cam-grid > label { border: 1px solid var(--color-border); border-radius: 12px; padding: 8px 10px 10px; gap: 6px; color: var(--color-text); font-weight: 600; }
+.mv-cam-grid > label > span { align-items: flex-start; }
+.mv-cast-row { border: 1px solid var(--color-border) !important; border-radius: 12px; padding: 8px 10px 10px; margin-top: 8px; }
+.mv-cast-row:first-of-type { margin-top: 0; }
+.mv-cast-row .mv-dance { border-left: 1px solid var(--color-border); padding-left: 10px; }
+.mv-cast-row .mv-cast-del { margin-top: 18px; }

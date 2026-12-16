@@ -608,6 +608,15 @@
       : '<span class="mv-tl-pic mv-tl-big' + (t.small ? " is-small" : "") + '">' + esc(t.big || "") + "</span>";
     return pic + '<b>' + esc(t.label || "") + "</b>" + (t.sub ? "<small>" + esc(t.sub) + "</small>" : "");
   }
+  // a short caption over tiles that have no label of their own, and a clear instruction at the top of each picker
+  var CAP = { handle: "Who", role: "Role", sings: "Sings", style: "Dance style", facing: "Facing", sync: "Moves",
+    glide: "Direction", glide_speed: "Speed", zoom: "Type", zoom_speed: "Speed", rotate: "Direction", degrees: "Angle", rotate_speed: "Speed", trick: "Type" };
+  var ASK = { shot: "Select a shot", engine: "Select an engine", res: "Select a resolution", pos: "Select a camera position",
+    handle: "Select a cast member", role: "Select their role", sings: "Select which lyrics they sing", style: "Select a dance style",
+    facing: "Select which way they face", sync: "Select how they move",
+    glide: "Select a glide direction", glide_speed: "Select the glide speed", zoom: "Select a zoom", zoom_speed: "Select the zoom speed",
+    rotate: "Select a rotation", degrees: "Select how far it turns", rotate_speed: "Select the rotation speed", trick: "Select an effect" };
+  function selKey(sel) { return sel.getAttribute("data-f") || sel.getAttribute("data-cf") || sel.getAttribute("data-view") || sel.getAttribute("data-cam"); }
   function pickify(root) {
     Array.prototype.forEach.call((root || document).querySelectorAll(".mv-scene select[data-f], .mv-scene select[data-cf], .mv-scene select[data-view], .mv-scene select[data-cam]"), function (sel) {
       if (sel._pk) return;
@@ -615,7 +624,16 @@
       var o = sel.options[sel.selectedIndex] || sel.options[0];
       b.innerHTML = tileHtml(tileOf(sel, sel.value, o ? o.textContent : ""), true);
       b.title = (sel.getAttribute("title") || "") + (sel.getAttribute("title") ? " — " : "") + "click to choose";
-      sel.classList.add("mv-pk-src"); sel.parentNode.insertBefore(b, sel); sel._pk = b;
+      sel.classList.add("mv-pk-src");
+      var k = selKey(sel), lab = sel.closest("label"), cap = "";
+      if (!lab) cap = CAP[k] || "";
+      else if (sel.hasAttribute("data-cam") && lab.querySelectorAll("select").length > 1) cap = CAP[k] || "";
+      if (cap) {
+        var w = document.createElement("span"); w.className = "mv-tlw";
+        w.innerHTML = '<small class="mv-tlcap">' + esc(cap) + "</small>";
+        sel.parentNode.insertBefore(w, sel); w.appendChild(b);
+      } else sel.parentNode.insertBefore(b, sel);
+      sel._pk = b;
       b.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); openPicker(sel, b); });
     });
   }
@@ -623,8 +641,7 @@
   function closePicker() { if (pop) { pop.remove(); pop = null; } }
   function openPicker(sel, btn) {
     closePicker();
-    var lab = sel.closest("label"), head = lab ? (lab.childNodes[0] && lab.childNodes[0].nodeType === 3 ? lab.childNodes[0].textContent.trim() : "") : "";
-    if (!head) head = { style: "Dance style", facing: "Facing", sync: "Moves", role: "Role", handle: "Who", sings: "Sings" }[sel.getAttribute("data-cf")] || "Choose";
+    var head = ASK[selKey(sel)] || "Select an option";
     pop = document.createElement("div"); pop.className = "mv-pop";
     var groups = [], cur = { name: "", opts: [] };
     Array.prototype.forEach.call(sel.children, function (ch) {
