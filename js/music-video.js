@@ -490,7 +490,7 @@
     if (si && !(mv.sets || []).some(function (x) { return x.id === si.id; })) { mv.sets = (mv.sets || []).concat([si]); mv._setsDirty = true; }
     save(); after(i); renderStrip(); drawWave();
   }
-  function who(m) {
+  function castLine(m) {
     var n = m.handle && m.handle !== "__orig" ? "@" + m.handle : (m.desc || "someone");
     var r = m.role === "artist" ? "artist" + (m.sings ? " (sings " + m.sings + ")" : "") : m.role || "extra";
     var d = m.dance && m.dance.name ? ", " + m.dance.name : "";
@@ -520,7 +520,7 @@
     _castCtx = s.cast || [];
     var place = placeText(s.location); if (place) bits.push("Location: " + place + (s.tod ? " (" + s.tod + ")" : ""));
     else if (s.tod) bits.push("Time of day: " + s.tod);
-    if ((s.cast || []).length) bits.push("Cast: " + s.cast.map(who).join("; "));
+    if ((s.cast || []).length) bits.push("Cast: " + s.cast.map(castLine).join("; "));
     bits.push("Shot: " + (SHOTS[s.shot] || s.shot || "performance") + " · engine: " + (ENGINES[s.engine] || s.engine || "auto") + (s.res ? " · " + s.res : ""));
     var cm = camText(s.cam); if (cm) bits.push("Camera: " + cm);
     if ((s.prompt || "").trim()) bits.push("Prompt: " + s.prompt.trim().slice(0, 160));
