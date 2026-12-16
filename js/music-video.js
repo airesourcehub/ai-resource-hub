@@ -640,7 +640,7 @@
     $("mvRenderRest").hidden = done === 0 || left === 0; $("mvExport").hidden = done === 0;
     $("mvRenderRest").textContent = "Render the " + left + " scene" + (left === 1 ? "" : "s") + " not made yet";
     $("mvRenderRest").disabled = busy; $("mvExport").disabled = busy; $("mvRenderAll").disabled = busy;
-    $("mvExport").textContent = left ? "Export video (" + left + " unrendered scene" + (left === 1 ? " shows" : "s show") + " its first frame)" : "Export video";
+    $("mvExport").textContent = left ? "Export video (" + left + " unrendered scene" + (left === 1 ? " shows its" : "s show their") + " first frame)" : "Export video";
   }
   function locHtml(i, loc) {
     var m = loc.mode || "none", sc = mv.scenes[i], job = genJobs[i];
