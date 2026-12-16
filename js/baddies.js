@@ -1573,6 +1573,15 @@
       (fj.characters || []).forEach(function (x) { if (x.handle) fam[String(x.handle).toLowerCase()] = x.families || []; });
       list.forEach(function (c) { c.fams = c.handle ? (fam[String(c.handle).toLowerCase()] || []) : []; });
       (fj.characters || []).forEach(function (x) { if (!x.handle || !x.gender) return; list.forEach(function (c) { if (!c.gender && String(c.handle).toLowerCase() === String(x.handle).toLowerCase()) c.gender = String(x.gender).toLowerCase(); }); });
+      // trained characters that live only in the GPU's registry (trained_characters, e.g. @CrissP, @CrissPStick, @MashaStick) show up here too
+      (fj.characters || []).forEach(function (x) {
+        if (!x.handle || !x.thumb) return;
+        var h = String(x.handle).toLowerCase();
+        if (list.some(function (c) { return String(c.handle || "").toLowerCase() === h; })) return;
+        var t = /^https?:/.test(x.thumb) ? x.thumb : /^\/files\//.test(x.thumb) ? RENDER() + x.thumb : new URL(x.thumb, document.baseURI).href;
+        list.push({ key: "t:" + (x.id || x.handle), name: x.name || x.handle, handle: x.handle, kind: "Trained", thumb: t, url: t,
+          gender: x.gender ? String(x.gender).toLowerCase() : "", desc: "", fams: x.families || [] });
+      });
     } catch (e) { list.forEach(function (c) { c.fams = c.fams || []; }); }
     state.chars = list;
     if (state.char) { var fresh = list.filter(function (c) { return c.key === state.char.key; })[0]; if (fresh) state.char = fresh; }
