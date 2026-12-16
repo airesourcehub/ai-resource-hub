@@ -226,3 +226,8 @@
 .mv-pre-txt { flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: .86rem; min-width: 0; }
 .mv-pre-txt small { color: var(--color-text-muted); line-height: 1.35; }
 .mv-pre-btns { display: flex; flex-direction: column; gap: 6px; }
+
+/* ---- camera position (height / angle) */
+.mv-view { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0 4px; font-size: .86rem; }
+.mv-view select { width: auto; }
+.mv-view .mv-cam-note { flex: 1 0 100%; margin-top: 0; }

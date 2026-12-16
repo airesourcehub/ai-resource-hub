@@ -64,6 +64,22 @@
       '</div><small class="mv-cam-note">' + (post ? "Done exactly on the finished clip, so the move is smooth and at the speed you pick." : /^orbit/.test(c.trick || "") ? "An orbit needs new angles, so the video model makes it — results vary." : "No move: the camera stays still (the video model is told to hold it).") +
       (on("glide") && on("zoom") ? " Moves combine." : "") + "</small></div>";
   }
+  var VIEWS = [["", "Auto (fits the shot)"], ["eye", "Eye level, right in front (5 ft)"], ["low", "Low angle, from the ground looking up"], ["high", "High angle, a little above looking down (10 ft)"],
+    ["drone", "Drone, music-video height (30 ft)"], ["drone_high", "High drone, far and wide (200 ft)"], ["custom", "Custom height…"]];
+  function viewFt(v) { return v.pos === "custom" ? Math.max(1, Math.min(400, +v.ft || 30)) : { eye: 5, low: 1, high: 10, drone: 30, drone_high: 200 }[v.pos] || 0; }
+  function viewHtml(s) {
+    var v = s.view || {}, ft = viewFt(v), lip = (s.shot || "performance") !== "broll", note;
+    if (!v.pos) note = "The camera height follows the shot type.";
+    else if (v.pos === "low") note = "Camera near the ground looking up: makes people look tall and powerful.";
+    else if (ft <= 7) note = "Straight on, at the person's eye level.";
+    else if (ft <= 15) note = "Slightly above, looking down a little, like a crane or jib.";
+    else if (ft <= 60) note = "Drone view looking down at about 45°: people and the place around them both show." + (lip ? " Faces get small, so the lip sync is harder to see." : "");
+    else note = "High aerial view: people become small figures in a wide view of the place (good with Orbit for a drone circle)." + (lip ? " Lip sync won't be visible from up here; B-roll fits better." : "");
+    if (ft > 150) note += " Above about 150 ft people are tiny; 400 ft is the legal drone limit in the US, so that's the most you can type.";
+    return '<div class="mv-view"><label>Camera position <select data-view="pos">' + opts(VIEWS, v.pos || "") + "</select></label>" +
+      (v.pos === "custom" ? '<label>Height <input type="number" data-view="ft" min="1" max="400" step="1" value="' + ft + '" style="width:80px" /> ft <small>(' + Math.round(ft * 0.3048) + " m)</small></label>" : "") +
+      '<small class="mv-cam-note">' + note + "</small></div>";
+  }
   var CAMS = { auto: "Auto", locked: "Locked (no move)", push: "Slow push-in", pull: "Slow pull-out", pan: "Slow pan", handheld: "Handheld" };
   var ENGINES = { auto: "Auto", infinitetalk: "InfiniteTalk", s2v: "Wan 2.2 S2V", ltx: "LTX-2.5" };
   var qs = new URLSearchParams(location.search);
@@ -522,7 +538,8 @@
     else if (s.tod) bits.push("Time of day: " + s.tod);
     if ((s.cast || []).length) bits.push("Cast: " + s.cast.map(castLine).join("; "));
     bits.push("Shot: " + (SHOTS[s.shot] || s.shot || "performance") + " · engine: " + (ENGINES[s.engine] || s.engine || "auto") + (s.res ? " · " + s.res : ""));
-    var cm = camText(s.cam); if (cm) bits.push("Camera: " + cm);
+    if (s.view && s.view.pos) bits.push("Camera position: " + (s.view.pos === "custom" ? viewFt(s.view) + " ft up" : (VIEWS.filter(function (x) { return x[0] === s.view.pos; })[0] || ["", s.view.pos])[1]));
+    var cm = camText(s.cam); if (cm) bits.push("Camera move: " + cm);
     if ((s.prompt || "").trim()) bits.push("Prompt: " + s.prompt.trim().slice(0, 160));
     return bits.join(". ") + ".";
   }
@@ -918,7 +935,7 @@
             '<label>Engine <select data-f="engine">' + Object.keys(ENGINES).map(function (k) { return '<option value="' + k + '"' + ((s.engine || "auto") === k ? " selected" : "") + ">" + ENGINES[k] + "</option>"; }).join("") + "</select></label>" +
             '<label title="Size this scene is made at">Resolution <select data-f="res">' + opts([["", "Video setting"], ["480p", "480p"], ["720p", "720p"], ["1080p", "1080p (SeedVR2)"], ["4k", "4K (SeedVR2)"], ["custom", "Custom"]], s.res || "") + "</select></label>" +
             (s.res === "custom" ? '<label>Size <input type="text" data-f="res_custom" maxlength="11" placeholder="2560x1440" value="' + esc(s.res_custom || "") + '" style="width:110px" /></label>' : "") + "</div>" +
-            camHtml(s) +
+            viewHtml(s) + camHtml(s) +
           '<label class="mv-prompt-l">Scene prompt <textarea data-f="prompt" rows="2" placeholder="What happens in this scene: action, camera, wardrobe…">' + esc(s.prompt || "") + "</textarea></label>" +
           locHtml(i, loc) +
         "</div>" +
@@ -1335,6 +1352,13 @@
       var card = e.target.closest(".mv-scene"); if (!card) return; var i = +card.getAttribute("data-i"), s = mv.scenes[i];
       var f = e.target.getAttribute("data-f");
       if (f && e.target.tagName === "SELECT") { s[f] = e.target.value; save(); if (f === "res") after(i); }
+      else if (e.target.hasAttribute("data-view")) {
+        var vk = e.target.getAttribute("data-view"), vv = Object.assign({}, s.view || {});
+        if (vk === "pos") { if (e.target.value) vv.pos = e.target.value; else vv = null; if (vv && vv.pos === "custom" && !vv.ft) vv.ft = 30; }
+        else vv.ft = Math.max(1, Math.min(400, Math.round(+e.target.value || 30)));
+        if (vv) s.view = vv; else delete s.view;
+        save(); after(i);
+      }
       else if (e.target.hasAttribute("data-cam")) {
         var ck = e.target.getAttribute("data-cam"); s.cam = Object.assign({}, s.cam || LEGACY_CAM[s.camera] || {});
         s.cam[ck] = ck === "degrees" ? +e.target.value : e.target.value; delete s.camera;
