@@ -76,7 +76,7 @@
     else if (ft <= 60) note = "Drone view looking down at about 45°: people and the place around them both show." + (lip ? " Faces get small, so the lip sync is harder to see." : "");
     else note = "High aerial view: people become small figures in a wide view of the place (good with Orbit for a drone circle)." + (lip ? " Lip sync won't be visible from up here; B-roll fits better." : "");
     if (ft > 150) note += " Above about 150 ft people are tiny; 400 ft is the legal drone limit in the US, so that's the most you can type.";
-    return '<div class="mv-view"><label>Camera position <select data-view="pos">' + opts(VIEWS, v.pos || "") + "</select></label>" +
+    return '<div class="mv-campos"><label>Camera position <select data-view="pos">' + opts(VIEWS, v.pos || "") + "</select></label>" +
       (v.pos === "custom" ? '<label>Height <input type="number" data-view="ft" min="1" max="400" step="1" value="' + ft + '" style="width:80px" /> ft <small>(' + Math.round(ft * 0.3048) + " m)</small></label>" : "") +
       '<small class="mv-cam-note">' + note + "</small></div>";
   }
