@@ -201,10 +201,5 @@
 .mv-sty-f { display: flex; flex-direction: column; gap: 3px; font-size: .8rem; margin-bottom: 8px; }
 .mv-sty-f textarea, .mv-sty-f input { width: 100%; }
 
-/* ---- tempo */
-.mv-tempo { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; color: var(--color-text-muted); margin-left: 10px; }
-.mv-tempo input { width: 66px; padding: 3px 6px; font-size: .85rem; }
-.mv-tempo .btn-small { padding: 3px 10px; font-size: .78rem; }
-.mv-tempo-note { font-size: .74rem; white-space: nowrap; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
 .mv-snap { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; color: var(--color-text-muted); margin-right: 8px; }
 .mv-snap select { width: auto; padding: 2px 6px; font-size: .8rem; }

@@ -237,8 +237,7 @@
     renderFinal(); renderScenes();
     buf = null; peaks = null; hp = null;
     if (track) {
-      try { buf = await VT.decode(VT.abs(track.preview_url)); peaks = VT.peaks(buf, 1400); hp = VT.hiPeaks(buf, 0.004); drawWave(); renderStrip(); loadExtras(); bpmUI();
-        if (!track.bpm && (track.instrumental_url || track.song_url || track.raw_url)) detectBpm(true); }
+      try { buf = await VT.decode(VT.abs(track.preview_url)); peaks = VT.peaks(buf, 1400); hp = VT.hiPeaks(buf, 0.004); drawWave(); renderStrip(); loadExtras(); }
       catch (e) { $("mvWaveMsg").textContent = "Couldn’t load the audio from your GPU. Is the render PC on?"; }
     }
     if (sceneIdx >= 0 && !isNaN(sceneIdx)) { var c = document.querySelector('.mv-scene[data-i="' + sceneIdx + '"]'); if (c) { c.classList.add("is-flash"); c.scrollIntoView({ block: "center", behavior: "smooth" }); } }
@@ -431,7 +430,7 @@
     return best;
   }
   // ------------------------------------------------------------- tempo: BPM, beat grid, snapping
-  function curBpm() { var o = (mv && mv.output) || {}; return +o.bpm || +(track && track.bpm) || 0; }
+  function curBpm() { return 0; }   // BPM feature removed (Dec 16): video models only follow words, not tempo
   function beatTimes() {
     var bpm = curBpm(); if (!bpm || !buf) return [];
     var dur = buf.duration, P = 60 / bpm, out = [];
@@ -446,7 +445,7 @@
     for (var k = b0; k <= dur; k += P) out.push(k);
     return out;
   }
-  function snapMode() { try { return localStorage.getItem("airh-mv-snap") || "words"; } catch (e) { return "words"; } }
+  function snapMode() { try { return localStorage.getItem("airh-mv-snap") === "off" ? "off" : "words"; } catch (e) { return "words"; } }
   function snapT(t, free) {          // land a cut between two words (or on a beat / bar), not inside one
     if (free) return t;
     var mode = snapMode();
@@ -686,7 +685,7 @@
     });
     g.restore();
   }
-  function bpmUI() {
+  function bpmUI() { return;
     var o = (mv && mv.output) || {}, el = $("mvBpm"); if (!el) return;
     if (document.activeElement !== el) el.value = o.bpm ? o.bpm : (track && track.bpm ? track.bpm : "");
     var src = o.bpm ? "set by you" + (track && track.bpm ? " · detected " + track.bpm : "")
@@ -696,7 +695,7 @@
     $("mvBpmNote").textContent = src;
     $("mvSnap").value = snapMode();
   }
-  async function detectBpm(quiet) {
+  async function detectBpm(quiet) { return;
     if (!track) return;
     $("mvBpmNote").textContent = "finding the beat…";
     try {
@@ -1099,24 +1098,8 @@
       await client.from("vocal_tracks").update({ inst_offset: track.inst_offset }).eq("id", track.id);
     });
     window.addEventListener("resize", drawInst);
-    $("mvBpm").addEventListener("change", function () {
-      var v = Math.round((+this.value || 0) * 10) / 10; mv.output = Object.assign({}, mv.output);
-      if (v >= 40 && v <= 220 && v !== +(track && track.bpm)) mv.output.bpm = v; else delete mv.output.bpm;
-      save(); bpmUI(); drawWave();
-    });
-    $("mvBpmDetect").addEventListener("click", function () { detectBpm(false); });
-    $("mvBpmTap").addEventListener("click", function () {
-      var now = performance.now(); if (taps.length && now - taps[taps.length - 1] > 2000) taps = []; taps.push(now);
-      if (taps.length >= 4) {
-        var d = []; for (var k = 1; k < taps.length; k++) d.push(taps[k] - taps[k - 1]);
-        d.sort(function (a, b) { return a - b; }); var bpm = Math.round(600000 / d[Math.floor(d.length / 2)]) / 10;
-        $("mvBpm").value = bpm; mv.output = Object.assign({}, mv.output, { bpm: bpm });
-        var pos = player.playing ? player.position() : null;
-        if (pos != null) mv.output.beat0 = ((pos - 0.08) % (60 / bpm) + 60 / bpm) % (60 / bpm);   // last tap = a beat
-        save(); bpmUI(); drawWave();
-      } else $("mvBpmNote").textContent = "keep tapping… (" + taps.length + ")";
-    });
     $("mvSnap").addEventListener("change", function () { try { localStorage.setItem("airh-mv-snap", this.value); } catch (e) {} });
+    $("mvSnap").value = snapMode();
     $("mvRes").addEventListener("change", function () { mv.output = Object.assign({}, mv.output, { res: this.value }); $("mvResCustom").hidden = this.value !== "custom"; save(); });
     $("mvResCustom").addEventListener("input", function () { mv.output = Object.assign({}, mv.output, { custom: this.value.trim() }); save(true); });
     $("mvExpRes").addEventListener("change", function () { mv.output = Object.assign({}, mv.output, { export_res: this.value }); save(); });
