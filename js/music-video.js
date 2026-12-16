@@ -689,15 +689,16 @@
   function bpmUI() {
     var o = (mv && mv.output) || {}, el = $("mvBpm"); if (!el) return;
     if (document.activeElement !== el) el.value = o.bpm ? o.bpm : (track && track.bpm ? track.bpm : "");
-    var src = o.bpm ? "Set by you" + (track && track.bpm ? " (detected: " + track.bpm + " BPM from the " + (track.bpm_source || "music") + ")" : "")
-      : track && track.bpm ? "Detected from the " + (track.bpm_source || "music") + ": " + (track.beats ? track.beats.length + " beats tracked. " : "") + "Orange lines on the waveform are the beats (bright = every 4th)."
-      : "Needs the instrumental or the full song: the beat can't be found from vocals alone. Or type it, or tap it.";
+    var src = o.bpm ? "set by you" + (track && track.bpm ? " · detected " + track.bpm : "")
+      : track && track.bpm ? "from the " + (track.bpm_source || "music") + (track.beats ? " · " + track.beats.length + " beats" : "")
+      : "add the instrumental, or type / tap it";
+    $("mvBpmNote").title = o.bpm || (track && track.bpm) ? "Orange lines on the waveform are the beats; the bright ones mark every 4th beat (a bar)." : "The beat can't be found from vocals alone: add the instrumental or the full song.";
     $("mvBpmNote").textContent = src;
     $("mvSnap").value = snapMode();
   }
   async function detectBpm(quiet) {
     if (!track) return;
-    $("mvBpmNote").textContent = "Finding the beat…";
+    $("mvBpmNote").textContent = "finding the beat…";
     try {
       var r = await fetch(VT.base() + "/vocal-tracks/" + track.id + "/bpm", { method: "POST", headers: { Authorization: "Bearer " + await token() } });
       var d = await r.json(); if (!r.ok) throw new Error(d.detail || "HTTP " + r.status);
@@ -1113,7 +1114,7 @@
         var pos = player.playing ? player.position() : null;
         if (pos != null) mv.output.beat0 = ((pos - 0.08) % (60 / bpm) + 60 / bpm) % (60 / bpm);   // last tap = a beat
         save(); bpmUI(); drawWave();
-      } else $("mvBpmNote").textContent = "Keep tapping on the beat… (" + taps.length + ")";
+      } else $("mvBpmNote").textContent = "keep tapping… (" + taps.length + ")";
     });
     $("mvSnap").addEventListener("change", function () { try { localStorage.setItem("airh-mv-snap", this.value); } catch (e) {} });
     $("mvRes").addEventListener("change", function () { mv.output = Object.assign({}, mv.output, { res: this.value }); $("mvResCustom").hidden = this.value !== "custom"; save(); });

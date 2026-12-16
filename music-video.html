@@ -22,7 +22,7 @@
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/video.css" />
 <link rel="stylesheet" href="css/vocal-splitter.css?v=20261215d" />
-<link rel="stylesheet" href="css/music-video.css?v=20261216a" />
+<link rel="stylesheet" href="css/music-video.css?v=20261216b" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
 <style>.lip-chars-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.lip-char{display:flex;align-items:center;gap:8px;padding:5px 12px 5px 5px;border-radius:999px;border:1px solid var(--color-border);background:none;color:inherit;font:inherit;cursor:pointer}.lip-char img{width:30px;height:30px;border-radius:50%;object-fit:cover}.lip-char.is-on{border-color:var(--color-accent);background:var(--color-accent-soft)}</style>
@@ -87,11 +87,6 @@
             <p class="frame-res" style="margin:6px 0 0;">The request includes every scene's lyrics, who's in it and where, so the AI writes prompts that match the song.</p></div>
           <div class="field"><label for="mvEngine">Lip sync engine <small>(scenes on Auto)</small></label>
             <select id="mvEngine"><option value="infinitetalk">InfiniteTalk — tightest lips, duets</option><option value="s2v">Wan 2.2 S2V — body moves to the music</option><option value="ltx">LTX-2.5 — sharpest, native 1080p (one singer)</option></select></div>
-          <div class="field"><label for="mvBpm">Tempo <small>(BPM: dancers and camera move to it)</small></label>
-            <div class="mv-bpm-row"><input type="number" id="mvBpm" min="40" max="220" step="0.1" placeholder="—" />
-              <button type="button" class="btn btn-secondary btn-small" id="mvBpmDetect">Detect from instrumental</button>
-              <button type="button" class="btn btn-secondary btn-small" id="mvBpmTap" title="Tap along with the song while it plays">Tap</button></div>
-            <p class="frame-res" id="mvBpmNote" style="margin:6px 0 0;">Needs the instrumental or the full song: the beat can't be found from vocals alone.</p></div>
           <div class="field"><label for="mvRes">Resolution <small>(every scene, unless a scene picks its own)</small></label>
             <select id="mvRes"><option value="480p">480p — fastest</option><option value="720p">720p</option><option value="1080p">1080p — upscaled with SeedVR2</option><option value="4k">4K — upscaled with SeedVR2 (slowest)</option><option value="custom">Custom size…</option></select>
             <input type="text" id="mvResCustom" placeholder="e.g. 2560x1440" maxlength="11" hidden />
@@ -126,6 +121,7 @@
       <div class="vsp-transport"><button type="button" class="btn btn-primary btn-small" id="mvPlay">▶ Play</button><span class="vsp-time" id="mvTime"></span>
         <label class="mv-snap" title="Where new or dragged cuts land (hold Shift for free)">Snap cuts <select id="mvSnap"><option value="words">between words</option><option value="beats">to beats</option><option value="bars">to bars (every 4 beats)</option><option value="off">off</option></select></label>
         <span class="mv-hist mv-hist-tl" title="Undo / redo timeline changes only (adding, removing and moving cuts)"><button type="button" id="mvTlUndo" aria-label="Undo timeline change" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button type="button" id="mvTlRedo" aria-label="Redo timeline change" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button></span>
+        <span class="mv-tempo" title="Tempo: dancers and camera move to it. Found from the instrumental or the full song (not from vocals alone)."><label for="mvBpm">BPM</label><input type="number" id="mvBpm" min="40" max="220" step="0.1" placeholder="—" /><button type="button" class="btn btn-secondary btn-small" id="mvBpmDetect" title="Find the BPM and beats from the instrumental (or the full song)">Detect</button><button type="button" class="btn btn-secondary btn-small" id="mvBpmTap" title="Tap along with the song while it plays">Tap</button><span class="mv-tempo-note" id="mvBpmNote"></span></span>
         <span class="mv-legend"><b class="sp-tag sp-A">A</b> Artist A <b class="sp-tag sp-B">B</b> Artist B <b class="sp-tag sp-AB">Both</b> together</span></div>
       <div class="vsp-wave-wrap mv-timeline"><div class="mv-strip" id="mvStrip" aria-label="Scenes"></div><canvas id="mvWave" class="vsp-wave mv-wave"></canvas><div class="frame-res" id="mvWaveMsg"></div>
         <div class="mv-lanes">
@@ -181,7 +177,7 @@
 <script src="js/render-status.js"></script>
 <script src="js/cloudinary-config.js"></script>
 <script src="js/vocal-tracks.js?v=20261216a"></script>
-<script src="js/music-video.js?v=20261216a"></script>
+<script src="js/music-video.js?v=20261216b"></script>
 <script src="js/char-sort.js?v=20261210c"></script>
 <script src="js/render-archive.js?v=20261215a"></script>
 <script src="js/file-thumb.js"></script>
