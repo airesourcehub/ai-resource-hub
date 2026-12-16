@@ -65,7 +65,7 @@
       (on("glide") && on("zoom") ? " Moves combine." : "") + "</small></div>";
   }
   var CAMS = { auto: "Auto", locked: "Locked (no move)", push: "Slow push-in", pull: "Slow pull-out", pan: "Slow pan", handheld: "Handheld" };
-  var ENGINES = { auto: "Auto", infinitetalk: "InfiniteTalk", s2v: "Wan 2.2 S2V", ltx: "LTX 2" };
+  var ENGINES = { auto: "Auto", infinitetalk: "InfiniteTalk", s2v: "Wan 2.2 S2V", ltx: "LTX-2.5" };
   var qs = new URLSearchParams(location.search);
 
   init();
@@ -74,7 +74,7 @@
     if (!user) { gate.innerHTML = 'Log in to make music videos. <a href="auth.html">Log in</a>'; gate.style.display = ""; gate.classList.add("show"); return; }
     gate.style.display = "none"; form.style.display = "";
     wire();
-    await Promise.all([loadChars(), loadTracks(), loadMVs()]);
+    await Promise.all([loadChars(), loadTracks(), loadMVs(), loadStyles()]);
     var id = qs.get("id"), tid = qs.get("track");
     if (id) openMV(id);
     else if (tid) {
@@ -99,6 +99,89 @@
       chars = ((await r.json()).characters || []).filter(function (c) { return c.handle; });
     } catch (e) { chars = []; }
   }
+  // ------------------------------------------------------------- dance styles (table dance_styles: built-in rows have user_id null)
+  var styles = [], STYLE_KEYS = ["name", "tagline", "footwork", "torso", "arms", "head", "rhythm", "sequence", "avoid", "ref_video_url"];
+  async function loadStyles() {
+    var r = await client.from("dance_styles").select("*").order("sort").order("name");
+    styles = r.data || [];
+  }
+  function styleById(id) { return styles.find(function (x) { return x.id === id; }) || null; }
+  function snapStyle(st) { var o = {}; STYLE_KEYS.forEach(function (k) { if (st[k]) o[k] = st[k]; }); return o; }
+  var FACING = { "": "Facing: auto", camera: "Facing the camera", three_quarter: "Three-quarter turn", back: "Back turned, looking over shoulder" };
+  function newCid() { return "c" + Math.random().toString(36).slice(2, 9); }
+  function castName2(m) { var c = (chars || []).find(function (x) { return x.handle === m.handle; }); return m.handle === "__orig" ? (m.desc || "Original person").slice(0, 24) : (c ? "@" + c.handle : "someone"); }
+  function styleOptions(sel) {
+    var mine = styles.filter(function (x) { return x.user_id; }), built = styles.filter(function (x) { return !x.user_id; });
+    function o(x) { return '<option value="' + x.id + '"' + (sel === x.id ? " selected" : "") + ">" + esc(x.name) + "</option>"; }
+    return '<option value="">Style: default moves</option>' + '<optgroup label="Styles">' + built.map(o).join("") + "</optgroup>" +
+      (mine.length ? '<optgroup label="My styles">' + mine.map(o).join("") + "</optgroup>" : "") + '<option value="__manage">＋ Add / edit styles…</option>';
+  }
+  function danceRow(s, m, j) {
+    var lead = m.sync ? (s.cast || []).find(function (x) { return x.cid === m.sync; }) : null;
+    var others = (s.cast || []).filter(function (x, k) { return k !== j && x.role !== "artist" && x.cid && x.sync !== m.cid; });
+    var syncSel = m.role === "artist" ? "" : '<select data-cf="sync" title="Dance in unison with another dancer: they lead, this one copies them">' +
+      '<option value="">Own moves</option>' + others.map(function (x) { return '<option value="' + x.cid + '"' + (m.sync === x.cid ? " selected" : "") + ">In unison with " + esc(castName2(x)) + " (they lead)</option>"; }).join("") + "</select>";
+    var followers = (s.cast || []).filter(function (x) { return x.sync === m.cid; });
+    return '<div class="mv-dance">' +
+      (lead ? '<span class="mv-dance-note">Copies ' + esc(castName2(lead)) + "’s style and moves</span>"
+        : '<select data-cf="style" title="Dance style">' + styleOptions(m.style || "") + "</select>" +
+          '<select data-cf="facing" title="Which way they face">' + Object.keys(FACING).map(function (k) { return '<option value="' + k + '"' + ((m.facing || "") === k ? " selected" : "") + ">" + FACING[k] + "</option>"; }).join("") + "</select>") +
+      syncSel + (followers.length ? '<span class="mv-dance-note">Leads ' + followers.map(function (x) { return esc(castName2(x)); }).join(", ") + " in unison</span>" : "") + "</div>";
+  }
+  function refreshDanceSnapshots() {
+    (mv && mv.scenes || []).forEach(function (s) {
+      (s.cast || []).forEach(function (m) {
+        if (!m.cid) m.cid = newCid();
+        if (m.style) { var st = styleById(m.style); if (st) m.dance = snapStyle(st); }
+        else delete m.dance;
+      });
+    });
+  }
+  function openStyles(editId) {
+    var dlg = $("mvStyleDlg");
+    function list() {
+      return styles.map(function (x) {
+        return '<div class="mv-sty-item"><b>' + esc(x.name) + '</b> <small>' + esc(x.tagline || "") + "</small>" +
+          (x.user_id ? '<button type="button" class="btn btn-secondary btn-small" data-sty-edit="' + x.id + '">Edit</button><button type="button" class="btn btn-secondary btn-small" data-sty-del="' + x.id + '">Delete</button>'
+            : '<button type="button" class="btn btn-secondary btn-small" data-sty-dup="' + x.id + '">Copy &amp; edit</button>') + "</div>";
+      }).join("");
+    }
+    function form(st) {
+      var F = [["name", "Name", "e.g. Pantsula footwork"], ["tagline", "Feel (3–4 words)", "e.g. Sharp • quick • township"], ["footwork", "Footwork", "steps, weight shifts, hops, kicks"],
+        ["torso", "Hips & torso", "isolations, rolls, sway, bounce"], ["arms", "Arms & hands", "gesture pathways, wrist action, hand shapes"], ["head", "Head & face", "eye-line, head moves, expression"],
+        ["rhythm", "Rhythm & energy", "e.g. slow and fluid / bouncy and upbeat"], ["sequence", "Short phrase (6–8 counts)", "start → transition → accent → finish"], ["avoid", "Avoid", "only likely mistakes, e.g. no deep squat"],
+        ["ref_video_url", "Reference clip link (optional)", "a video of this style, for exact moves later"]];
+      return '<input type="hidden" id="mvStyId" value="' + esc(st.id || "") + '" />' + F.map(function (f) {
+        var big = ["footwork", "torso", "arms", "sequence"].indexOf(f[0]) >= 0;
+        return '<label class="mv-sty-f">' + f[1] + (big ? '<textarea rows="2" data-sty="' + f[0] + '" placeholder="' + esc(f[2]) + '">' + esc(st[f[0]] || "") + "</textarea>"
+          : '<input type="text" data-sty="' + f[0] + '" placeholder="' + esc(f[2]) + '" value="' + esc(st[f[0]] || "") + '" />') + "</label>";
+      }).join("") + '<div class="output-actions"><button type="button" class="btn btn-primary btn-small" id="mvStySave">Save style</button><button type="button" class="btn btn-secondary btn-small" id="mvStyBack">Back to the list</button></div>';
+    }
+    function show(st) { $("mvStyBody").innerHTML = st ? form(st) : '<div class="output-actions"><button type="button" class="btn btn-primary btn-small" id="mvStyNew">＋ New style</button></div>' + list(); }
+    show(editId ? (styleById(editId) || {}) : null);
+    dlg.onclick = async function (e) {
+      var t = e.target;
+      if (t.id === "mvStyClose" || t === dlg) { dlg.close(); return; }
+      if (t.id === "mvStyNew") show({});
+      else if (t.id === "mvStyBack") show(null);
+      else if (t.getAttribute("data-sty-edit")) show(styleById(t.getAttribute("data-sty-edit")));
+      else if (t.getAttribute("data-sty-dup")) { var b = Object.assign({}, styleById(t.getAttribute("data-sty-dup"))); delete b.id; b.name = b.name + " (my version)"; show(b); }
+      else if (t.getAttribute("data-sty-del")) {
+        if (!confirm("Delete this style? Scenes that use it keep their copy of it.")) return;
+        await client.from("dance_styles").delete().eq("id", t.getAttribute("data-sty-del")); await loadStyles(); show(null);
+      } else if (t.id === "mvStySave") {
+        var row = {}; Array.prototype.forEach.call(dlg.querySelectorAll("[data-sty]"), function (el) { row[el.getAttribute("data-sty")] = el.value.trim(); });
+        if (!row.name) { alert("Give the style a name."); return; }
+        var id = $("mvStyId").value, u = (await client.auth.getUser()).data.user;
+        row.updated_at = new Date().toISOString();
+        var r = id ? await client.from("dance_styles").update(row).eq("id", id) : await client.from("dance_styles").insert(Object.assign({ user_id: u.id, sort: 500 }, row));
+        if (r.error) { alert("Couldn’t save: " + r.error.message); return; }
+        await loadStyles(); refreshDanceSnapshots(); save(); show(null); renderScenes();
+      }
+    };
+    if (!dlg.open) dlg.showModal();
+  }
+
   async function loadTracks() { try { tracks = await VT.list(client, true); } catch (e) { tracks = []; } fillTrackSelect(); }
   async function loadMVs() {
     var r = await client.from("music_videos").select("id,title,track_id,status,final_url,updated_at").order("updated_at", { ascending: false });
@@ -154,7 +237,8 @@
     renderFinal(); renderScenes();
     buf = null; peaks = null; hp = null;
     if (track) {
-      try { buf = await VT.decode(VT.abs(track.preview_url)); peaks = VT.peaks(buf, 1400); hp = VT.hiPeaks(buf, 0.004); drawWave(); renderStrip(); loadExtras(); }
+      try { buf = await VT.decode(VT.abs(track.preview_url)); peaks = VT.peaks(buf, 1400); hp = VT.hiPeaks(buf, 0.004); drawWave(); renderStrip(); loadExtras(); bpmUI();
+        if (!track.bpm && (track.instrumental_url || track.song_url || track.raw_url)) detectBpm(true); }
       catch (e) { $("mvWaveMsg").textContent = "Couldn’t load the audio from your GPU. Is the render PC on?"; }
     }
     if (sceneIdx >= 0 && !isNaN(sceneIdx)) { var c = document.querySelector('.mv-scene[data-i="' + sceneIdx + '"]'); if (c) { c.classList.add("is-flash"); c.scrollIntoView({ block: "center", behavior: "smooth" }); } }
@@ -228,6 +312,7 @@
         '<label><input type="checkbox" data-who="B"' + (w.indexOf("B") >= 0 ? " checked" : "") + (hasB ? "" : " disabled") + " /> B " + esc(hasB ? castName(artist("B")) : "") + "</label></span>" +
         '<button type="button" class="btn btn-secondary btn-small" data-act="cast-start">+ Cast this scene (artists, dancers, extras)</button></div></div>';
     }
+    (s.cast || []).forEach(function (m) { if (!m.cid) m.cid = newCid(); });
     var rows = (s.cast || []).map(function (m, j) {
       var t = charThumb(m.handle);
       return '<div class="mv-cast-row" data-ci="' + j + '"><span class="mv-art-thumb' + (t ? "" : " is-empty") + '"' + (t ? ' style="background-image:url(\'' + esc(t) + '\')"' : "") + "></span>" +
@@ -235,11 +320,13 @@
         '<select data-cf="role">' + Object.keys(ROLES).map(function (r) { return '<option value="' + r + '"' + (m.role === r ? " selected" : "") + ">" + ROLES[r] + "</option>"; }).join("") + "</select>" +
         (m.role === "artist" ? '<select data-cf="sings" title="Which lyric marks this person sings">' + ["A", "B"].map(function (k) { return '<option value="' + k + '"' + ((m.sings || "A") === k ? " selected" : "") + ">Sings " + k + "</option>"; }).join("") + "</select>" : "") +
         '<button type="button" class="mv-cast-del" data-act="cast-del" aria-label="Remove">✕</button>' +
-        (m.handle === "__orig" ? '<input type="text" data-cf="desc" maxlength="300" placeholder="Describe them: look, hair, outfit" value="' + esc(m.desc || "") + '" />' : "") + "</div>";
+        (m.handle === "__orig" ? '<input type="text" data-cf="desc" maxlength="300" placeholder="Describe them: look, hair, outfit" value="' + esc(m.desc || "") + '" />' : "") +
+        danceRow(s, m, j) + "</div>";
     }).join("");
     return '<div class="mv-cast"><span class="vs-label">Cast <small>(' + (s.cast || []).length + ")</small></span>" + (rows || '<p class="frame-res" style="margin:0;">Nobody in this scene yet.</p>') +
       '<div class="mv-cast-act"><button type="button" class="btn btn-secondary btn-small" data-act="cast-add">+ Add person</button>' +
-      (i > 0 ? '<button type="button" class="btn btn-secondary btn-small" data-act="cast-copy">Same cast as scene ' + i + "</button>" : "") + "</div></div>";
+      (i > 0 ? '<button type="button" class="btn btn-secondary btn-small" data-act="cast-copy">Same cast as scene ' + i + "</button>" : "") +
+      '<button type="button" class="btn btn-secondary btn-small" data-act="styles">Dance styles…</button>' + "</div></div>";
   }
 
   // ------------------------------------------------------------- scene frames: the strip over the waveform + each scene's preview
@@ -249,7 +336,7 @@
     return R.still_url ? VT.abs(R.still_url) : (s.frame_url || "");
   }
   // ------------------------------------------------------------- live progress (percentage + time remaining) and takes
-  var ENG_LABEL = { infinitetalk: "InfiniteTalk (Wan 2.1 14B)", s2v: "Wan 2.2 S2V 14B", ltx: "LTX 2", wan22: "Wan 2.2 I2V (b-roll)" };
+  var ENG_LABEL = { infinitetalk: "InfiniteTalk (Wan 2.1 14B)", s2v: "Wan 2.2 S2V 14B", ltx: "LTX-2.5", ltx23: "LTX-2.3", wan22: "Wan 2.2 I2V (b-roll)" };
   function fmtLeft(sec) {
     sec = Math.max(0, Math.round(sec));
     if (sec < 5) return "almost done";
@@ -343,8 +430,34 @@
     mv.scenes.slice(0, -1).forEach(function (s, k) { var x = r.left + s.end / totalDur() * r.width, dd = Math.abs(x - clientX); if (dd < bd) { bd = dd; best = k; } });
     return best;
   }
-  function snapT(t, free) {          // land a cut between two words, not inside one
-    if (free || !track || !track.lyrics || !track.lyrics.words) return t;
+  // ------------------------------------------------------------- tempo: BPM, beat grid, snapping
+  function curBpm() { var o = (mv && mv.output) || {}; return +o.bpm || +(track && track.bpm) || 0; }
+  function beatTimes() {
+    var bpm = curBpm(); if (!bpm || !buf) return [];
+    var dur = buf.duration, P = 60 / bpm, out = [];
+    var tb = track && track.beats && track.beats.length && !(+((mv.output || {}).bpm)) ? track.beats.filter(function (x) { return x >= 0 && x <= dur; }) : null;
+    if (tb && tb.length > 4) {                  // tracked beats, with the grid carried on before the first / after the last one
+      for (var t = tb[0] - P; t >= 0; t -= P) out.unshift(t);
+      out = out.concat(tb);
+      for (var u = tb[tb.length - 1] + P; u <= dur; u += P) out.push(u);
+      return out;
+    }
+    var b0 = +((mv.output || {}).beat0 != null ? mv.output.beat0 : (track && track.beat0) || 0) % P;
+    for (var k = b0; k <= dur; k += P) out.push(k);
+    return out;
+  }
+  function snapMode() { try { return localStorage.getItem("airh-mv-snap") || "words"; } catch (e) { return "words"; } }
+  function snapT(t, free) {          // land a cut between two words (or on a beat / bar), not inside one
+    if (free) return t;
+    var mode = snapMode();
+    if (mode === "off") return t;
+    if (mode === "beats" || mode === "bars") {
+      var bt = beatTimes(), first = (track && track.beats && track.beats[0]) || bt[0] || 0, P = 60 / (curBpm() || 120);
+      if (mode === "bars") bt = bt.filter(function (x) { return Math.round((x - first) / P) % 4 === 0; });
+      var best = t, bd = 1e9; bt.forEach(function (x) { if (Math.abs(x - t) < bd) { bd = Math.abs(x - t); best = x; } });
+      return bd < 2.5 ? best : t;
+    }
+    if (!track || !track.lyrics || !track.lyrics.words) return t;
     var ws = track.lyrics.words, best = t, bd = 0.3;
     for (var k = 0; k < ws.length; k++) {
       if (t > ws[k].s && t < ws[k].e) { var g = t - ws[k].s < ws[k].e - t ? ws[k].s : ws[k].e; if (Math.abs(g - t) < bd) { bd = Math.abs(g - t); best = g; } }
@@ -548,6 +661,7 @@
       var r = await fetch(VT.base() + "/vocal-tracks/" + track.id + "/instrumental", { method: "POST", headers: { Authorization: "Bearer " + await token() }, body: fd });
       var d = await r.json(); if (!r.ok) throw new Error(d.detail || "HTTP " + r.status);
       track.instrumental_url = d.instrumental_url; track.inst_offset = d.offset;
+      if (d.tempo) { track.bpm = d.tempo.bpm; track.beat0 = d.tempo.beat0; track.beats = d.tempo.beats; track.bpm_source = d.tempo.source; bpmUI(); }
       status("Instrumental added (" + d.how + "). Press Play to hear the full song.", "success");
       instOpen = true; loadExtras();
     } catch (e) { $("mvInstInfo").textContent = "Couldn\u2019t add it: " + e.message; }
@@ -559,7 +673,42 @@
     VT.draw($("mvWave"), peaks, { dur: buf.duration, bounds: VT.boundsFrom(mv.scenes), sel: mv._sel, hp: hp,
       words: track && track.lyrics ? track.lyrics.words : null, view: { start: 0, span: buf.duration },
       playhead: player.playing ? player.position() : null });
+    drawBeats();
   }
+  function drawBeats() {
+    var cv = $("mvWave"), bt = beatTimes(); if (!cv || !bt.length || !buf) return;
+    var g = cv.getContext("2d"), W = cv.width, H = cv.height, first = (track && track.beats && track.beats[0]) || bt[0], P = 60 / curBpm();
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+    bt.forEach(function (t) {
+      var bar = Math.round((t - first) / P) % 4 === 0, x = Math.round(t / buf.duration * W) + 0.5;
+      g.strokeStyle = bar ? "rgba(255,160,60,.55)" : "rgba(255,160,60,.18)"; g.lineWidth = bar ? 1.5 : 1;
+      g.beginPath(); g.moveTo(x, bar ? 0 : H * 0.78); g.lineTo(x, H); g.stroke();
+    });
+    g.restore();
+  }
+  function bpmUI() {
+    var o = (mv && mv.output) || {}, el = $("mvBpm"); if (!el) return;
+    if (document.activeElement !== el) el.value = o.bpm ? o.bpm : (track && track.bpm ? track.bpm : "");
+    var src = o.bpm ? "Set by you" + (track && track.bpm ? " (detected: " + track.bpm + " BPM from the " + (track.bpm_source || "music") + ")" : "")
+      : track && track.bpm ? "Detected from the " + (track.bpm_source || "music") + ": " + (track.beats ? track.beats.length + " beats tracked. " : "") + "Orange lines on the waveform are the beats (bright = every 4th)."
+      : "Needs the instrumental or the full song: the beat can't be found from vocals alone. Or type it, or tap it.";
+    $("mvBpmNote").textContent = src;
+    $("mvSnap").value = snapMode();
+  }
+  async function detectBpm(quiet) {
+    if (!track) return;
+    $("mvBpmNote").textContent = "Finding the beat…";
+    try {
+      var r = await fetch(VT.base() + "/vocal-tracks/" + track.id + "/bpm", { method: "POST", headers: { Authorization: "Bearer " + await token() } });
+      var d = await r.json(); if (!r.ok) throw new Error(d.detail || "HTTP " + r.status);
+      track.bpm = d.bpm; track.beat0 = d.beat0; track.beats = d.beats; track.bpm_source = d.source;
+      if (!track.instrumental_url && d.source === "instrumental") { track.instrumental_url = "/files/" + track.id + "/instrumental.mp3"; track.inst_offset = 0; loadExtras(); }
+      mv.output = Object.assign({}, mv.output); delete mv.output.bpm; save();
+      if (!quiet) status("Tempo: " + d.bpm + " BPM (from the " + d.source + ").", "success");
+    } catch (e) { if (!quiet) status("Couldn’t find the beat: " + e.message, "error"); }
+    bpmUI(); drawWave();
+  }
+  var taps = [];
 
   // ------------------------------------------------------------- scenes
   function sceneWords(s) {
@@ -777,6 +926,7 @@
       var r = await fetch(VT.base() + "/vocal-tracks/" + track.id + "/song", { method: "POST", headers: { Authorization: "Bearer " + await token() }, body: fd });
       if (!r.ok) { var t = ""; try { t = (await r.json()).detail; } catch (e) {} throw new Error(t || "HTTP " + r.status); }
       var d = await r.json(); track.song_url = d.song_url; track.song_offset = d.offset; renderSong();
+      if (d.tempo) { track.bpm = d.tempo.bpm; track.beat0 = d.tempo.beat0; track.beats = d.tempo.beats; track.bpm_source = d.tempo.source; bpmUI(); drawWave(); }
     } catch (e) { $("mvSongInfo").textContent = "Couldn’t add the song: " + e.message; }
   }
 
@@ -863,6 +1013,7 @@
   function save(soon) { if (!mv) return; histSoon(); $("mvSaved").textContent = "Saving…"; clearTimeout(saveT); saveT = setTimeout(saveNow, soon ? 900 : 300); }
   async function saveNow() {
     clearTimeout(saveT); if (!mv) return;
+    refreshDanceSnapshots();
     var body = { title: mv.title, format: mv.format, engine: mv.engine, master_prompt: mv.master_prompt || "",
       artists: mv.artists, cast_mode: mv.cast_mode || "main", output: mv.output || {}, scenes: mv.scenes.map(function (s) { var c = Object.assign({}, s); delete c._open; return c; }), updated_at: new Date().toISOString() };
     if (mv._rendersDirty) { body.renders = mv.renders; mv._rendersDirty = false; }
@@ -947,6 +1098,24 @@
       await client.from("vocal_tracks").update({ inst_offset: track.inst_offset }).eq("id", track.id);
     });
     window.addEventListener("resize", drawInst);
+    $("mvBpm").addEventListener("change", function () {
+      var v = Math.round((+this.value || 0) * 10) / 10; mv.output = Object.assign({}, mv.output);
+      if (v >= 40 && v <= 220 && v !== +(track && track.bpm)) mv.output.bpm = v; else delete mv.output.bpm;
+      save(); bpmUI(); drawWave();
+    });
+    $("mvBpmDetect").addEventListener("click", function () { detectBpm(false); });
+    $("mvBpmTap").addEventListener("click", function () {
+      var now = performance.now(); if (taps.length && now - taps[taps.length - 1] > 2000) taps = []; taps.push(now);
+      if (taps.length >= 4) {
+        var d = []; for (var k = 1; k < taps.length; k++) d.push(taps[k] - taps[k - 1]);
+        d.sort(function (a, b) { return a - b; }); var bpm = Math.round(600000 / d[Math.floor(d.length / 2)]) / 10;
+        $("mvBpm").value = bpm; mv.output = Object.assign({}, mv.output, { bpm: bpm });
+        var pos = player.playing ? player.position() : null;
+        if (pos != null) mv.output.beat0 = ((pos - 0.08) % (60 / bpm) + 60 / bpm) % (60 / bpm);   // last tap = a beat
+        save(); bpmUI(); drawWave();
+      } else $("mvBpmNote").textContent = "Keep tapping on the beat… (" + taps.length + ")";
+    });
+    $("mvSnap").addEventListener("change", function () { try { localStorage.setItem("airh-mv-snap", this.value); } catch (e) {} });
     $("mvRes").addEventListener("change", function () { mv.output = Object.assign({}, mv.output, { res: this.value }); $("mvResCustom").hidden = this.value !== "custom"; save(); });
     $("mvResCustom").addEventListener("input", function () { mv.output = Object.assign({}, mv.output, { custom: this.value.trim() }); save(true); });
     $("mvExpRes").addEventListener("change", function () { mv.output = Object.assign({}, mv.output, { export_res: this.value }); save(); });
@@ -1024,7 +1193,11 @@
       }
       else if (e.target.hasAttribute("data-cf")) {
         var row = e.target.closest(".mv-cast-row"), m = s.cast[+row.getAttribute("data-ci")], cf = e.target.getAttribute("data-cf");
+        if (cf === "style" && e.target.value === "__manage") { e.target.value = m.style || ""; openStyles(); return; }
         m[cf] = e.target.value;
+        if (cf === "style") { var st = styleById(m.style); if (st) m.dance = snapStyle(st); else { delete m.style; delete m.dance; } }
+        if (cf === "sync" && !m.sync) delete m.sync;
+        if (cf === "role" && m.role === "artist") { delete m.sync; s.cast.forEach(function (x) { if (x.sync === m.cid) delete x.sync; }); }
         if (cf === "role" && m.role === "artist") m.sings = singers(s).A && !singers(s).B ? "B" : "A";
         if (cf === "role" && m.role !== "artist") delete m.sings;
         save(cf === "desc"); if (cf !== "desc") after(i);
@@ -1076,8 +1249,9 @@
       else if (act === "play") { if (!buf) return; if (player.playing) player.stop(); else { mv._sel = i; player.play(buf, s.start, s.end); } }
       else if (act === "cast-start") { startSceneCast(); var c0 = mv.scenes[i]; c0.cast = c0.cast || []; c0.cast.push({ handle: "", role: c0.cast.length ? "dancer" : "artist", sings: c0.cast.length ? undefined : "A" }); save(); after(i); }
       else if (act === "cast-add") { s.cast = s.cast || []; s.cast.push(s.cast.some(function (m) { return m.role === "artist"; }) ? { handle: "", role: "dancer" } : { handle: "", role: "artist", sings: "A" }); save(); after(i); }
-      else if (act === "cast-del") { s.cast.splice(+e.target.closest(".mv-cast-row").getAttribute("data-ci"), 1); save(); after(i); }
+      else if (act === "cast-del") { var gone = s.cast.splice(+e.target.closest(".mv-cast-row").getAttribute("data-ci"), 1)[0]; s.cast.forEach(function (x) { if (gone && x.sync === gone.cid) delete x.sync; }); save(); after(i); }
       else if (act === "cast-copy") { s.cast = JSON.parse(JSON.stringify(mv.scenes[i - 1].cast || [])); save(); after(i); }
+      else if (act === "styles") { openStyles(); }
       else if (act === "genset") genSet(i, (card.querySelector(".mv-gen-q") || {}).value || "");
       else if (act === "noframe") { delete s.frame_url; save(); after(i); }
       else if (act === "still") render(String(i), "still", false);

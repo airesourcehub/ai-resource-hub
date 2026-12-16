@@ -10,7 +10,7 @@
     var ss = s.toFixed(dec == null ? 1 : dec); if (s < 10) ss = "0" + ss;
     return m + ":" + ss;
   };
-  VT.COLS = "id,title,mode,strength,status,error,duration,wav_url,preview_url,raw_url,split_len,splits,lyrics,lyrics_status,song_url,song_offset,created_at,updated_at";
+  VT.COLS = "id,title,mode,strength,status,error,duration,wav_url,preview_url,raw_url,split_len,splits,lyrics,lyrics_status,song_url,song_offset,instrumental_url,inst_offset,bpm,beat0,beats,bpm_source,created_at,updated_at";
   VT.list = async function (client, doneOnly) {
     var q = client.from("vocal_tracks").select(VT.COLS).order("created_at", { ascending: false });
     if (doneOnly) q = q.eq("status", "done");

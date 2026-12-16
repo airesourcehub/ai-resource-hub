@@ -187,3 +187,22 @@
 .mv-cam-grid label > span { display: inline-flex; gap: 4px; flex-wrap: wrap; }
 .mv-cam-grid select { width: auto; padding: 4px 6px; }
 .mv-cam-note { display: block; margin-top: 4px; color: var(--color-text-muted); }
+
+/* ---- dance style per cast member */
+.mv-dance { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 4px 0 2px 54px; }
+.mv-dance select { width: auto; max-width: 260px; padding: 3px 6px; font-size: .8rem; }
+.mv-dance-note { font-size: .78rem; color: var(--color-text-muted); }
+.mv-sty-dlg { width: min(720px, 94vw); max-height: 86vh; border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-surface); color: var(--color-text); padding: 14px 16px; }
+.mv-sty-dlg::backdrop { background: rgba(0,0,0,.55); }
+.mv-sty-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.mv-sty-head small { color: var(--color-text-muted); flex: 1; }
+.mv-sty-item { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--color-border); font-size: .86rem; }
+.mv-sty-item small { color: var(--color-text-muted); flex: 1; }
+.mv-sty-f { display: flex; flex-direction: column; gap: 3px; font-size: .8rem; margin-bottom: 8px; }
+.mv-sty-f textarea, .mv-sty-f input { width: 100%; }
+
+/* ---- tempo */
+.mv-bpm-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.mv-bpm-row input { width: 90px; }
+.mv-snap { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; color: var(--color-text-muted); margin-right: 8px; }
+.mv-snap select { width: auto; padding: 2px 6px; font-size: .8rem; }
