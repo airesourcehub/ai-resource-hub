@@ -150,3 +150,40 @@
 .mv-take-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; color: var(--color-text-muted); }
 .mv-take-pick { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-weight: 600; }
 .mv-take-pick select { flex: 1; min-width: 0; padding: 4px 8px; font-size: .8rem; }
+
+/* ---- vocal / instrumental lanes */
+.mv-lanes { margin-top: 8px; border: 1px solid var(--color-border); border-radius: 12px; overflow: hidden; }
+.mv-lane { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 7px 10px; font-size: .82rem; }
+.mv-lane + .mv-lane { border-top: 1px solid var(--color-border); }
+.mv-lane-name { font-weight: 600; min-width: 84px; }
+.mv-lane-note { color: var(--color-text-muted); flex: 1 1 220px; }
+.mv-seg { display: inline-flex; border: 1px solid var(--color-border); border-radius: 999px; overflow: hidden; }
+.mv-seg button { border: 0; background: transparent; color: var(--color-text); font: inherit; font-size: .8rem; padding: 3px 12px; cursor: pointer; }
+.mv-seg button.is-on { background: var(--color-accent, #7c5cff); color: #fff; }
+.mv-seg button:disabled { opacity: .4; cursor: not-allowed; }
+.mv-mute { width: 26px; height: 24px; border-radius: 6px; border: 1px solid var(--color-border); background: transparent; color: var(--color-text); font: inherit; font-size: .74rem; font-weight: 700; cursor: pointer; }
+.mv-mute.is-on { background: #e5484d; border-color: #e5484d; color: #fff; }
+.mv-mute:disabled { opacity: .4; }
+.mv-lane input[type=range] { width: 90px; }
+.mv-caret { border: 0; background: transparent; color: var(--color-text); font-size: .9rem; cursor: pointer; width: 18px; padding: 0; }
+.mv-caret:disabled { opacity: .35; }
+.mv-inst-info { color: var(--color-text-muted); }
+.mv-inst-up { cursor: pointer; }
+.mv-nudge { display: inline-flex; align-items: center; gap: 4px; color: var(--color-text-muted); }
+.mv-nudge input { width: 70px; padding: 2px 6px; }
+.mv-inst-bar { flex: 1 0 100%; background: var(--color-surface-2); border-radius: 4px; }
+.mv-inst-wave { display: block; width: 100%; height: 8px; }
+
+/* ---- output + export */
+#mvResCustom { margin-top: 6px; max-width: 160px; }
+.mv-export { display: flex; flex-direction: column; gap: 6px; font-size: .84rem; }
+.mv-exp-row { display: flex; align-items: center; gap: 8px; }
+.mv-exp-row select { width: auto; padding: 4px 8px; }
+
+/* ---- per-scene camera move */
+.mv-cam { margin-top: 8px; padding: 8px 10px; border: 1px dashed var(--color-border); border-radius: 10px; font-size: .84rem; }
+.mv-cam-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 6px 14px; margin-top: 4px; }
+.mv-cam-grid label { display: flex; align-items: center; gap: 8px; }
+.mv-cam-grid label > span { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.mv-cam-grid select { width: auto; padding: 4px 6px; }
+.mv-cam-note { display: block; margin-top: 4px; color: var(--color-text-muted); }

@@ -22,7 +22,7 @@
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/video.css" />
 <link rel="stylesheet" href="css/vocal-splitter.css?v=20261215d" />
-<link rel="stylesheet" href="css/music-video.css?v=20261215m" />
+<link rel="stylesheet" href="css/music-video.css?v=20261215o" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
 <style>.lip-chars-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.lip-char{display:flex;align-items:center;gap:8px;padding:5px 12px 5px 5px;border-radius:999px;border:1px solid var(--color-border);background:none;color:inherit;font:inherit;cursor:pointer}.lip-char img{width:30px;height:30px;border-radius:50%;object-fit:cover}.lip-char.is-on{border-color:var(--color-accent);background:var(--color-accent-soft)}</style>
@@ -87,10 +87,19 @@
             <p class="frame-res" style="margin:6px 0 0;">The request includes every scene's lyrics, who's in it and where, so the AI writes prompts that match the song.</p></div>
           <div class="field"><label for="mvEngine">Lip sync engine <small>(scenes on Auto)</small></label>
             <select id="mvEngine"><option value="infinitetalk">InfiniteTalk — tightest lips, duets</option><option value="s2v">Wan 2.2 S2V — body moves to the music</option><option value="ltx">LTX 2 — fast, 720p (solo only)</option></select></div>
+          <div class="field"><label for="mvRes">Resolution <small>(every scene, unless a scene picks its own)</small></label>
+            <select id="mvRes"><option value="480p">480p — fastest</option><option value="720p">720p</option><option value="1080p">1080p — upscaled with SeedVR2</option><option value="4k">4K — upscaled with SeedVR2 (slowest)</option><option value="custom">Custom size…</option></select>
+            <input type="text" id="mvResCustom" placeholder="e.g. 2560x1440" maxlength="11" hidden />
+            <p class="frame-res" style="margin:6px 0 0;">The models draw at 480–720p. 1080p and 4K add real detail with SeedVR2 on your GPU, so each scene takes longer.</p></div>
+          <div class="field mv-export"><span class="vs-label">Export</span>
+            <label class="mv-exp-row">Size <select id="mvExpRes"><option value="">Same as the resolution above</option><option value="720p">720p</option><option value="1080p">1080p</option><option value="4k">4K</option><option value="custom">Custom (as above)</option></select></label>
+            <label class="mv-exp-row">Sound <select id="mvExpAudio"><option value="auto">Best available</option><option value="song">Full song</option><option value="mix">Vocal (wet) + instrumental</option><option value="vocal">Vocal only (wet)</option></select></label>
+            <label class="vsp-check"><input type="checkbox" id="mvExpUp" checked /> Upscale scenes made smaller than the export (SeedVR2, kept for next time)</label></div>
           <div class="output-actions mv-actions">
             <button class="btn btn-secondary" id="mvFirstFrames" type="button">Make all first frames</button>
-            <button class="btn btn-primary" id="mvRenderAll" type="button">Render all scenes + final video</button>
-            <button class="btn btn-secondary" id="mvBuildFinal" type="button">Rebuild final video only</button>
+            <button class="btn btn-primary" id="mvRenderAll" type="button">Render all scenes + export</button>
+            <button class="btn btn-secondary" id="mvRenderRest" type="button" hidden>Render remaining scenes</button>
+            <button class="btn btn-primary" id="mvExport" type="button" hidden>Export video</button>
           </div>
           <div class="form-status" id="mvStatus"></div>
           <div class="blend-progress" id="mvProg" style="display:none;"><div class="blend-progress-bar"><span id="mvProgFill"></span></div><p class="blend-progress-label" id="mvProgLabel"></p></div>
@@ -108,11 +117,23 @@
     <div class="mv-view" id="mvView" hidden>
       <div class="vsp-head"><h2 class="vsp-name mv-title" id="mvHeadTitle"></h2><a class="vsp-meta" id="mvTrackLink" href="vocal-splitter.html"></a><span class="vsp-saved" id="mvSaved"></span>
         <button type="button" class="btn btn-secondary btn-small" id="mvResplit" title="Rebuild the scene list from the track's pieces">Re-split from track</button></div>
-      <div class="mv-final" id="mvFinalWrap" hidden><video id="mvFinalVideo" controls playsinline preload="metadata"></video><div class="output-actions"><a class="btn btn-primary btn-small" id="mvFinalDl" download>Download music video</a></div></div>
+      <div class="mv-final" id="mvFinalWrap" hidden><video id="mvFinalVideo" controls playsinline preload="metadata"></video><p class="frame-res" id="mvFinalInfo"></p><div class="output-actions"><a class="btn btn-primary btn-small" id="mvFinalDl" download>Download music video</a></div></div>
       <div class="vsp-transport"><button type="button" class="btn btn-primary btn-small" id="mvPlay">▶ Play</button><span class="vsp-time" id="mvTime"></span>
         <span class="mv-hist mv-hist-tl" title="Undo / redo timeline changes only (adding, removing and moving cuts)"><button type="button" id="mvTlUndo" aria-label="Undo timeline change" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button type="button" id="mvTlRedo" aria-label="Redo timeline change" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button></span>
         <span class="mv-legend"><b class="sp-tag sp-A">A</b> Artist A <b class="sp-tag sp-B">B</b> Artist B <b class="sp-tag sp-AB">Both</b> together</span></div>
-      <div class="vsp-wave-wrap mv-timeline"><div class="mv-strip" id="mvStrip" aria-label="Scenes"></div><canvas id="mvWave" class="vsp-wave mv-wave"></canvas><div class="frame-res" id="mvWaveMsg"></div></div>
+      <div class="vsp-wave-wrap mv-timeline"><div class="mv-strip" id="mvStrip" aria-label="Scenes"></div><canvas id="mvWave" class="vsp-wave mv-wave"></canvas><div class="frame-res" id="mvWaveMsg"></div>
+        <div class="mv-lanes">
+          <div class="mv-lane"><span class="mv-lane-name">Vocals</span>
+            <span class="mv-seg" role="group" aria-label="Which vocal you hear"><button type="button" data-vox="dry" class="is-on">Dry</button><button type="button" data-vox="wet">Wet</button></span>
+            <button type="button" class="mv-mute" id="mvVoxMute" title="Mute the vocals">M</button><input type="range" id="mvVoxVol" min="0" max="1.5" step="0.05" value="1" aria-label="Vocal volume" />
+            <small class="mv-lane-note">You hear the wet vocal if you pick it; the lip sync always uses the dry one.</small></div>
+          <div class="mv-lane mv-lane-inst"><button type="button" class="mv-caret" id="mvInstToggle" aria-label="Show the instrumental waveform">▸</button><span class="mv-lane-name">Instrumental</span>
+            <span class="mv-inst-info" id="mvInstInfo">None yet</span>
+            <label class="btn btn-secondary btn-small mv-inst-up">Upload instrumental<input type="file" id="mvInstFile" accept="audio/*,.wav,.mp3,.m4a,.flac" hidden /></label>
+            <button type="button" class="mv-mute" id="mvInstMute" title="Mute the instrumental">M</button><input type="range" id="mvInstVol" min="0" max="1.5" step="0.05" value="0.85" aria-label="Instrumental volume" />
+            <label class="mv-nudge" title="Move the instrumental earlier (−) or later (+) against the vocals">Line-up <input type="number" id="mvInstNudge" step="0.01" value="0" /> s</label>
+            <div class="mv-inst-bar" id="mvInstBar"><canvas id="mvInstWave" class="mv-inst-wave"></canvas></div></div>
+        </div></div>
       <div class="info-banner mv-lyr-banner" id="mvLyrBanner" hidden>No lyrics on this track yet. Lyrics let you mark who sings what and make the scene prompts match the song.
         <button type="button" class="btn btn-primary btn-small" id="mvTranscribe">Transcribe vocals</button> <a href="vocal-splitter.html" class="btn btn-secondary btn-small">or paste lyrics in Vocal Splitter</a></div>
       <p class="frame-res mv-edit-tip"><b>Scenes:</b> double-click the waveform (or a tile) to add a cut · double-click a cut to remove it · drag a cut on the waveform, or the handle between two tiles, to move it. Cuts land between words; hold Shift to place them freely.</p>
@@ -150,7 +171,7 @@
 <script src="js/render-status.js"></script>
 <script src="js/cloudinary-config.js"></script>
 <script src="js/vocal-tracks.js?v=20261215d"></script>
-<script src="js/music-video.js?v=20261215n"></script>
+<script src="js/music-video.js?v=20261215o"></script>
 <script src="js/char-sort.js?v=20261210c"></script>
 <script src="js/render-archive.js?v=20261215a"></script>
 <script src="js/file-thumb.js"></script>

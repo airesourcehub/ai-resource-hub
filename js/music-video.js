@@ -9,9 +9,61 @@
   var gate = $("mvGate"), form = $("mvForm"); if (!gate || !form) return;
   var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   var user = null, tracks = [], chars = [], mvs = [], mv = null, track = null;
-  var buf = null, peaks = null, hp = null, player = new VT.Player(), saveT = null, lyrT = null, pollT = null, rowPollT = null;
+  var buf = null, peaks = null, hp = null, saveT = null, lyrT = null, pollT = null, rowPollT = null;
+  // ---- playback: the dry or wet vocal + the instrumental, each with its own level (the lip sync always uses the dry vocal)
+  var bufWet = null, bufInst = null, instOpen = false;
+  var mixSet = { vox: "dry", voxMute: false, instMute: false, voxVol: 1, instVol: 0.85 };
+  try { Object.assign(mixSet, JSON.parse(localStorage.getItem("airh-mv-mix") || "{}")); } catch (e) {}
+  function Mixer() {
+    var nodes = [], t0 = 0, from = 0, to = 0, endT = null, self = this;
+    this.playing = false; this.onend = null;
+    this.play = function (_b, a, b) {
+      self.stop(true); if (!buf) return;
+      var c = VT.ctx(); if (c.state === "suspended") c.resume();
+      from = Math.max(0, a || 0); to = b != null ? Math.min(buf.duration, b) : buf.duration;
+      var len = Math.max(0.01, to - from), when = c.currentTime + 0.03;
+      var vb = mixSet.vox === "wet" && bufWet ? bufWet : buf;
+      function lane(bf, offset, vol, mute) {
+        if (!bf || mute) return;
+        var g = c.createGain(); g.gain.value = vol; g.connect(c.destination);
+        var n = c.createBufferSource(); n.buffer = bf; n.connect(g);
+        var pos = from + offset, delay = 0, dur = len;
+        if (pos < 0) { delay = -pos; dur -= delay; pos = 0; }
+        if (dur <= 0 || pos >= bf.duration) return;
+        n.start(when + delay, pos, dur); nodes.push(n);
+      }
+      lane(vb, 0, mixSet.voxVol, mixSet.voxMute);
+      lane(bufInst, (track && track.inst_offset) || 0, mixSet.instVol, mixSet.instMute);
+      t0 = when; self.playing = true;
+      endT = setTimeout(function () { if (self.playing) { self.stop(true); if (self.onend) self.onend(); } }, (len + 0.05) * 1000);
+    };
+    this.stop = function (quiet) {
+      clearTimeout(endT); nodes.forEach(function (n) { try { n.stop(); } catch (e) {} }); nodes = [];
+      var was = self.playing; self.playing = false; if (!quiet && was && self.onend) self.onend();
+    };
+    this.position = function () { return self.playing ? Math.min(to, from + Math.max(0, VT.ctx().currentTime - t0)) : null; };
+  }
+  var player = new Mixer();
   var SP = ["", "A", "B", "AB"], SPN = { A: "Artist A", B: "Artist B", AB: "Both" };
   var SHOTS = { performance: "Performance (lip sync)", closeup: "Close-up (lip sync)", wide: "Wide shot (lip sync)", broll: "B-roll (no lip sync)" };
+  var SPEEDS = [["superslow", "Super slow"], ["slow", "Slow"], ["medium", "Medium"], ["fast", "Fast"]];
+  function opts(list, val) { return list.map(function (o) { return '<option value="' + o[0] + '"' + (String(val) === String(o[0]) ? " selected" : "") + ">" + o[1] + "</option>"; }).join(""); }
+  var LEGACY_CAM = { push: { trick: "push" }, pull: { trick: "pull" }, handheld: { trick: "handheld" }, pan: { glide: "right", glide_speed: "slow" } };
+  function camHtml(s) {
+    var c = s.cam || LEGACY_CAM[s.camera] || {}, on = function (k) { return c[k] && c[k] !== "none"; };
+    var post = on("glide") || on("zoom") || on("rotate") || (on("trick") && !/^orbit/.test(c.trick));
+    return '<div class="mv-cam"><span class="vs-label">Camera move</span><div class="mv-cam-grid">' +
+      '<label>Glide <span><select data-cam="glide">' + opts([["none", "None"], ["down", "Top → bottom"], ["up", "Bottom → top"], ["right", "Left → right"], ["left", "Right → left"]], c.glide || "none") + "</select>" +
+      (on("glide") ? '<select data-cam="glide_speed">' + opts(SPEEDS, c.glide_speed || "slow") + "</select>" : "") + "</span></label>" +
+      '<label>Zoom <span><select data-cam="zoom">' + opts([["none", "None"], ["in", "Zoom in"], ["out", "Zoom out"]], c.zoom || "none") + "</select>" +
+      (on("zoom") ? '<select data-cam="zoom_speed">' + opts(SPEEDS, c.zoom_speed || "slow") + "</select>" : "") + "</span></label>" +
+      '<label>Rotate <span><select data-cam="rotate">' + opts([["none", "None"], ["left", "Left"], ["right", "Right"]], c.rotate || "none") + "</select>" +
+      (on("rotate") ? '<select data-cam="degrees">' + opts([[15, "15°"], [45, "45°"], [90, "90°"], [180, "180°"], [360, "360°"]], c.degrees || 45) + "</select>" +
+        '<select data-cam="rotate_speed">' + opts(SPEEDS, c.rotate_speed || "slow") + "</select>" : "") + "</span></label>" +
+      '<label>Effect <span><select data-cam="trick">' + opts([["none", "None"], ["push", "Push-in"], ["pull", "Pull-out"], ["crane", "Crane-up reveal"], ["whip", "Whip pan"], ["crash", "Crash zoom"], ["handheld", "Handheld"], ["dolly", "Dolly zoom (vertigo)"], ["orbit_left", "Orbit left (AI)"], ["orbit_right", "Orbit right (AI)"]], c.trick || "none") + "</select></span></label>" +
+      '</div><small class="mv-cam-note">' + (post ? "Done exactly on the finished clip, so the move is smooth and at the speed you pick." : /^orbit/.test(c.trick || "") ? "An orbit needs new angles, so the video model makes it — results vary." : "No move: the camera stays still (the video model is told to hold it).") +
+      (on("glide") && on("zoom") ? " Moves combine." : "") + "</small></div>";
+  }
   var CAMS = { auto: "Auto", locked: "Locked (no move)", push: "Slow push-in", pull: "Slow pull-out", pan: "Slow pan", handheld: "Handheld" };
   var ENGINES = { auto: "Auto", infinitetalk: "InfiniteTalk", s2v: "Wan 2.2 S2V", ltx: "LTX 2" };
   var qs = new URLSearchParams(location.search);
@@ -102,7 +154,7 @@
     renderFinal(); renderScenes();
     buf = null; peaks = null; hp = null;
     if (track) {
-      try { buf = await VT.decode(VT.abs(track.preview_url)); peaks = VT.peaks(buf, 1400); hp = VT.hiPeaks(buf, 0.004); drawWave(); renderStrip(); }
+      try { buf = await VT.decode(VT.abs(track.preview_url)); peaks = VT.peaks(buf, 1400); hp = VT.hiPeaks(buf, 0.004); drawWave(); renderStrip(); loadExtras(); }
       catch (e) { $("mvWaveMsg").textContent = "Couldn’t load the audio from your GPU. Is the render PC on?"; }
     }
     if (sceneIdx >= 0 && !isNaN(sceneIdx)) { var c = document.querySelector('.mv-scene[data-i="' + sceneIdx + '"]'); if (c) { c.classList.add("is-flash"); c.scrollIntoView({ block: "center", behavior: "smooth" }); } }
@@ -126,6 +178,9 @@
     Array.prototype.forEach.call(document.querySelectorAll('input[name="mvFormat"]'), function (r) { r.checked = r.value === mv.format; });
     $("mvEngine").value = mv.engine || "infinitetalk";
     $("mvMaster").value = mv.master_prompt || "";
+    var o = mv.output || {};
+    $("mvRes").value = o.res || "720p"; $("mvResCustom").value = o.custom || ""; $("mvResCustom").hidden = (o.res || "720p") !== "custom";
+    $("mvExpRes").value = o.export_res || ""; $("mvExpAudio").value = o.export_audio || "auto"; $("mvExpUp").checked = o.export_upscale !== false;
     ["A", "B"].forEach(function (k) {
       var a = artist(k) || {};
       $("mvArt" + k).innerHTML = charOptions(a.handle || "", k === "B");
@@ -252,7 +307,8 @@
     var html = '<div class="mv-take"><div class="mv-take-head"><b>Take ' + (t.n || 1) + "</b> · " + esc(t.label || ENG_LABEL[t.engine] || t.engine || "") + (t.duet ? " · duet" : "") + "</div>" +
       '<div class="mv-take-meta">' + (made ? "<span>Made " + made + "</span>" : "") + (out ? "<span>" + (made ? "→ " : "") + out + " in the final cut</span>" : "") +
       (t.seconds ? "<span>" + (+t.seconds).toFixed(1) + " s</span>" : "") + (t.render_secs ? "<span>rendered in " + fmtDur(t.render_secs) + "</span>" : "") +
-      (t.still_model ? "<span>first frame: " + esc(t.still_model) + "</span>" : "") + "</div>";
+      (t.still_model ? "<span>first frame: " + esc(t.still_model) + "</span>" : "") +
+      (t.upscaled ? "<span>upscaled: " + esc(t.upscaled) + "</span>" : "") + (t.camera ? "<span>camera: " + esc(t.camera) + "</span>" : "") + "</div>";
     if (ts.length > 1) {
       html += '<label class="mv-take-pick">Use take <select class="mv-take-sel">' + ts.slice().reverse().map(function (x) {
         return '<option value="' + esc(x.id) + '"' + (x === t ? " selected" : "") + ">Take " + (x.n || 1) + " — " + esc(x.label || ENG_LABEL[x.engine] || x.engine || "") + (x.render_secs ? " (" + fmtDur(x.render_secs) + ")" : "") + "</option>";
@@ -439,6 +495,64 @@
     else el.textContent = "No full song yet — the final video will use the acapella.";
   }
 
+  // ------------------------------------------------------------- vocal / instrumental lanes
+  async function loadExtras() {
+    bufWet = null; bufInst = null;
+    var canWet = !!(track && track.raw_url && track.raw_url !== track.preview_url);
+    Array.prototype.forEach.call(document.querySelectorAll("[data-vox]"), function (b) {
+      b.classList.toggle("is-on", b.getAttribute("data-vox") === (canWet ? mixSet.vox : "dry"));
+      if (b.getAttribute("data-vox") === "wet") { b.disabled = !canWet; b.title = canWet ? "The original vocal with its reverb and echo (listening only)" : "This track has no separate wet vocal"; }
+    });
+    laneUI();
+    if (canWet) { try { bufWet = await VT.decode(VT.abs(track.raw_url)); } catch (e) {} }
+    if (track && track.instrumental_url) {
+      $("mvInstInfo").textContent = "Loading…";
+      try { bufInst = await VT.decode(VT.abs(track.instrumental_url)); } catch (e) { bufInst = null; }
+    }
+    laneUI(); drawInst();
+  }
+  function laneUI() {
+    $("mvVoxMute").classList.toggle("is-on", mixSet.voxMute); $("mvInstMute").classList.toggle("is-on", mixSet.instMute);
+    $("mvVoxVol").value = mixSet.voxVol; $("mvInstVol").value = mixSet.instVol;
+    var has = !!(track && track.instrumental_url), off = +(track && track.inst_offset || 0);
+    $("mvInstInfo").textContent = has ? (bufInst ? VT.fmt(bufInst.duration, 0) + " · line-up " + (off >= 0 ? "+" : "") + off.toFixed(2) + " s" : "Loading…") : "None yet — add one to hear the full song";
+    $("mvInstNudge").value = off.toFixed(2);
+    $("mvInstNudge").disabled = !has; $("mvInstMute").disabled = !has; $("mvInstVol").disabled = !has;
+    $("mvInstBar").classList.toggle("is-open", instOpen && has); $("mvInstBar").hidden = !has;
+    $("mvInstToggle").textContent = instOpen ? "▾" : "▸"; $("mvInstToggle").disabled = !has;
+    try { localStorage.setItem("airh-mv-mix", JSON.stringify(mixSet)); } catch (e) {}
+  }
+  function drawInst() {
+    var cv = $("mvInstWave"); if (!cv || !buf) return;
+    var W = cv.clientWidth || 600, H = instOpen ? 48 : 8, dpr = window.devicePixelRatio || 1;
+    cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + "px";
+    var g = cv.getContext("2d"); g.scale(dpr, dpr); g.clearRect(0, 0, W, H);
+    if (!bufInst) return;
+    var css = getComputedStyle(document.documentElement), col = css.getPropertyValue("--color-text-muted").trim() || "#888";
+    var off = (track && track.inst_offset) || 0, dur = buf.duration, data = bufInst.getChannelData(0), sr = bufInst.sampleRate;
+    g.fillStyle = col; g.globalAlpha = instOpen ? 0.8 : 0.45;
+    for (var x = 0; x < W; x++) {
+      var a = Math.floor(((x / W) * dur + off) * sr), b = Math.floor((((x + 1) / W) * dur + off) * sr), m = 0;
+      if (b <= 0 || a >= data.length) continue;
+      a = Math.max(0, a); b = Math.min(data.length, b);
+      for (var k = a; k < b; k += 32) { var v = Math.abs(data[k]); if (v > m) m = v; }
+      if (!instOpen) { if (m > 0.01) g.fillRect(x, 0, 1, H); continue; }
+      var h = Math.max(1, Math.min(1, m * 1.4) * H); g.fillRect(x, (H - h) / 2, 1, h);
+    }
+  }
+  async function uploadInst(file) {
+    if (!file || !track) return;
+    var fd = new FormData(); fd.append("instrumental", file);
+    $("mvInstInfo").textContent = "Uploading and lining it up…";
+    try {
+      var r = await fetch(VT.base() + "/vocal-tracks/" + track.id + "/instrumental", { method: "POST", headers: { Authorization: "Bearer " + await token() }, body: fd });
+      var d = await r.json(); if (!r.ok) throw new Error(d.detail || "HTTP " + r.status);
+      track.instrumental_url = d.instrumental_url; track.inst_offset = d.offset;
+      status("Instrumental added (" + d.how + "). Press Play to hear the full song.", "success");
+      instOpen = true; loadExtras();
+    } catch (e) { $("mvInstInfo").textContent = "Couldn\u2019t add it: " + e.message; }
+  }
+
   // ------------------------------------------------------------- waveform
   function drawWave() {
     if (!peaks || !buf) return;
@@ -489,7 +603,9 @@
           castHtml(i, s) +
           '<div class="mv-row"><label>Shot <select data-f="shot">' + Object.keys(SHOTS).map(function (k) { return '<option value="' + k + '"' + (s.shot === k ? " selected" : "") + ">" + SHOTS[k] + "</option>"; }).join("") + "</select></label>" +
             '<label>Engine <select data-f="engine">' + Object.keys(ENGINES).map(function (k) { return '<option value="' + k + '"' + ((s.engine || "auto") === k ? " selected" : "") + ">" + ENGINES[k] + "</option>"; }).join("") + "</select></label>" +
-            '<label title="What the camera does in the video">Camera <select data-f="camera">' + Object.keys(CAMS).map(function (k) { return '<option value="' + k + '"' + ((s.camera || "auto") === k ? " selected" : "") + ">" + CAMS[k] + "</option>"; }).join("") + "</select></label></div>" +
+            '<label title="Size this scene is made at">Resolution <select data-f="res">' + opts([["", "Video setting"], ["480p", "480p"], ["720p", "720p"], ["1080p", "1080p (SeedVR2)"], ["4k", "4K (SeedVR2)"], ["custom", "Custom"]], s.res || "") + "</select></label>" +
+            (s.res === "custom" ? '<label>Size <input type="text" data-f="res_custom" maxlength="11" placeholder="2560x1440" value="' + esc(s.res_custom || "") + '" style="width:110px" /></label>' : "") + "</div>" +
+            camHtml(s) +
           '<label class="mv-prompt-l">Scene prompt <textarea data-f="prompt" rows="2" placeholder="What happens in this scene: action, camera, wardrobe…">' + esc(s.prompt || "") + "</textarea></label>" +
           locHtml(i, loc) +
         "</div>" +
@@ -502,7 +618,7 @@
             : '<label class="btn btn-secondary btn-small mv-frame-btn">Use my own image<input type="file" accept="image/*" class="mv-frame-file" hidden /></label>') + "</div></div>" +
         "</div></div>";
     }).join("");
-    renderStrip();
+    renderStrip(); updateButtons();
   }
   var TODS = { morning: "Morning", noon: "Noon", evening: "Evening", night: "Night" };
   var genJobs = {};                 // scene index -> set job running
@@ -513,6 +629,18 @@
       return '<button type="button" class="mv-set' + (loc.mode === "set" && loc.set_id === st.id ? " is-on" : "") + '" data-set="' + esc(st.id) + '" title="' + esc(st.prompt + (st.tod ? " · " + TODS[st.tod] : "")) + '">' +
         '<img alt="" loading="lazy" src="' + esc(VT.abs(st.url)) + '" /><span>' + esc(st.prompt) + "</span></button>";
     }).join("") + "</div>";
+  }
+  function remaining() {
+    return mv.scenes.map(function (s, i) { return i; }).filter(function (i) { return !(mv.renders[String(i)] || {}).video_url; });
+  }
+  function updateButtons() {
+    if (!mv) return;
+    var left = remaining().length, done = mv.scenes.length - left, busy = mv.status === "rendering";
+    $("mvRenderAll").hidden = done > 0;                 // the one-click way, until you start working scene by scene
+    $("mvRenderRest").hidden = done === 0 || left === 0; $("mvExport").hidden = done === 0;
+    $("mvRenderRest").textContent = "Render the " + left + " scene" + (left === 1 ? "" : "s") + " not made yet";
+    $("mvRenderRest").disabled = busy; $("mvExport").disabled = busy; $("mvRenderAll").disabled = busy;
+    $("mvExport").textContent = left ? "Export video (" + left + " unrendered scene" + (left === 1 ? " shows" : "s show") + " its first frame)" : "Export video";
   }
   function locHtml(i, loc) {
     var m = loc.mode || "none", sc = mv.scenes[i], job = genJobs[i];
@@ -660,6 +788,9 @@
     if (castMode() && mv.scenes.some(function (s) { return (s.cast || []).some(function (m) { return !m.handle; }); })) { status("Someone in a scene's cast isn’t picked yet.", "error"); return; }
     await saveNow();
     var fd = new FormData(); fd.append("scenes", scenes); fd.append("step", step); fd.append("final", final ? "1" : "0");
+    var o = mv.output || {};
+    fd.append("res", o.export_res || o.res || "720p"); fd.append("custom", o.custom || ""); fd.append("audio", o.export_audio || "auto");
+    fd.append("upscale", o.export_upscale === false ? "0" : "1");
     status("Sending to your GPU…");
     try {
       var r = await fetch(VT.base() + "/music-videos/" + mv.id + "/render", { method: "POST", headers: { Authorization: "Bearer " + await token() }, body: fd });
@@ -722,6 +853,8 @@
   }
   function renderFinal() {
     var w = $("mvFinalWrap");
+    var ex = (mv.progress && mv.progress.export) || null;
+    $("mvFinalInfo").textContent = ex && ex.w ? ex.w + "×" + ex.h + (ex.audio ? " · sound: " + ex.audio : "") + (ex.upscaled ? " · " + ex.upscaled + " scene" + (ex.upscaled === 1 ? "" : "s") + " upscaled" : "") : "";
     if (mv.final_url) { w.hidden = false; var u = VT.abs(mv.final_url) + "?v=" + Date.parse(mv.updated_at || "") ; if ($("mvFinalVideo").getAttribute("data-u") !== u) { $("mvFinalVideo").src = u; $("mvFinalVideo").setAttribute("data-u", u); } $("mvFinalDl").href = u; }
     else w.hidden = true;
   }
@@ -731,7 +864,7 @@
   async function saveNow() {
     clearTimeout(saveT); if (!mv) return;
     var body = { title: mv.title, format: mv.format, engine: mv.engine, master_prompt: mv.master_prompt || "",
-      artists: mv.artists, cast_mode: mv.cast_mode || "main", scenes: mv.scenes.map(function (s) { var c = Object.assign({}, s); delete c._open; return c; }), updated_at: new Date().toISOString() };
+      artists: mv.artists, cast_mode: mv.cast_mode || "main", output: mv.output || {}, scenes: mv.scenes.map(function (s) { var c = Object.assign({}, s); delete c._open; return c; }), updated_at: new Date().toISOString() };
     if (mv._rendersDirty) { body.renders = mv.renders; mv._rendersDirty = false; }
     var r = await client.from("music_videos").update(body).eq("id", mv.id);
     $("mvSaved").textContent = r.error ? "Couldn’t save: " + r.error.message : "Saved";
@@ -770,7 +903,7 @@
     $("mvPasteApply").addEventListener("click", function () { applyReply($("mvPasteText").value || ""); });
     $("mvRenderAll").addEventListener("click", function () { render("all", "all", true); });
     $("mvFirstFrames").addEventListener("click", function () { render("all", "still", false); });
-    $("mvBuildFinal").addEventListener("click", function () { render("none", "all", true); });
+
     $("mvResplit").addEventListener("click", function () {
       if (!track || !confirm("Rebuild the scenes from the track’s current pieces? Scene prompts and locations are kept for pieces that start at the same time.")) return;
       tlPush();
@@ -795,6 +928,32 @@
         }, 2500); })();
       } catch (e) { this.disabled = false; this.textContent = "Transcribe vocals"; status("Couldn’t transcribe: " + e.message, "error"); }
     });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-vox]"), function (b) {
+      b.addEventListener("click", function () {
+        if (b.disabled) return; mixSet.vox = b.getAttribute("data-vox");
+        Array.prototype.forEach.call(document.querySelectorAll("[data-vox]"), function (x) { x.classList.toggle("is-on", x === b); });
+        laneUI(); relive();
+      });
+    });
+    function relive() { if (player.playing) { var pos = player.position(); player.play(buf, pos, null); } }
+    $("mvVoxMute").addEventListener("click", function () { mixSet.voxMute = !mixSet.voxMute; laneUI(); relive(); });
+    $("mvInstMute").addEventListener("click", function () { mixSet.instMute = !mixSet.instMute; laneUI(); relive(); });
+    $("mvVoxVol").addEventListener("change", function () { mixSet.voxVol = +this.value; laneUI(); relive(); });
+    $("mvInstVol").addEventListener("change", function () { mixSet.instVol = +this.value; laneUI(); relive(); });
+    $("mvInstToggle").addEventListener("click", function () { instOpen = !instOpen; laneUI(); drawInst(); });
+    $("mvInstFile").addEventListener("change", function () { uploadInst(this.files[0]); this.value = ""; });
+    $("mvInstNudge").addEventListener("change", async function () {
+      if (!track) return; track.inst_offset = Math.round((+this.value || 0) * 100) / 100; laneUI(); drawInst(); relive();
+      await client.from("vocal_tracks").update({ inst_offset: track.inst_offset }).eq("id", track.id);
+    });
+    window.addEventListener("resize", drawInst);
+    $("mvRes").addEventListener("change", function () { mv.output = Object.assign({}, mv.output, { res: this.value }); $("mvResCustom").hidden = this.value !== "custom"; save(); });
+    $("mvResCustom").addEventListener("input", function () { mv.output = Object.assign({}, mv.output, { custom: this.value.trim() }); save(true); });
+    $("mvExpRes").addEventListener("change", function () { mv.output = Object.assign({}, mv.output, { export_res: this.value }); save(); });
+    $("mvExpAudio").addEventListener("change", function () { mv.output = Object.assign({}, mv.output, { export_audio: this.value }); save(); });
+    $("mvExpUp").addEventListener("change", function () { mv.output = Object.assign({}, mv.output, { export_upscale: this.checked }); save(); });
+    $("mvRenderRest").addEventListener("click", function () { var r = remaining(); if (r.length) render(r.join(","), "all", false); });
+    $("mvExport").addEventListener("click", function () { render("none", "all", true); });
     $("mvTlUndo").addEventListener("click", function () { tlUndo(false); });
     $("mvTlRedo").addEventListener("click", function () { tlUndo(true); });
     $("mvPlay").addEventListener("click", function () { if (!buf) return; if (player.playing) player.stop(); else player.play(buf, 0, null); });
@@ -846,7 +1005,12 @@
     sc.addEventListener("change", function (e) {
       var card = e.target.closest(".mv-scene"); if (!card) return; var i = +card.getAttribute("data-i"), s = mv.scenes[i];
       var f = e.target.getAttribute("data-f");
-      if (f && e.target.tagName === "SELECT") { s[f] = e.target.value; save(); }
+      if (f && e.target.tagName === "SELECT") { s[f] = e.target.value; save(); if (f === "res") after(i); }
+      else if (e.target.hasAttribute("data-cam")) {
+        var ck = e.target.getAttribute("data-cam"); s.cam = Object.assign({}, s.cam || LEGACY_CAM[s.camera] || {});
+        s.cam[ck] = ck === "degrees" ? +e.target.value : e.target.value; delete s.camera;
+        save(); after(i);
+      }
       else if (e.target.hasAttribute("data-who")) {
         var w = Array.prototype.filter.call(card.querySelectorAll("[data-who]"), function (x) { return x.checked; }).map(function (x) { return x.getAttribute("data-who"); });
         s.who = w.length ? w : null; save();
