@@ -12,6 +12,7 @@
   var buf = null, peaks = null, hp = null, player = new VT.Player(), saveT = null, lyrT = null, pollT = null, rowPollT = null;
   var SP = ["", "A", "B", "AB"], SPN = { A: "Artist A", B: "Artist B", AB: "Both" };
   var SHOTS = { performance: "Performance (lip sync)", closeup: "Close-up (lip sync)", wide: "Wide shot (lip sync)", broll: "B-roll (no lip sync)" };
+  var CAMS = { auto: "Auto", locked: "Locked (no move)", push: "Slow push-in", pull: "Slow pull-out", pan: "Slow pan", handheld: "Handheld" };
   var ENGINES = { auto: "Auto", infinitetalk: "InfiniteTalk", s2v: "Wan 2.2 S2V", ltx: "LTX 2" };
   var qs = new URLSearchParams(location.search);
 
@@ -487,7 +488,8 @@
           }).join("") + '<button type="button" class="mv-sp-all" data-sp="">Clear</button></div>' : "") +
           castHtml(i, s) +
           '<div class="mv-row"><label>Shot <select data-f="shot">' + Object.keys(SHOTS).map(function (k) { return '<option value="' + k + '"' + (s.shot === k ? " selected" : "") + ">" + SHOTS[k] + "</option>"; }).join("") + "</select></label>" +
-            '<label>Engine <select data-f="engine">' + Object.keys(ENGINES).map(function (k) { return '<option value="' + k + '"' + ((s.engine || "auto") === k ? " selected" : "") + ">" + ENGINES[k] + "</option>"; }).join("") + "</select></label></div>" +
+            '<label>Engine <select data-f="engine">' + Object.keys(ENGINES).map(function (k) { return '<option value="' + k + '"' + ((s.engine || "auto") === k ? " selected" : "") + ">" + ENGINES[k] + "</option>"; }).join("") + "</select></label>" +
+            '<label title="What the camera does in the video">Camera <select data-f="camera">' + Object.keys(CAMS).map(function (k) { return '<option value="' + k + '"' + ((s.camera || "auto") === k ? " selected" : "") + ">" + CAMS[k] + "</option>"; }).join("") + "</select></label></div>" +
           '<label class="mv-prompt-l">Scene prompt <textarea data-f="prompt" rows="2" placeholder="What happens in this scene: action, camera, wardrobe…">' + esc(s.prompt || "") + "</textarea></label>" +
           locHtml(i, loc) +
         "</div>" +
