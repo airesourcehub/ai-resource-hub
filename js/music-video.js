@@ -1294,9 +1294,10 @@
     strip.addEventListener("pointerdown", function (e) { var h = e.target.closest(".mv-handle"); if (h) startCutDrag(+h.getAttribute("data-k"), strip, e); });
     strip.addEventListener("pointermove", moveCutDrag);
     strip.addEventListener("pointerup", endCutDrag); strip.addEventListener("pointercancel", endCutDrag);
-    strip.addEventListener("dblclick", function (e) {
-      if (!editable()) return; var k = cutNear(strip, e.clientX, 9);
-      if (k >= 0) mergeCut(k); else splitAt(snapT(timeAt(strip, e.clientX), e.shiftKey));
+    strip.addEventListener("dblclick", function (e) {           // double-click a tile = go down to that scene; on the handle between tiles = remove the cut
+      var k = cutNear(strip, e.clientX, 9);
+      if (k >= 0) { if (editable()) mergeCut(k); return; }
+      var t = e.target.closest(".mv-tile"); if (!t) return; goToScene(+t.getAttribute("data-i"));
     });
     // a single click jumps to the scene, but waits a moment so a double-click (add/remove a cut) doesn't scroll the page away
     var clickT = null;
@@ -1306,16 +1307,19 @@
     [wave, strip].forEach(function (el) { el.addEventListener("mousedown", function (e) { e.preventDefault(); }); });
     $("mvWave").addEventListener("click", function (e) {
       if (!buf || justDragged || e.detail > 1) return; var r = this.getBoundingClientRect(), t = (e.clientX - r.left) / r.width * buf.duration;
-      playFrom(t);
-      var i = mv.scenes.findIndex(function (s) { return t >= s.start && t < s.end; }); if (i < 0) return;
-      later(function () { mv._sel = i; drawWave(); renderStrip(); var c = document.querySelector('.mv-scene[data-i="' + i + '"]'); if (c) c.scrollIntoView({ block: "center", behavior: "smooth" }); });
+      playFrom(t); selectAt(t);
     });
     window.addEventListener("resize", drawWave);
+    // one click = move the playhead to that moment (and highlight its scene); double-click a tile = go down to the scene
+    function selectAt(t) { var i = mv.scenes.findIndex(function (s) { return t >= s.start && t < s.end; }); if (i >= 0 && mv._sel !== i) { mv._sel = i; drawWave(); renderStrip(); } }
+    function goToScene(i) {
+      if (!mv.scenes[i]) return; mv._sel = i; drawWave(); renderStrip();
+      var c = document.querySelector('.mv-scene[data-i="' + i + '"]');
+      if (c) { c.scrollIntoView({ block: "center", behavior: "smooth" }); c.classList.remove("is-flash"); void c.offsetWidth; c.classList.add("is-flash"); }
+    }
     $("mvStrip").addEventListener("click", function (e) {
-      if (justDragged || e.detail > 1) return; var t = e.target.closest(".mv-tile"); if (!t) return; var i = +t.getAttribute("data-i");
-      if (mv.scenes[i]) playFrom(mv.scenes[i].start);
-      later(function () { mv._sel = i; drawWave(); renderStrip(); var c = document.querySelector('.mv-scene[data-i="' + i + '"]');
-      if (c) { c.scrollIntoView({ block: "center", behavior: "smooth" }); c.classList.remove("is-flash"); void c.offsetWidth; c.classList.add("is-flash"); } });
+      if (justDragged || e.detail > 1 || !buf || !e.target.closest(".mv-tile")) return;
+      var t = timeAt(strip, e.clientX); playFrom(t); selectAt(t);
     });
     $("mvCastBack").addEventListener("click", function () {
       if (!confirm("Use the main artists (left) for every scene again? Each scene’s cast is kept, so you can switch back.")) return;
