@@ -192,6 +192,73 @@
     if (s.frame_url && R.frame_src !== s.frame_url) return s.frame_url;
     return R.still_url ? VT.abs(R.still_url) : (s.frame_url || "");
   }
+  // ------------------------------------------------------------- live progress (percentage + time remaining) and takes
+  var ENG_LABEL = { infinitetalk: "InfiniteTalk (Wan 2.1 14B)", s2v: "Wan 2.2 S2V 14B", ltx: "LTX 2", wan22: "Wan 2.2 I2V (b-roll)" };
+  function fmtLeft(sec) {
+    sec = Math.max(0, Math.round(sec));
+    if (sec < 5) return "almost done";
+    var m = Math.floor(sec / 60), x = sec % 60;
+    return (m ? m + ":" + (x < 10 ? "0" : "") + x : x + " s") + " left";
+  }
+  function fmtDur(sec) { sec = Math.round(sec || 0); var m = Math.floor(sec / 60), x = sec % 60; return m ? m + " min " + (x ? x + " s" : "") : x + " s"; }
+  function liveNow(i) {
+    var L = mv && mv._live; if (!L || !L.d) return null;
+    var d = L.d, dt = (Date.now() - L.got) / 1000;
+    if (d.scene === i) {
+      var rem = Math.max(1, d.remaining - dt);
+      var pct = Math.min(99, Math.floor(d.pct + (100 - d.pct) * Math.min(1, dt / Math.max(rem + dt, 1))));
+      return { kind: "now", pct: pct, rem: rem, phase: d.phase };
+    }
+    if ((d.queue || []).indexOf(i) >= 0) return { kind: "queued" };
+    return null;
+  }
+  function liveChip(i) {
+    var L = liveNow(i);
+    if (!L) return "";
+    if (L.kind === "queued") return '<span class="vsp-chip m-processing mv-live" data-live="' + i + '">Queued</span>';
+    return '<span class="vsp-chip m-processing mv-live" data-live="' + i + '"><b>' + L.pct + "%</b> · " + fmtLeft(L.rem) + "</span>";
+  }
+  function liveTile(i) {
+    var L = liveNow(i);
+    if (!L) return "";
+    if (L.kind === "queued") return '<span class="mv-tile-live is-q" data-live-tile="' + i + '">Queued</span>';
+    return '<span class="mv-tile-live" data-live-tile="' + i + '"><b>' + L.pct + "%</b><small>" + fmtLeft(L.rem) + "</small></span>";
+  }
+  function updateLive() {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-live]"), function (el) {
+      var L = liveNow(+el.getAttribute("data-live"));
+      if (L && L.kind === "now") el.innerHTML = "<b>" + L.pct + "%</b> · " + fmtLeft(L.rem);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-live-tile]"), function (el) {
+      var L = liveNow(+el.getAttribute("data-live-tile"));
+      if (L && L.kind === "now") el.innerHTML = "<b>" + L.pct + "%</b><small>" + fmtLeft(L.rem) + "</small>";
+    });
+  }
+  setInterval(function () { if (mv && mv._live) updateLive(); }, 1000);
+  function takesOf(R) {
+    if (R.takes && R.takes.length) return R.takes;
+    if (!R.video_url) return [];
+    return [{ id: "t0", n: 1, video_url: R.video_url, engine: R.engine, label: ENG_LABEL[R.engine] || R.engine || "Unknown model", out_w: mv.format === "landscape" ? 1280 : 720, out_h: mv.format === "landscape" ? 720 : 1280, out_fps: 25, seconds: R.seconds }];
+  }
+  function currentTake(R) {
+    var ts = takesOf(R); if (!ts.length) return null;
+    return ts.filter(function (t) { return t.video_url === R.video_url; })[0] || ts[ts.length - 1];
+  }
+  function takeHtml(i, R) {
+    var ts = takesOf(R), t = currentTake(R); if (!t) return "";
+    var made = t.made_w ? t.made_w + "×" + t.made_h + " @ " + (+t.made_fps).toFixed(t.made_fps % 1 ? 2 : 0) + " fps" : "";
+    var out = t.out_w ? t.out_w + "×" + t.out_h + " @ " + t.out_fps + " fps" : "";
+    var html = '<div class="mv-take"><div class="mv-take-head"><b>Take ' + (t.n || 1) + "</b> · " + esc(t.label || ENG_LABEL[t.engine] || t.engine || "") + (t.duet ? " · duet" : "") + "</div>" +
+      '<div class="mv-take-meta">' + (made ? "<span>Made " + made + "</span>" : "") + (out ? "<span>" + (made ? "→ " : "") + out + " in the final cut</span>" : "") +
+      (t.seconds ? "<span>" + (+t.seconds).toFixed(1) + " s</span>" : "") + (t.render_secs ? "<span>rendered in " + fmtDur(t.render_secs) + "</span>" : "") +
+      (t.still_model ? "<span>first frame: " + esc(t.still_model) + "</span>" : "") + "</div>";
+    if (ts.length > 1) {
+      html += '<label class="mv-take-pick">Use take <select class="mv-take-sel">' + ts.slice().reverse().map(function (x) {
+        return '<option value="' + esc(x.id) + '"' + (x === t ? " selected" : "") + ">Take " + (x.n || 1) + " — " + esc(x.label || ENG_LABEL[x.engine] || x.engine || "") + (x.render_secs ? " (" + fmtDur(x.render_secs) + ")" : "") + "</option>";
+      }).join("") + "</select></label>";
+    }
+    return html + "</div>";
+  }
   function placeholder(i, big) {
     var s = mv.scenes[i];
     return '<div class="mv-ph' + (big ? " is-big" : "") + '" style="--ph:' + ((i * 47) % 360) + '"><b>' + (i + 1) + "</b>" +
@@ -204,7 +271,7 @@
       var f = frameOf(i), R = mv.renders[String(i)] || {};
       return '<button type="button" class="mv-tile' + (mv._sel === i ? " is-on" : "") + (R.status === "working" ? " is-busy" : "") + '" data-i="' + i + '" style="left:' + (s.start / dur * 100) + "%;width:" + ((s.end - s.start) / dur * 100) + '%" title="Scene ' + (i + 1) + (s.label ? ": " + esc(s.label) : "") + '">' +
         (f ? '<img alt="" loading="lazy" src="' + esc(f) + '" /><b class="mv-tile-n">' + (i + 1) + "</b>" : placeholder(i)) +
-        (R.video_url ? '<span class="mv-tile-v">▶</span>' : "") + "</button>";
+        (R.video_url ? '<span class="mv-tile-v">▶</span>' : "") + liveTile(i) + "</button>";
     }).join("") + mv.scenes.slice(0, -1).map(function (s, k) {
       return '<span class="mv-handle' + (cutDrag && cutDrag.k === k ? " is-drag" : "") + '" data-k="' + k + '" style="left:' + (s.end / dur * 100) + '%" title="Drag to move this cut · double-click to remove it"></span>';
     }).join("");
@@ -403,7 +470,7 @@
       var chips = ws.length ? ws.map(function (x) {
         return '<button type="button" class="mv-w sp-' + (x.w.sp || "none") + '" data-k="' + x.k + '" title="Click: who sings this word">' + esc(x.w.w) + "</button>";
       }).join("") : '<span class="frame-res" style="margin:0;">' + (noLyr ? "No lyrics yet." : "No words in this scene.") + "</span>";
-      var stat = R.status ? '<span class="vsp-chip m-' + ({ done: "dry", working: "processing", queued: "processing", error: "error" }[R.status] || "raw") + '">' + esc({ done: "Rendered", working: "Rendering…", queued: "Queued", error: "Failed", still: "First frame ready" }[R.status] || R.status) + "</span>" : "";
+      var stat = liveChip(i) || (R.status && R.status !== "working" && R.status !== "queued" || R.status && !(mv._live) ? '<span class="vsp-chip m-' + ({ done: "dry", working: "processing", queued: "processing", error: "error" }[R.status] || "raw") + '">' + esc({ done: "Rendered", working: "Rendering…", queued: "Queued", error: "Failed", still: "First frame ready" }[R.status] || R.status) + "</span>" : "");
       var prev = R.video_url ? '<video src="' + esc(VT.abs(R.video_url)) + '"' + (f ? ' poster="' + esc(f) + '"' : "") + ' controls playsinline preload="metadata"></video>'
                : f ? '<img alt="First frame" src="' + esc(f) + '" />' : placeholder(i, true);
       return '<div class="mv-scene" data-i="' + i + '">' +
@@ -425,6 +492,7 @@
           locHtml(i, loc) +
         "</div>" +
         '<div class="mv-col mv-col-prev"><div class="mv-prev">' + prev + "</div>" +
+          (R.video_url ? takeHtml(i, R) : "") +
           (R.error ? '<p class="form-status error" style="margin:4px 0 0;">' + esc(R.error) + "</p>" : "") +
           '<div class="mv-prev-act"><button type="button" class="btn btn-secondary btn-small" data-act="still"' + (s.frame_url ? ' title="Uses your image"' : "") + ">" + (s.frame_url ? "Use my image" : R.still_url ? "New first frame" : "Make first frame") + "</button>" +
           '<button type="button" class="btn btn-primary btn-small" data-act="video">' + (R.video_url ? "Render again" : "Render scene") + "</button></div>" +
@@ -604,9 +672,15 @@
         var r = await fetch(VT.base() + "/jobs/" + id, { headers: { Authorization: "Bearer " + await token() } });
         if (r.status === 404) { status("The render service restarted; finished scenes are kept.", "error"); await refreshRow(); return; }
         var j = await r.json();
-        var p = Math.max(2, Math.min(99, j.progress || 0)); $("mvProg").style.display = ""; $("mvProgFill").style.width = p + "%"; $("mvProgLabel").textContent = (j.stage || "Working…") + (j.queue_position ? " · " + j.queue_position + " in line" : "");
+        var hadLive = !!mv._live;
+        mv._live = j.meta && j.meta.live ? { d: j.meta.live, got: Date.now() } : (j.status === "queued" ? null : mv._live);
+        if (j.status === "done" || j.status === "error" || j.status === "cancelled") mv._live = null;
+        if (mv._live && (!hadLive || !document.querySelector('[data-live="' + mv._live.d.scene + '"]'))) { renderScenes(); loadAllPhotos(); }
+        updateLive();
+        var p = Math.max(2, Math.min(99, j.progress || 0)); $("mvProg").style.display = ""; $("mvProgFill").style.width = p + "%"; $("mvProgLabel").textContent = (j.stage || "Working…") + (j.queue_position ? " · " + j.queue_position + " in line" : "") + (j.eta_seconds && j.status === "processing" ? " · " + fmtLeft(j.eta_seconds) + " for everything" : "");
         await refreshRow();
         if (j.status === "done" || j.status === "error" || j.status === "cancelled") {
+          renderScenes(); loadAllPhotos();
           $("mvProg").style.display = "none"; status(j.status === "done" ? "Done." : "Stopped: " + (j.error || j.status), j.status === "done" ? "success" : "error"); loadMVs(); return;
         }
         pollJob(id);
@@ -776,6 +850,12 @@
         s.who = w.length ? w : null; save();
       } else if (e.target.classList.contains("mv-loc-file")) uploadLocPhoto(i, e.target.files[0]);
       else if (e.target.classList.contains("mv-frame-file")) uploadFrame(i, e.target.files[0]);
+      else if (e.target.classList.contains("mv-take-sel")) {
+        var RR = mv.renders[String(i)] || {};
+        if (mv.status === "rendering") { status("Wait for the render to finish before switching takes.", "error"); after(i); return; }
+        var tk = takesOf(RR).filter(function (x) { return x.id === e.target.value; })[0];
+        if (tk) { RR.video_url = tk.video_url; RR.engine = tk.engine; RR.take = tk.id; if (tk.still_url) RR.still_url = tk.still_url; mv._rendersDirty = true; save(); after(i); status("Scene " + (i + 1) + " now uses take " + (tk.n || 1) + " (" + (tk.label || tk.engine) + ") in the final cut.", "success"); }
+      }
       else if (e.target.hasAttribute("data-cf")) {
         var row = e.target.closest(".mv-cast-row"), m = s.cast[+row.getAttribute("data-ci")], cf = e.target.getAttribute("data-cf");
         m[cf] = e.target.value;
