@@ -558,6 +558,17 @@
   var TOD_IC = { "": "clock", morning: "sunrise", noon: "sun", evening: "sunset", night: "moon" }, ENG_IC = { auto: "wand", infinitetalk: "mic", s2v: "wave", ltx: "spark" };
   var CAM_IC = { none: "ban", right: "right", left: "left", up: "up", down: "down", "in": "zin", out: "zout", push: "push", pull: "pull", crane: "crane", whip: "whip", crash: "zap", handheld: "shake", dolly: "dolly", orbit_left: "orbl", orbit_right: "orbr" };
   function ic(name) { return name === "dancer" ? danceIcon("afrobeats") : IC[name] ? svg(IC[name]) : ""; }
+  var SHOT_T = { performance: ["Performance", "waist up, lip sync"], closeup: ["Close-up", "face, lip sync"], wide: ["Wide", "full body, lip sync"], broll: ["B-roll", "no lip sync"] };
+  var ENG_T = { auto: ["Auto", "picks for you"], infinitetalk: ["InfiniteTalk", "tightest lips, duets"], s2v: ["Wan 2.2 S2V", "body moves to the music"], ltx: ["LTX-2.5", "sharpest, 1080p"] };
+  var VIEW_T = { "": ["Auto", "fits the shot"], eye: ["Eye level", "5 ft"], low: ["Low angle", "looking up"], high: ["High angle", "10 ft"], drone: ["Drone", "30 ft"], drone_high: ["High drone", "200 ft"], custom: ["Custom", "type a height"] };
+  var FACE_T = { "": ["Auto", ""], camera: ["To camera", ""], three_quarter: ["Three-quarter", ""], back: ["Back turned", "over the shoulder"] };
+  var ROLE_T = { artist: ["Artist", "sings"], dancer: ["Dancer", ""], backup: ["Backup", "vibes behind"], extra: ["Extra", "background"] };
+  var CAM_T = {
+    glide: { none: "No glide", down: "Top → bottom", up: "Bottom → top", right: "Left → right", left: "Right → left" },
+    zoom: { none: "No zoom", "in": "Zoom in", out: "Zoom out" },
+    rotate: { none: "No rotate", left: "Rotate left", right: "Rotate right" },
+    trick: { none: "No effect", push: "Push-in", pull: "Pull-out", crane: "Crane up", whip: "Whip pan", crash: "Crash zoom", handheld: "Handheld", dolly: "Dolly zoom", orbit_left: "Orbit left", orbit_right: "Orbit right" }
+  };
   function sceneOfEl(el) { var c = el.closest(".mv-scene"); return c ? +c.getAttribute("data-i") : -1; }
   // what one option looks like as a tile: {img | icon | big | anim}, label, sub
   function tileOf(sel, v, text) {
