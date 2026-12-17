@@ -12,7 +12,8 @@
   // Fallback catalog (the server's /audio-models replaces it when reachable).
   var CAT = {
     music: { ace15: { label: "ACE-Step 1.5 XL Turbo", max_seconds: 240, note: "Fast. Set BPM, key and time signature." },
-             minimax3: { label: "MiniMax Music 3", max_seconds: 240, note: "Rich, detailed songs. Describe tempo and key in the style text." } },
+             minimax3: { label: "MiniMax Music 3", max_seconds: 240, note: "Rich, detailed songs. Length is a maximum: it may end sooner." },
+             aceflash: { label: "ACE Music V1 Flash", max_seconds: 600, note: "Best vocals. Hits the exact length you set, up to 10 minutes." } },
     sfx: { stable_audio_open: { label: "Stable Audio Open 1.0", max_seconds: 47, note: "Sound effects, foley, ambience, risers and loops up to 47 s." } },
     voice: { chatterbox_turbo: { label: "Chatterbox Turbo", note: "Fast, natural English. Clone any voice from a 10 s clip. Tags like [laugh] [sigh] work." },
              chatterbox: { label: "Chatterbox (emotion)", note: "English with an emotion slider for more dramatic reads. Clones voices." },
@@ -28,8 +29,8 @@
   var LANG_NAMES = { ar: "Arabic", da: "Danish", de: "German", el: "Greek", en: "English", es: "Spanish", fi: "Finnish", fr: "French", he: "Hebrew", hi: "Hindi", it: "Italian", ja: "Japanese", ko: "Korean", ms: "Malay", nl: "Dutch", no: "Norwegian", pl: "Polish", pt: "Portuguese", ru: "Russian", sv: "Swedish", sw: "Swahili", tr: "Turkish", zh: "Chinese", yue: "Cantonese" };
   var COPY = {
     music: { h: "AI Music", lead: "Full songs from a style and your lyrics, made on the hub's GPU. Pick a model, describe the sound, paste your lyrics.", label: "Style",
-             ph: { ace15: "Late-night trap, 95 BPM, heavy 808 bass, dark synths, male rap vocals, atmospheric club vibe", minimax3: "Dancehall, 100 BPM, A minor. Bouncy and sunny, island drums, deep bass, confident male vocals with a catchy hook" },
-             hint: { ace15: "Genre, mood, instruments and vocal type. BPM and key go below.", minimax3: "Describe genre, tempo (BPM), key, mood and vocals in your own words." } },
+             ph: { ace15: "Late-night trap, 95 BPM, heavy 808 bass, dark synths, male rap vocals, atmospheric club vibe", minimax3: "Dancehall. Bouncy and sunny, island drums, deep bass, confident male vocals with a catchy hook", aceflash: "Sarcastic contemporary R&B with a slow-burning pocket, dry close-miked male vocal, warm keys and sub bass" },
+             hint: { ace15: "Genre, mood, instruments and vocal type. BPM and key go below.", minimax3: "Genre, mood, instruments and vocals. BPM, key and time go below; don't put the length here.", aceflash: "Genre, mood, instruments and vocals. BPM, key and time go below; the length is the slider." } },
     sfx: { h: "Sound Effects", lead: "Foley, ambience, risers, hits and loops from a description. Up to 47 seconds.", label: "Describe the sound",
            ph: { stable_audio_open: "Heavy wooden door slamming shut in a large stone hall, long echo" }, hint: { stable_audio_open: "Be concrete: the object, the action, the space it's in." } },
     voice: { h: "Voice & Text to Speech", lead: "Voiceovers in seconds. Clone a voice from a short clip, or pick a ready-made voice.", label: "Script",
@@ -82,6 +83,8 @@
     if (+sec.value > max) sec.value = t === "sfx" ? 8 : 60;
     if (t === "sfx" && +sec.value > 47) sec.value = 8;
     $("asSecondsOut").textContent = fmt(+sec.value);
+    $("asLenHint").textContent = t !== "music" ? "" : m === "minimax3" ? "MiniMax decides where the song ends: this is the longest it can be, so it often comes out shorter."
+      : "The song is made at exactly this length.";
     $("asGo").textContent = { music: "Generate song", sfx: "Generate sound", voice: "Generate voice", stems: "Split song" }[t];
     try { localStorage.setItem("airh-audio-tool", t); } catch (e) {}
   }
@@ -308,7 +311,7 @@
 
   // ---------- library
   var LABEL = { audio_music: "Song", audio_sfx: "Sound FX", audio_voice: "Voice", audio_voiceover: "Voice Over", audio_stems: "Stems" };
-  var MODEL_NAMES = { voice_pipeline: "Voice Over (HD)", ace15: "ACE-Step 1.5", minimax3: "MiniMax Music 3", stable_audio_open: "Stable Audio Open", chatterbox_turbo: "Chatterbox Turbo", chatterbox: "Chatterbox", chatterbox_mtl: "Chatterbox Multilingual", kokoro: "Kokoro", vocals: "RoFormer", "4stem": "Demucs 4-stem", "6stem": "Demucs 6-stem" };
+  var MODEL_NAMES = { voice_pipeline: "Voice Over (HD)", ace15: "ACE-Step 1.5", minimax3: "MiniMax Music 3", aceflash: "ACE Music V1 Flash", stable_audio_open: "Stable Audio Open", chatterbox_turbo: "Chatterbox Turbo", chatterbox: "Chatterbox", chatterbox_mtl: "Chatterbox Multilingual", kokoro: "Kokoro", vocals: "RoFormer", "4stem": "Demucs 4-stem", "6stem": "Demucs 6-stem" };
   document.querySelector(".as-filter").addEventListener("click", function (e) {
     var b = e.target.closest("[data-f]"); if (!b) return; st.filter = b.getAttribute("data-f");
     Array.prototype.forEach.call(this.querySelectorAll("[data-f]"), function (x) { x.classList.toggle("is-on", x === b); });
