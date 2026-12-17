@@ -89,10 +89,11 @@
     el.innerHTML = tracks.map(function (t) {
       var badge = t.status === "done" ? (t.mode === "dry" ? "Dry" : "Raw") : t.status === "error" ? "Failed" : "Working…";
       var n = (t.splits || []).length;
-      return '<button type="button" class="vsp-track' + (cur && cur.id === t.id ? " is-on" : "") + '" data-id="' + t.id + '"' + (t.status !== "done" ? " disabled" : "") + '>' +
+      return '<div class="vt-li"><button type="button" class="vt-li-x" data-delt="' + t.id + '" title="Delete this track" aria-label="Delete ' + esc(t.title || "track") + '">✕</button>' +
+        '<button type="button" class="vsp-track' + (cur && cur.id === t.id ? " is-on" : "") + '" data-id="' + t.id + '"' + (t.status !== "done" ? " disabled" : "") + '>' +
         '<span class="vsp-track-name">' + esc(t.title || "Track") + '</span>' +
         '<span class="vsp-track-meta"><span class="vsp-chip m-' + esc(t.status === "done" ? t.mode : t.status) + '">' + badge + '</span>' +
-        (t.duration ? VT.fmt(t.duration, 0) : "") + (n ? " · " + n + " pieces" : "") + '</span></button>';
+        (t.duration ? VT.fmt(t.duration, 0) : "") + (n ? " · " + n + " pieces" : "") + '</span></button></div>';
     }).join("");
     if (tracks.some(function (t) { return t.status === "queued" || t.status === "processing"; })) { clearTimeout(loadTracks._t); loadTracks._t = setTimeout(loadTracks, 6000); }
   }
@@ -135,7 +136,16 @@
 
   // ------------------------------------------------------------- stage interactions
   function wireStage() {
-    $("vspTracks").addEventListener("click", function (e) { var b = e.target.closest(".vsp-track"); if (b && !b.disabled) openTrack(b.getAttribute("data-id")); });
+    $("vspTracks").addEventListener("click", async function (e) {
+      var x = e.target.closest("[data-delt]");
+      if (x) {
+        var t = tracks.filter(function (y) { return y.id === x.getAttribute("data-delt"); })[0]; if (!t) return;
+        try { if (!(await VT.deleteTrack(client, t))) return; } catch (err) { alert("Couldn’t delete: " + (err.message || err)); return; }
+        if (cur && cur.id === t.id) { player.stop(true); cur = null; st.peaks = null; $("vspTrack").hidden = true; $("vspEmpty").hidden = false; history.replaceState(null, "", "vocal-splitter.html"); }
+        loadTracks(); return;
+      }
+      var b = e.target.closest(".vsp-track"); if (b && !b.disabled) openTrack(b.getAttribute("data-id"));
+    });
     $("vspName").addEventListener("input", function () { if (cur) { cur.title = this.value; save(true); } });
     $("vspLen").addEventListener("change", function () { $("vspLenCustom").hidden = this.value !== "custom"; });
     $("vspAuto").addEventListener("click", function () {
@@ -227,10 +237,9 @@
     });
     $("vspZip").addEventListener("click", exportAll);
     $("vspDelete").addEventListener("click", async function () {
-      if (!cur || !confirm("Delete “" + (cur.title || "this track") + "” and its splits from your account? Lip syncs you already made stay.")) return;
+      if (!cur) return;
+      try { if (!(await VT.deleteTrack(client, cur))) return; } catch (e) { alert("Couldn’t delete: " + (e.message || e)); return; }
       player.stop(true);
-      var r = await client.from("vocal_tracks").delete().eq("id", cur.id);
-      if (r.error) { alert("Couldn’t delete: " + r.error.message); return; }
       cur = null; st.peaks = null; $("vspTrack").hidden = true; $("vspEmpty").hidden = false;
       history.replaceState(null, "", "vocal-splitter.html"); loadTracks();
     });

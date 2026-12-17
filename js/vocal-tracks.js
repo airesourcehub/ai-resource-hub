@@ -264,5 +264,40 @@
   };
   VT.safeName = function (s) { return String(s || "Track").replace(/[^A-Za-z0-9 ._-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "Track"; };
 
+  // A styled "are you sure?" pop-up. Resolves true when the person confirms.
+  VT.confirm = function (o) {
+    return new Promise(function (done) {
+      var d = document.createElement("dialog"); d.className = "vt-ask";
+      d.innerHTML = '<h3></h3><p class="vt-ask-msg"></p><ul class="vt-ask-list"></ul><div class="vt-ask-btns"><button type="button" class="btn btn-secondary btn-small" data-a="0">Cancel</button><button type="button" class="btn btn-danger btn-small" data-a="1"></button></div>';
+      d.querySelector("h3").textContent = o.title || "Are you sure?";
+      d.querySelector(".vt-ask-msg").textContent = o.text || "";
+      var ul = d.querySelector(".vt-ask-list"); (o.items || []).forEach(function (t) { var li = document.createElement("li"); li.textContent = t; ul.appendChild(li); }); if (!(o.items || []).length) ul.remove();
+      d.querySelector('[data-a="1"]').textContent = o.ok || "Delete";
+      if (!document.getElementById("vtAskCss")) {
+        var st = document.createElement("style"); st.id = "vtAskCss";
+        st.textContent = ".vt-ask{border:1px solid var(--color-border);border-radius:14px;background:var(--color-surface);color:var(--color-text);padding:18px 20px;width:min(440px,92vw)}.vt-ask::backdrop{background:rgba(0,0,0,.6)}.vt-ask h3{margin:0 0 8px;font-size:1.05rem}.vt-ask-msg{margin:0 0 8px;color:var(--color-text-muted);font-size:.9rem;line-height:1.4}.vt-ask-list{margin:0 0 10px 18px;padding:0;font-size:.88rem}.vt-ask-list li{margin:2px 0}.vt-ask-btns{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}";
+        document.head.appendChild(st);
+      }
+      document.body.appendChild(d);
+      d.addEventListener("click", function (e) { var b = e.target.closest("[data-a]"); if (b || e.target === d) { var ok = !!(b && b.getAttribute("data-a") === "1"); d.close(); d.remove(); done(ok); } });
+      d.addEventListener("cancel", function () { d.remove(); done(false); });
+      d.showModal(); d.querySelector('[data-a="0"]').focus();
+    });
+  };
+  // Delete a vocal track (acapella + instrumental). Music videos made from it are deleted too, after the person agrees.
+  VT.deleteTrack = async function (client, t) {
+    var r = await client.from("music_videos").select("id,title").eq("track_id", t.id), mvs = r.data || [];
+    var ok = await VT.confirm({
+      title: "Delete “" + (t.title || "this track") + "”?",
+      text: mvs.length ? "This deletes the acapella, its instrumental and its splits. These music video projects use this track and will be deleted too:" : "This deletes the acapella, its instrumental and its splits. Lip syncs you already made stay.",
+      items: mvs.map(function (m) { return m.title || "Music video"; }),
+      ok: mvs.length ? "Delete track + " + mvs.length + " music video" + (mvs.length > 1 ? "s" : "") : "Delete track"
+    });
+    if (!ok) return false;
+    if (mvs.length) { var d1 = await client.from("music_videos").delete().in("id", mvs.map(function (m) { return m.id; })); if (d1.error) throw d1.error; }
+    var d2 = await client.from("vocal_tracks").delete().eq("id", t.id); if (d2.error) throw d2.error;
+    return true;
+  };
+
   window.VT = VT;
 })();

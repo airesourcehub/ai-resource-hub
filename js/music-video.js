@@ -217,10 +217,24 @@
     var el = $("mvList");
     el.innerHTML = mvs.length ? mvs.map(function (m) {
       var t = trackById(m.track_id);
-      return '<button type="button" class="vsp-track' + (mv && mv.id === m.id ? " is-on" : "") + '" data-id="' + m.id + '"><span class="vsp-track-name">' + esc(m.title) + '</span>' +
+      return '<div class="vt-li"><button type="button" class="vt-li-x" data-delmv="' + m.id + '" title="Delete this music video" aria-label="Delete ' + esc(m.title) + '">✕</button>' +
+        '<button type="button" class="vsp-track' + (mv && mv.id === m.id ? " is-on" : "") + '" data-id="' + m.id + '"><span class="vsp-track-name">' + esc(m.title) + '</span>' +
         '<span class="vsp-track-meta"><span class="vsp-chip m-' + (m.status === "done" ? "dry" : m.status === "rendering" ? "processing" : m.status === "error" ? "error" : "raw") + '">' +
-        ({ draft: "Draft", rendering: "Rendering…", done: "Done", error: "Error" }[m.status] || m.status) + '</span>' + (t ? esc(t.title) : "") + '</span></button>';
+        ({ draft: "Draft", rendering: "Rendering…", done: "Done", error: "Error" }[m.status] || m.status) + '</span>' + (t ? esc(t.title) : "") + '</span></button></div>';
     }).join("") : '<p class="frame-res">No music videos yet.</p>';
+  }
+
+  // delete a music video project (asks first); the vocal track it was made from stays
+  async function deleteMV(id) {
+    var m = mvs.filter(function (x) { return x.id === id; })[0] || (mv && mv.id === id ? mv : null); if (!m) return;
+    var ok = await VT.confirm({ title: "Delete “" + (m.title || "this music video") + "”?",
+      text: "The project, its scenes and its takes list are deleted. The vocal track stays in Vocal Splitter, and scene clips you rendered stay in My lip syncs.", ok: "Delete music video" });
+    if (!ok) return;
+    if (mv && mv.id === id) { try { player.stop(true); } catch (e) {} }
+    var r = await client.from("music_videos").delete().eq("id", id);
+    if (r.error) { status("Couldn’t delete it: " + r.error.message, "error"); return; }
+    if (mv && mv.id === id) { mv = null; $("mvView").hidden = true; $("mvSettings").hidden = true; $("mvEmpty").hidden = false; history.replaceState(null, "", "music-video.html"); }
+    status("Deleted “" + (m.title || "music video") + "”.", "success"); loadMVs();
   }
 
   // ------------------------------------------------------------- new / open
@@ -1403,7 +1417,10 @@
   function wire() {
     $("mvNewBtn").addEventListener("click", function () { showNew($("mvNewBox").hidden); });
     $("mvCreate").addEventListener("click", createMV);
-    $("mvList").addEventListener("click", function (e) { var b = e.target.closest(".vsp-track"); if (b) openMV(b.getAttribute("data-id")); });
+    $("mvList").addEventListener("click", function (e) {
+      var x = e.target.closest("[data-delmv]"); if (x) { deleteMV(x.getAttribute("data-delmv")); return; }
+      var b = e.target.closest(".vsp-track"); if (b) openMV(b.getAttribute("data-id"));
+    });
     $("mvTitle").addEventListener("input", function () { mv.title = this.value; $("mvHeadTitle").textContent = this.value; save(true); });
     Array.prototype.forEach.call(document.querySelectorAll('input[name="mvFormat"]'), function (r) { r.addEventListener("change", function () { mv.format = this.value; var root = document.querySelector(".mvc"); if (root) root.setAttribute("data-format", mv.format); save(); }); });
     $("mvEngine").addEventListener("change", function () { mv.engine = this.value; save(); });
@@ -1433,11 +1450,7 @@
       var old = mv.scenes; mv.scenes = scenesFromTrack(track).map(function (n) { var o = old.filter(function (x) { return Math.abs(x.start - n.start) < 0.05; })[0]; return o ? Object.assign({}, o, { start: n.start, end: n.end }) : n; });
       mv.renders = {}; mv._rendersDirty = true; save(); renderScenes(); loadAllPhotos(); drawWave();
     });
-    $("mvDelete").addEventListener("click", async function () {
-      if (!mv || !confirm("Delete “" + mv.title + "”? Rendered scene clips stay in My lip syncs.")) return;
-      await client.from("music_videos").delete().eq("id", mv.id); mv = null; $("mvView").hidden = true; $("mvSettings").hidden = true; $("mvEmpty").hidden = false;
-      history.replaceState(null, "", "music-video.html"); loadMVs();
-    });
+    $("mvDelete").addEventListener("click", function () { if (mv) deleteMV(mv.id); });
     $("mvTranscribe").addEventListener("click", async function () {
       if (!track) return; this.disabled = true; this.textContent = "Transcribing…";
       var fd = new FormData(); fd.append("text", "");
