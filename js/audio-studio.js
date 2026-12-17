@@ -442,6 +442,32 @@
       go(id);
     } catch (e) { say(e.message || "Something went wrong.", "error"); lock(false); }
   }
+  // "Use again": put back every setting the item was made with (saved by the server in meta.params).
+  function reuseSettings(row) {
+    var m = row.meta || {}, pr = m.params, t = st.tool;
+    function set(id, v) { if (v == null || v === "" || !$(id)) return; $(id).value = String(v); $(id).dispatchEvent(new Event("input")); $(id).dispatchEvent(new Event("change")); }
+    if (t === "music") $("asLyrics").value = pr && pr.lyrics != null ? pr.lyrics : "";
+    $("asTitle").value = m.title || "";
+    if (!pr) {
+      status("Style text is back. This one was made before the hub saved every setting, so set the lyrics, length and the rest again.", "");
+      return;
+    }
+    if (t === "music" || t === "sfx") {
+      if (pr.seconds) { var s = $("asSeconds"); if (+s.max < pr.seconds) s.max = pr.seconds; set("asSeconds", Math.round(pr.seconds)); }
+      set("asBpm", pr.bpm); set("asKey", pr.keyscale); set("asTime", pr.timesig); set("asLang", pr.language); set("asNegative", pr.negative);
+      if (t === "music" && $("asStyle")) {
+        var sv = pr.style || "";
+        if (sv && !Array.prototype.some.call($("asStyle").options, function (o) { return o.value === sv; })) {
+          var sid = sv.split(":")[0], alt = Array.prototype.filter.call($("asStyle").options, function (o) { return o.value.split(":")[0] === sid; })[0];
+          sv = alt ? alt.value : "";
+        }
+        $("asStyle").value = sv; styleUI();
+        if (pr.style_scale != null) { $("asStyleStr").value = pr.style_scale; $("asStyleStrOut").textContent = (+pr.style_scale).toFixed(2); }
+      }
+    }
+    if (t === "voice") { set("asVoice", pr.voice); set("asSpeed", pr.speed); set("asEmo", pr.exaggeration); set("asVLang", pr.language); }
+    status("All the settings from \u201c" + (m.title || row.prompt || "that one").slice(0, 60) + "\u201d are back. Change anything, then generate.", "success");
+  }
   function startRename(row, art) {
     var el = art.querySelector(".as-title"); if (!el || el.querySelector("input")) return;
     var old = el.textContent, inp = document.createElement("input");
@@ -467,7 +493,9 @@
     var mk = e.target.closest("[data-mk]"); if (mk) { makeVideo(row, mk.getAttribute("data-mk"), art); return; }
     if (e.target.closest("[data-reuse]")) {
       st.tool = row.mode.replace("audio_", ""); if (row.meta && row.meta.model && CAT[st.tool][row.meta.model]) st.model[st.tool] = row.meta.model;
-      paint(); $("asPrompt").value = row.prompt || ""; $("asPrompt").focus(); window.scrollTo({ top: 0, behavior: "smooth" });
+      paint(); $("asPrompt").value = row.prompt || "";
+      reuseSettings(row);
+      $("asPrompt").focus(); window.scrollTo({ top: 0, behavior: "smooth" });
     }
     if (e.target.closest("[data-del]")) {
       if (!window.confirm("Delete this audio permanently?")) return;
