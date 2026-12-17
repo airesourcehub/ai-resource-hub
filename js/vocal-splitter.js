@@ -304,6 +304,7 @@
     VT.draw($("vspWave"), st.peaks, { dur: dur(), bounds: st.bounds, sel: st.sel, drag: st.drag, view: st.view, gain: st.gain, hp: st.hp,
       words: cur && cur.lyrics ? cur.lyrics.words : null,
       playhead: player.playing ? player.position() : st.playStart });
+    sungTo(player.playing ? player.position() : st.playStart);
     if (!player.playing) $("vspTime").textContent = VT.fmt(st.playStart || 0) + " / " + VT.fmt(dur());
   }
   function renderSegs(onlySel) {
@@ -328,6 +329,7 @@
           '<button type="button" class="btn btn-secondary btn-small" data-act="mv" title="Use this piece as a scene in a music video">Music video →</button>' +
         '</span>' + lyrLine(s) + '</div>';
     }).join("");
+    if (kw) kw.list = null; sungTo(player.playing ? player.position() : st.playStart);
   }
   async function onSegClick(e) {
     var row = e.target.closest(".vsp-seg"); if (!row) return;
@@ -348,8 +350,40 @@
   }
   function lyrLine(s) {
     if (!cur || !cur.lyrics || !cur.lyrics.words) return "";
-    var t = VT.wordsText(VT.wordsIn(cur.lyrics, s.start, s.end));
-    return '<span class="vsp-seg-lyr">' + (t ? esc(t) : '<em>no words</em>') + '</span>';
+    var ws = VT.wordsIn(cur.lyrics, s.start, s.end);
+    if (!ws.length) return '<span class="vsp-seg-lyr"><em>no words</em></span>';
+    // one span per word, so each can light up as it's sung (see sungTo)
+    var out = "", ln = null;
+    ws.forEach(function (w) {
+      out += ln != null && w.ln !== ln ? " / " : out ? " " : "";
+      out += '<span class="vsp-w" data-s="' + w.s + '">' + esc(w.w) + '</span>'; ln = w.ln;
+    });
+    return '<span class="vsp-seg-lyr">' + out + '</span>';
+  }
+  // Karaoke: every word whose start is at or before the playhead is "sung" (green); later words stay white.
+  // Rewinding moves the playhead back, so those words go white again.
+  var kw;
+  function sungTo(t) {
+    var body = $("vspSegs"); if (!body) return;
+    kw = kw || { list: null, n: 0 };
+    if (!kw.list || !kw.list.length || !body.contains(kw.list[0])) {
+      kw.list = Array.prototype.slice.call(body.querySelectorAll(".vsp-w"));
+      kw.t = kw.list.map(function (e) { return +e.getAttribute("data-s"); }); kw.n = 0;
+      kw.list.forEach(function (e) { e.classList.remove("is-sung"); });
+    }
+    if (t == null || !isFinite(t)) t = -1;
+    var n = 0, lo = 0, hi = kw.t.length;               // n = how many words have started by t
+    while (lo < hi) { var m = (lo + hi) >> 1; if (kw.t[m] <= t) lo = m + 1; else hi = m; }
+    n = lo;
+    if (n === kw.n) return;
+    var a = Math.min(n, kw.n), b = Math.max(n, kw.n), on = n > kw.n;
+    for (var i = a; i < b; i++) kw.list[i].classList.toggle("is-sung", on);
+    if (on && player.playing && kw.list[n - 1]) {        // the word being sung right now
+      var cw = body.querySelector(".vsp-w.is-now"); if (cw) cw.classList.remove("is-now");
+      kw.list[n - 1].classList.add("is-now");
+    }
+    if (!on) { var c2 = body.querySelector(".vsp-w.is-now"); if (c2) c2.classList.remove("is-now"); }
+    kw.n = n;
   }
 
   // ------------------------------------------------------------- lyrics: transcribe or paste + line up

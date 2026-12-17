@@ -105,6 +105,9 @@ html[data-theme=light] .vsp-chip.m-dry { color: #15803d; }
 #vspPasteBox[hidden] { display: none !important; }
 .vsp-seg-lyr { grid-column: 2 / -1; font-size: .84rem; color: var(--color-text); opacity: .85; line-height: 1.4; }
 .vsp-seg-lyr em { color: var(--color-text-muted); }
+.vsp-w { transition: color .12s ease; }
+.vsp-w.is-sung { color: var(--color-accent); }
+.vsp-w.is-now { color: var(--color-accent); text-shadow: 0 0 10px var(--color-accent); font-weight: 600; }
 @media (max-width: 760px) { .vsp-seg-lyr { grid-column: 1 / -1; } }
 
 /* delete (✕) on each track / music video in the side lists */
