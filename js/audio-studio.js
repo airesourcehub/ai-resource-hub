@@ -13,7 +13,7 @@
   var CAT = {
     music: { ace15: { label: "ACE-Step 1.5 XL Turbo", max_seconds: 240, note: "Fast. Set BPM, key and time signature." },
              minimax3: { label: "MiniMax Music 3", max_seconds: 240, note: "Rich, detailed songs. Length is a maximum: it may end sooner." },
-             aceflash: { label: "ACE Music V1 Flash", max_seconds: 600, note: "Best vocals. Hits the exact length you set, up to 10 minutes." } },
+             aceflash: { label: "ACE Music V1 Flash", max_seconds: 600, note: "Best vocals. Aims for your length (up to 10 min); can end a bit early." } },
     sfx: { stable_audio_open: { label: "Stable Audio Open 1.0", max_seconds: 47, note: "Sound effects, foley, ambience, risers and loops up to 47 s." } },
     voice: { chatterbox_turbo: { label: "Chatterbox Turbo", note: "Fast, natural English. Clone any voice from a 10 s clip. Tags like [laugh] [sigh] work." },
              chatterbox: { label: "Chatterbox (emotion)", note: "English with an emotion slider for more dramatic reads. Clones voices." },
@@ -84,6 +84,7 @@
     if (t === "sfx" && +sec.value > 47) sec.value = 8;
     $("asSecondsOut").textContent = fmt(+sec.value);
     $("asLenHint").textContent = t !== "music" ? "" : m === "minimax3" ? "MiniMax decides where the song ends: this is the longest it can be, so it often comes out shorter."
+      : m === "aceflash" ? "ACE Music aims for this length. It can end a little early, mostly when the lyrics are short for the time; ACE-Step 1.5 is exact."
       : "The song is made at exactly this length.";
     $("asGo").textContent = { music: "Generate song", sfx: "Generate sound", voice: "Generate voice", stems: "Split song" }[t];
     try { localStorage.setItem("airh-audio-tool", t); } catch (e) {}
