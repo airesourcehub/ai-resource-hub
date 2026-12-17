@@ -120,8 +120,41 @@
     var s = await client.auth.getSession();
     st.user = s.data.session ? s.data.session.user : null;
     gate();
+    loadStyles();
     client.auth.onAuthStateChange(function (_e, sess) { st.user = sess ? sess.user : null; gate(); });
   })();
+  // ---------- your music styles (ACE-Step 1.5 LoRAs from the Train LoRA page)
+  async function loadStyles() {
+    if (!st.user) return;
+    try {
+      var r = await fetch(RENDER() + "/music-styles", { headers: { Authorization: "Bearer " + (await token()) } });
+      if (!r.ok) return;
+      var list = ((await r.json()).styles || []).filter(function (x) { return x.versions.some(function (v) { return v.status === "done"; }); });
+      if (!list.length) return;
+      var opts = ['<option value="">None: the plain model</option>'];
+      list.forEach(function (x) {
+        var done = x.versions.filter(function (v) { return v.status === "done"; });
+        opts.push('<option value="' + esc(x.id + ":latest") + '">' + esc(x.name) + " (newest, v" + done[done.length - 1].v + ")</option>");
+        done.slice().reverse().slice(1).forEach(function (v) { opts.push('<option value="' + esc(x.id + ":" + v.v) + '">' + esc(x.name) + " v" + v.v + "</option>"); });
+      });
+      $("asStyle").innerHTML = opts.join("");
+      var want = new URLSearchParams(location.search).get("style");
+      if (want) {
+        var sid = want.split(":")[0], wv = want.split(":")[1];
+        var newest = list.filter(function (x) { return x.id === sid; })[0];
+        if (newest) {
+          var dn = newest.versions.filter(function (v) { return v.status === "done"; });
+          $("asStyle").value = String(dn[dn.length - 1].v) === wv ? sid + ":latest" : want;
+          st.tool = "music"; st.model.music = "ace15"; paint();
+        }
+      }
+      styleUI();
+    } catch (e) {}
+  }
+  function styleUI() { $("asStyleStrWrap").hidden = !$("asStyle").value; }
+  $("asStyle").addEventListener("change", styleUI);
+  $("asStyleStr").addEventListener("input", function () { $("asStyleStrOut").textContent = (+this.value).toFixed(2); });
+
   function gate() {
     var g = $("asGate"), f = $("asForm");
     if (!st.user) { g.innerHTML = 'Audio tools run on the hub’s GPU. <a href="auth.html">Log in</a> to use them.'; g.style.display = ""; f.style.display = "none"; return; }
@@ -197,7 +230,8 @@
     if (st.ready && ((t === "voice" && !st.ready.voice) || (t === "stems" && !st.ready.stems))) { status("This tool is still being installed on the render PC. Try again in a few minutes.", "error"); return; }
     var fd = new FormData();
     fd.append("tool", t); fd.append("model", m); fd.append("prompt", p); fd.append("title", ($("asTitle").value || "").trim());
-    if (t === "music") { fd.append("lyrics", $("asLyrics").value || ""); fd.append("seconds", $("asSeconds").value); fd.append("bpm", $("asBpm").value); fd.append("keyscale", $("asKey").value); fd.append("timesig", $("asTime").value); fd.append("language", $("asLang").value); }
+    if (t === "music") { fd.append("lyrics", $("asLyrics").value || ""); fd.append("seconds", $("asSeconds").value); fd.append("bpm", $("asBpm").value); fd.append("keyscale", $("asKey").value); fd.append("timesig", $("asTime").value); fd.append("language", $("asLang").value);
+      if (m === "ace15" && $("asStyle").value) { fd.append("style", $("asStyle").value); fd.append("style_scale", $("asStyleStr").value); } }
     if (t === "sfx") { fd.append("seconds", $("asSeconds").value); fd.append("negative", $("asNegative").value || ""); }
     if (t === "voice") {
       fd.append("voice", $("asVoice").value); fd.append("speed", $("asSpeed").value); fd.append("exaggeration", $("asEmo").value); fd.append("language", $("asVLang").value);
@@ -328,7 +362,7 @@
     list.innerHTML = rows.map(function (x) {
       var m = x.meta || {}, url = absUrl(x.result_url), title = m.title || (x.prompt || "").slice(0, 70) || LABEL[x.mode];
       var stems = m.stems ? Object.keys(m.stems).map(function (k) { var u = absUrl(m.stems[k]); return '<div class="as-stem"><span>' + esc(k.replace(/_/g, " ")) + '</span><audio controls preload="none" src="' + esc(u) + '"></audio><a class="as-dl" href="' + esc(u) + '" download aria-label="Download ' + esc(k) + '">MP3</a></div>'; }).join("") : "";
-      return '<article class="as-item' + (x.id === highlight ? " is-new" : "") + '" data-id="' + esc(x.id) + '"><div class="as-item-head"><span class="as-tag">' + esc(LABEL[x.mode] || "Audio") + "</span><span class=\"as-tl\"><strong class=\"as-title\">" + esc(title) + '</strong><button type="button" class="as-ren" data-ren="1" title="Rename" aria-label="Rename"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></span><small>' + esc(MODEL_NAMES[m.model] || m.model || "") + (m.seconds ? " · " + fmt(m.seconds) : "") + " · " + new Date(x.created_at).toLocaleDateString() + "</small></div>" +
+      return '<article class="as-item' + (x.id === highlight ? " is-new" : "") + '" data-id="' + esc(x.id) + '"><div class="as-item-head"><span class="as-tag">' + esc(LABEL[x.mode] || "Audio") + "</span><span class=\"as-tl\"><strong class=\"as-title\">" + esc(title) + '</strong><button type="button" class="as-ren" data-ren="1" title="Rename" aria-label="Rename"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></span><small>' + esc(MODEL_NAMES[m.model] || m.model || "") + (m.style ? " · " + esc(m.style) + " v" + esc(m.style_version) : "") + (m.seconds ? " · " + fmt(m.seconds) : "") + " · " + new Date(x.created_at).toLocaleDateString() + "</small></div>" +
         (stems ? '<div class="as-stems">' + stems + "</div>" : '<audio controls preload="none" src="' + esc(url) + '"></audio>') +
         '<div class="as-acts">' + (m.wav ? '<a class="btn btn-secondary btn-sm" href="' + esc(absUrl(m.wav)) + '" download>Mastered WAV</a>' : "") + (m.zip ? '<a class="btn btn-primary btn-sm" href="' + esc(absUrl(m.zip)) + '" download>All stems (WAV zip)</a>' : '<a class="btn btn-primary btn-sm" href="' + esc(url) + '" download>Download MP3</a>') +
         (x.prompt && x.mode !== "audio_stems" && x.mode !== "audio_voiceover" ? '<button type="button" class="btn btn-secondary btn-sm" data-reuse="1">Use again</button>' : "") +

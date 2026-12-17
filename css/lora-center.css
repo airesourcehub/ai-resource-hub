@@ -103,3 +103,41 @@ html.lc-view-lock{overflow:hidden}
 .lc-more-fam:has(input:checked){border-color:var(--color-accent)}
 .lc-more-note{margin:0 0 10px;font-size:.82rem;color:var(--color-text-muted)}
 .lc-more-go{padding:8px 16px;font-size:.86rem}
+
+/* ---- Music styles (ACE-Step 1.5 LoRAs from your songs) */
+.ms-list{display:flex;flex-wrap:wrap;gap:8px}
+.ms-chip{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 14px;border-radius:12px;border:1px solid var(--color-border);background:transparent;color:inherit;cursor:pointer;font:inherit}
+.ms-chip small{color:var(--color-text-muted);font-size:.78rem}
+.ms-chip:hover,.ms-chip.is-on{border-color:var(--color-accent)}
+.ms-chip.is-on{background:var(--color-accent-soft,rgba(34,197,94,.1))}
+.ms-new{display:flex;gap:8px;margin-top:12px;max-width:520px}
+.ms-new input{flex:1}
+.ms-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:22px}
+.ms-head h3{margin:0;font-size:1.15rem;margin-right:auto}
+.ms-tagline{font-size:.82rem;color:var(--color-text-muted)}
+.ms-songs{display:grid;gap:8px;margin:10px 0 12px}
+.ms-song{display:flex;align-items:center;gap:10px;border:1px solid var(--color-border);border-radius:12px;padding:10px 12px}
+.ms-song-t{display:flex;flex-direction:column;gap:2px;margin-right:auto;min-width:0}
+.ms-song-t b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ms-song-t small{color:var(--color-text-muted);font-size:.8rem}
+.ms-warn{color:#f5a524}.ms-ok{color:var(--color-accent)}.ms-fresh{color:#f5a524}.ms-err{color:#ff6b6b;font-size:.85rem;margin-left:auto}
+.ms-x{width:26px;height:26px;border-radius:50%;border:1px solid var(--color-border);background:transparent;color:var(--color-text-muted);cursor:pointer;flex:0 0 auto}
+.ms-x:hover{color:#ff6b6b;border-color:#ff6b6b}
+.ms-train{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px}
+.ms-train label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--color-text-muted)}
+.ms-prog{margin-top:12px}
+.ms-prog-bar{height:8px;border-radius:99px;background:var(--color-border);overflow:hidden}
+.ms-prog-bar span{display:block;height:100%;width:0;background:var(--color-accent);transition:width .6s}
+.ms-prog small{display:block;margin-top:6px;color:var(--color-text-muted)}
+.ms-vers{display:grid;gap:8px;margin-top:8px}
+.ms-ver{display:flex;align-items:center;gap:12px;border:1px solid var(--color-border);border-radius:12px;padding:10px 12px}
+.ms-ver span{color:var(--color-text-muted);font-size:.85rem;margin-right:auto}
+.ms-edit{border:1px solid var(--color-border);border-radius:16px;background:var(--color-surface);color:var(--color-text);padding:20px;width:min(640px,94vw)}
+.ms-edit::backdrop{background:rgba(0,0,0,.6)}
+.ms-edit h3{margin:0 0 10px}
+.ms-edit audio{width:100%;margin-bottom:10px}
+.ms-edit textarea{width:100%}
+.ms-inst{display:flex;align-items:center;gap:8px;font-size:.9rem;margin:4px 0 10px}
+.ms-row3{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:10px}
+.ms-edit-btns{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+@media (max-width:640px){.ms-song{flex-wrap:wrap}.ms-row3{grid-template-columns:1fr 1fr}}

@@ -21,7 +21,7 @@
 <meta name="description" content="Train your own custom LoRA from a handful of images with a trigger word, running on your own GPU — then use it in the Image Studio." />
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/sheet.css?v=20261022b" />
-<link rel="stylesheet" href="css/lora-center.css?v=20261213b" />
+<link rel="stylesheet" href="css/lora-center.css?v=20261217m" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
 <style>
@@ -71,6 +71,7 @@
         <div class="lc-mapcard"><h3>Video &amp; scenes <em class="lc-tag lc-ready">Ready</em></h3><p>WAN 2.2 · the same LoRA type as @Auntie, @CrissP and @BlondeBree</p><ul><li>@mentions in Scene mode</li><li>Create Video</li><li>Claude connector</li></ul></div>
         <div class="lc-mapcard"><h3>Images <em class="lc-tag lc-beta">Beta</em></h3><p>FLUX.2 Klein 9B · trained test passed, going into Image Studio</p><ul><li>Image Studio (Klein 9B)</li></ul></div>
         <div class="lc-mapcard"><h3>Lip sync <em class="lc-tag lc-beta">Beta</em></h3><p>LTX-2.3 · trained test passed (BlondeBree), about 3 h on the GPU</p><ul><li>Lip Sync</li><li>Dance + lip-sync music videos</li></ul></div>
+        <div class="lc-mapcard"><h3>Music style <em class="lc-tag lc-beta">Beta</em></h3><p>ACE-Step 1.5 XL · trained on your own songs, about 1 h per 30 min of music</p><ul><li>Audio Studio (ACE-Step 1.5)</li></ul></div>
         <div class="lc-mapcard"><h3>No training needed</h3><p>These use your pictures directly:</p><ul><li>Motion Transfer and Swap</li><li>Character Sheets</li><li>Qwen image edits</li></ul></div>
       </div>
       <p class="lc-note">A LoRA only works with the model family it was trained on, so a WAN LoRA can’t be used in FLUX.2 and the other way round. That’s why the hub trains each family from the same dataset: you set it up once.</p>
@@ -112,6 +113,56 @@
         <h2 style="margin-top:36px">Your trained characters</h2>
         <div class="lc-mine" id="lcMine"><p class="as-empty">Loading…</p></div>
       </div>
+
+      <div class="lc-panel ms" id="msPanel" hidden>
+        <a id="music-styles"></a>
+        <h2>Music styles: your own sound</h2>
+        <p class="lc-note" style="margin-top:0">Train ACE-Step 1.5 on your own songs so the songs it writes come out in your style: your mix, your delivery, your vibe. Add more songs any time and train a new version; every version is kept, so you can always go back. Use it in the Audio Studio under ACE-Step 1.5.</p>
+        <div class="info-banner show" id="msNotReady" hidden>The music style trainer is still being installed on the render PC. You can add songs now and train once it's ready.</div>
+
+        <div class="lc-step">1 · Pick or make a style</div>
+        <div class="ms-list" id="msList"><p class="as-empty">Loading…</p></div>
+        <div class="ms-new"><input type="text" id="msNewName" maxlength="60" placeholder="New style name, e.g. Criss P Dancehall" /><button type="button" class="btn btn-secondary btn-small" id="msCreate">+ New style</button></div>
+
+        <div id="msStyle" hidden>
+          <div class="ms-head"><h3 id="msStyleName"></h3><span class="ms-tagline">Trigger word: <code id="msTag"></code></span>
+            <button type="button" class="btn btn-secondary btn-small" id="msRename">Rename</button><button type="button" class="btn btn-danger btn-small" id="msDelete">Delete style</button></div>
+
+          <div class="lc-step">2 · Your songs</div>
+          <p class="lc-note" id="msSongCount"></p>
+          <div class="ms-songs" id="msSongs"></div>
+          <button type="button" class="btn btn-secondary" id="msAdd">+ Add songs</button>
+          <input type="file" id="msFiles" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg,.aiff,.aif" multiple hidden />
+          <p class="lc-note">Use finished songs you own (your mixes, WAV or MP3). Paste each song's lyrics with [Verse], [Chorus] and so on: clean, accurate lyrics make the biggest difference to how clearly the style sings.</p>
+
+          <div class="lc-step">3 · Train</div>
+          <div class="ms-train">
+            <label>Strength of training <select id="msEpochs"><option value="50">Light (50 epochs)</option><option value="100" selected>Standard (100 epochs)</option><option value="200">Strong (200 epochs)</option></select></label>
+            <label>How <select id="msMode"></select></label>
+            <button type="button" class="btn btn-primary" id="msTrain">Train</button>
+            <button type="button" class="btn btn-secondary btn-small" id="msCancel" hidden>Stop training</button>
+          </div>
+          <p class="lc-note" id="msTrainEst"></p>
+          <div class="ms-prog" id="msProg" hidden><div class="ms-prog-bar"><span id="msProgBar"></span></div><small id="msProgText"></small></div>
+
+          <div class="lc-step">4 · Versions</div>
+          <div class="ms-vers" id="msVersions"></div>
+        </div>
+        <div class="form-status" id="msStatus"></div>
+      </div>
+
+      <dialog class="ms-edit" id="msEdit">
+        <h3>Lyrics &amp; details</h3>
+        <audio id="msEdAudio" controls preload="none"></audio>
+        <div class="field"><label for="msEdTitle">Title</label><input type="text" id="msEdTitle" maxlength="100" /></div>
+        <div class="field"><label for="msEdLyrics">Lyrics</label><textarea id="msEdLyrics" rows="10" placeholder="[Verse 1]&#10;Your lines&#10;&#10;[Chorus]&#10;Your hook"></textarea></div>
+        <label class="ms-inst"><input type="checkbox" id="msEdInst" /> Instrumental (no vocals)</label>
+        <div class="field"><label for="msEdCaption">What it sounds like <small>(optional)</small></label><input type="text" id="msEdCaption" maxlength="800" placeholder="e.g. Dancehall, bouncy drums, deep bass, confident male vocals with ad-libs" /></div>
+        <div class="ms-row3"><div class="field"><label for="msEdBpm">BPM</label><input type="number" id="msEdBpm" min="30" max="300" /></div>
+          <div class="field"><label for="msEdKey">Key</label><select id="msEdKey"></select></div>
+          <div class="field"><label for="msEdTime">Time</label><select id="msEdTime"><option value="4">4/4</option><option value="3">3/4</option><option value="6">6/8</option><option value="2">2/4</option></select></div></div>
+        <div class="ms-edit-btns"><button type="button" class="btn btn-secondary btn-small" id="msEdCancel">Cancel</button><button type="button" class="btn btn-primary btn-small" id="msEdSave">Save</button></div>
+      </dialog>
 
       <details class="lc-adv"><summary>Advanced: train a style or object LoRA from raw images</summary>
   <section>
@@ -217,6 +268,7 @@
 <script src="js/render-status.js"></script>
 <script src="js/influencer-presets.js?v=20261217p"></script>
 <script src="js/lora-center.js?v=20261217p"></script>
+<script src="js/music-styles.js?v=20261217a"></script>
 <script src="js/train-lora.js"></script>
 <script src="js/voice-type.js?v=20261215a" defer></script>
 </body>
