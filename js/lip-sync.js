@@ -110,6 +110,22 @@
   function showGate(html) { gate.innerHTML = html; gate.classList.add("show"); gate.style.display = ""; form.style.display = "none"; }
   function setStatus(m, k) { if (statusEl) { statusEl.textContent = m || ""; statusEl.className = "form-status" + (k ? " " + k : ""); } }
 
+  // Deep link from Audio Studio: lip-sync.html?audio=<file on the render PC>&name=<title> fills in the audio
+  (async function () {
+    var q = new URLSearchParams(location.search), u = q.get("audio"); if (!u) return;
+    try {
+      var host = new URL(u, location.href).hostname;
+      if (!/(^|\.)airesourcehub\.vip$/i.test(host) && host !== location.hostname) return;
+      var b = await (await fetch(u)).blob(), wav = /\.wav(\?|$)/i.test(u);
+      var nm = (q.get("name") || "audio").replace(/[^\w .-]+/g, "").slice(0, 60) + (wav ? ".wav" : ".mp3");
+      var f = new File([b], nm, { type: b.type && b.type.indexOf("audio/") === 0 ? b.type : (wav ? "audio/wav" : "audio/mpeg") });
+      var inp = document.getElementById("lipAudio"), dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files;
+      inp.dispatchEvent(new Event("change", { bubbles: true }));
+      var lab = inp.closest(".vs-drop"), fl = lab && lab.querySelector(".vs-drop-file"); if (fl) fl.textContent = nm;
+      setStatus("Your audio “" + (q.get("name") || nm) + "” is loaded. Add a photo or pick a character, then generate.", "success");
+    } catch (e) { setStatus("Couldn’t load that audio — upload it below.", "error"); }
+  })();
+
   async function onGenerate() {
     var img = document.getElementById("lipImage").files[0];
     var useTrack = !!(window.LipTracks && window.LipTracks.active());

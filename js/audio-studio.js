@@ -324,17 +324,96 @@
     list.innerHTML = rows.map(function (x) {
       var m = x.meta || {}, url = absUrl(x.result_url), title = m.title || (x.prompt || "").slice(0, 70) || LABEL[x.mode];
       var stems = m.stems ? Object.keys(m.stems).map(function (k) { var u = absUrl(m.stems[k]); return '<div class="as-stem"><span>' + esc(k.replace(/_/g, " ")) + '</span><audio controls preload="none" src="' + esc(u) + '"></audio><a class="as-dl" href="' + esc(u) + '" download aria-label="Download ' + esc(k) + '">MP3</a></div>'; }).join("") : "";
-      return '<article class="as-item' + (x.id === highlight ? " is-new" : "") + '" data-id="' + esc(x.id) + '"><div class="as-item-head"><span class="as-tag">' + esc(LABEL[x.mode] || "Audio") + "</span><strong>" + esc(title) + '</strong><small>' + esc(MODEL_NAMES[m.model] || m.model || "") + (m.seconds ? " · " + fmt(m.seconds) : "") + " · " + new Date(x.created_at).toLocaleDateString() + "</small></div>" +
+      return '<article class="as-item' + (x.id === highlight ? " is-new" : "") + '" data-id="' + esc(x.id) + '"><div class="as-item-head"><span class="as-tag">' + esc(LABEL[x.mode] || "Audio") + "</span><strong class=\"as-title\">" + esc(title) + '</strong><button type="button" class="as-ren" data-ren="1" title="Rename" aria-label="Rename"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button><small>' + esc(MODEL_NAMES[m.model] || m.model || "") + (m.seconds ? " · " + fmt(m.seconds) : "") + " · " + new Date(x.created_at).toLocaleDateString() + "</small></div>" +
         (stems ? '<div class="as-stems">' + stems + "</div>" : '<audio controls preload="none" src="' + esc(url) + '"></audio>') +
         '<div class="as-acts">' + (m.wav ? '<a class="btn btn-secondary btn-sm" href="' + esc(absUrl(m.wav)) + '" download>Mastered WAV</a>' : "") + (m.zip ? '<a class="btn btn-primary btn-sm" href="' + esc(absUrl(m.zip)) + '" download>All stems (WAV zip)</a>' : '<a class="btn btn-primary btn-sm" href="' + esc(url) + '" download>Download MP3</a>') +
         (x.prompt && x.mode !== "audio_stems" && x.mode !== "audio_voiceover" ? '<button type="button" class="btn btn-secondary btn-sm" data-reuse="1">Use again</button>' : "") +
-        '<button type="button" class="btn btn-secondary btn-sm" data-del="1">Delete</button></div></article>';
+        '<button type="button" class="btn btn-secondary btn-sm" data-del="1">Delete</button></div>' + videoBtns(x) + "</article>";
     }).join("");
     list._rows = rows;
+  }
+  // ------------------------------------------------------------- make a video from this audio
+  // Music video: the vocals become a dry acapella track (+ the instrumental), then the Music Video Creator opens with it.
+  // Narration video: the audio becomes a track and opens in the Music Video Creator with every scene as B-roll (no lip sync).
+  // Lip sync video: short audio opens straight in Lip Sync; longer audio becomes a track you pick a piece of.
+  function videoBtns(x) {
+    var s = (x.meta || {}).stems || {}, out = [];
+    if (x.mode === "audio_stems" && !s.vocals) return "";
+    if (s.vocals || x.mode === "audio_music") out.push('<button type="button" class="btn btn-primary btn-sm" data-mk="music"' + (s.vocals ? "" : ' title="Split the song into stems first for the cleanest lip sync"') + ">Create music video</button>");
+    out.push('<button type="button" class="btn ' + (out.length ? "btn-secondary" : "btn-primary") + ' btn-sm" data-mk="lip">Create lip sync video</button>');
+    out.push('<button type="button" class="btn btn-secondary btn-sm" data-mk="narration">Create narration video</button>');
+    return '<div class="as-mk"><span class="as-mk-lbl">Make a video</span>' + out.join("") + '<span class="as-mk-st" aria-live="polite"></span></div>';
+  }
+  function waitJob(id, say) {
+    return new Promise(function (ok, bad) {
+      (async function tick() {
+        try {
+          var r = await fetch(RENDER() + "/jobs/" + id, { headers: { Authorization: "Bearer " + (await token()) } });
+          var j = await r.json();
+          if (j.status === "done") return ok(j);
+          if (j.status === "error" || j.status === "cancelled") return bad(new Error("The GPU couldn’t process it: " + (j.error || j.status)));
+          say((j.stage || "Working…") + (j.progress ? " · " + Math.round(j.progress) + "%" : ""));
+        } catch (e) {}
+        setTimeout(tick, 2500);
+      })();
+    });
+  }
+  async function makeVideo(row, kind, art) {
+    var m = row.meta || {}, s = m.stems || {}, src = absUrl(s.vocals || row.result_url), inst = s.instrumental ? absUrl(s.instrumental) : "";
+    var title = (m.title || row.prompt || LABEL[row.mode] || "Audio").trim().slice(0, 100);
+    var stEl = art.querySelector(".as-mk-st"), btns = art.querySelectorAll("[data-mk]");
+    function say(t, k) { stEl.textContent = t || ""; stEl.className = "as-mk-st" + (k ? " is-" + k : ""); }
+    function lock(on) { Array.prototype.forEach.call(btns, function (b) { b.disabled = on; }); }
+    if (kind === "lip" && m.seconds && m.seconds <= 60) {
+      location.href = "lip-sync.html?audio=" + encodeURIComponent(src) + "&name=" + encodeURIComponent(title); return;
+    }
+    lock(true);
+    try {
+      say("Getting the audio…");
+      var blob = await (await fetch(src)).blob(), ext = (/\.(wav|mp3|m4a|flac|ogg)(\?|$)/i.exec(src) || [, "mp3"])[1];
+      var fd = new FormData();
+      fd.append("audio", new File([blob], title.replace(/[^\w .-]+/g, "").slice(0, 60) + "." + ext, { type: blob.type || "audio/mpeg" }));
+      fd.append("mode", kind === "music" ? "dry" : "raw"); fd.append("strength", "standard");
+      fd.append("title", title + (kind === "music" ? " (acapella)" : ""));
+      var r = await fetch(RENDER() + "/vocal-jobs", { method: "POST", headers: { Authorization: "Bearer " + (await token()) }, body: fd });
+      if (r.status === 423 || r.status === 403) throw new Error("The GPU is reserved for another user right now.");
+      if (!r.ok) { var t = ""; try { t = (await r.json()).detail; } catch (e) {} throw new Error(t || "The render service said HTTP " + r.status); }
+      var id = (await r.json()).job_id;
+      say(kind === "music" ? "Making a dry acapella on the GPU…" : "Saving it as a track…");
+      await waitJob(id, say);
+      if (inst) {
+        say("Adding the instrumental…");
+        var ib = await (await fetch(inst)).blob(), f2 = new FormData();
+        f2.append("instrumental", new File([ib], "instrumental.mp3", { type: ib.type || "audio/mpeg" }));
+        await fetch(RENDER() + "/vocal-tracks/" + id + "/instrumental", { method: "POST", headers: { Authorization: "Bearer " + (await token()) }, body: f2 });
+      }
+      say("Opening…", "ok");
+      location.href = kind === "lip" ? "lip-sync.html?track=" + encodeURIComponent(id) : "music-video.html?track=" + encodeURIComponent(id) + (kind === "narration" ? "&kind=narration" : "");
+    } catch (e) { say(e.message || "Something went wrong.", "error"); lock(false); }
+  }
+  function startRename(row, art) {
+    var el = art.querySelector(".as-title"); if (!el || el.querySelector("input")) return;
+    var old = el.textContent, inp = document.createElement("input");
+    inp.type = "text"; inp.value = old; inp.maxLength = 120; inp.className = "as-title-in";
+    el.textContent = ""; el.appendChild(inp); inp.focus(); inp.select();
+    var done = false;
+    async function finish(save) {
+      if (done) return; done = true;
+      var v = inp.value.trim();
+      if (!save || !v || v === old) { el.textContent = old; return; }
+      el.textContent = v;
+      var meta = Object.assign({}, row.meta || {}, { title: v });
+      var u = await client.from("render_jobs").update({ meta: meta }).eq("id", row.id);
+      if (u.error) { el.textContent = old; window.alert("Couldn’t rename it: " + u.error.message); } else row.meta = meta;
+    }
+    inp.addEventListener("keydown", function (ev) { if (ev.key === "Enter") finish(true); if (ev.key === "Escape") finish(false); });
+    inp.addEventListener("blur", function () { finish(true); });
   }
   $("asList").addEventListener("click", async function (e) {
     var art = e.target.closest(".as-item"); if (!art) return;
     var row = (this._rows || []).filter(function (x) { return x.id === art.getAttribute("data-id"); })[0]; if (!row) return;
+    if (e.target.closest("[data-ren]")) { startRename(row, art); return; }
+    var mk = e.target.closest("[data-mk]"); if (mk) { makeVideo(row, mk.getAttribute("data-mk"), art); return; }
     if (e.target.closest("[data-reuse]")) {
       st.tool = row.mode.replace("audio_", ""); if (row.meta && row.meta.model && CAT[st.tool][row.meta.model]) st.model[st.tool] = row.meta.model;
       paint(); $("asPrompt").value = row.prompt || ""; $("asPrompt").focus(); window.scrollTo({ top: 0, behavior: "smooth" });

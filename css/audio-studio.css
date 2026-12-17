@@ -52,3 +52,13 @@
   .as-stem { grid-template-columns: 1fr auto; }
   .as-stem span { grid-column: span 2; }
 }
+
+/* rename + make-a-video row */
+.as-item-head { flex-wrap: wrap; }
+.as-ren { background: none; border: 0; color: var(--color-text-muted); cursor: pointer; padding: 2px 4px; border-radius: 6px; display: inline-flex; align-items: center; }
+.as-ren:hover { color: var(--color-accent); }
+.as-title-in { font: inherit; font-weight: 700; padding: 3px 8px; border-radius: 8px; border: 1px solid var(--color-accent); background: var(--color-surface); color: inherit; min-width: 240px; }
+.as-mk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--color-border); }
+.as-mk-lbl { font-size: .78rem; color: var(--color-text-muted); margin-right: 4px; }
+.as-mk-st { font-size: .8rem; color: var(--color-text-muted); }
+.as-mk-st.is-error { color: #ff6b6b; } .as-mk-st.is-ok { color: var(--color-accent); }

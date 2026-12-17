@@ -97,7 +97,11 @@
     else if (tid) {
       var ex = mvs.filter(function (m) { return m.track_id === tid; })[0];
       if (ex) openMV(ex.id, +qs.get("scene"));
-      else { showNew(true); $("mvNewTrack").value = tid; var t = trackById(tid); if (t) $("mvNewTitle").value = t.title.replace(/\s*\((dry|acapella)\)\s*$/i, ""); }
+      else {
+        showNew(true); $("mvNewTrack").value = tid; var t = trackById(tid);
+        if (t) $("mvNewTitle").value = t.title.replace(/\s*\((dry|acapella)\)\s*$/i, "") + (qs.get("kind") === "narration" ? " (narration)" : "");
+        if (qs.get("kind") === "narration") status("Narration video: every scene starts as B-roll (pictures over the voice, no lip sync). You can switch any scene to a lip-sync shot later.", "success");
+      }
     }
   }
   async function token() {
@@ -226,7 +230,7 @@
     if (!t) { status("Pick a vocal track first (make one in Vocal Splitter).", "error"); return; }
     var fmt = (document.querySelector('input[name="mvNewFormat"]:checked') || {}).value || "portrait";
     var row = { user_id: user.id, track_id: tid, title: ($("mvNewTitle").value || t.title).trim().slice(0, 120), format: fmt,
-                engine: "infinitetalk", scenes: scenesFromTrack(t), artists: [{ key: "A", handle: "", name: "", desc: "" }] };
+                engine: "infinitetalk", scenes: scenesFromTrack(t).map(function (s) { if (qs.get("kind") === "narration") s.shot = "broll"; return s; }), artists: [{ key: "A", handle: "", name: "", desc: "" }] };
     var r = await client.from("music_videos").insert(row).select().single();
     if (r.error) { status("Couldn’t create it: " + r.error.message, "error"); return; }
     showNew(false); await loadMVs(); openMV(r.data.id, +qs.get("scene"));
