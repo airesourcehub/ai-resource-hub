@@ -55,7 +55,9 @@
 
 /* rename + make-a-video row */
 .as-item-head { flex-wrap: wrap; }
-.as-ren { background: none; border: 0; color: var(--color-text-muted); cursor: pointer; padding: 2px 4px; border-radius: 6px; display: inline-flex; align-items: center; }
+.as-tl { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.as-tl strong { min-width: 0; }
+.as-item-head .as-ren { width: auto; flex: 0 0 auto; background: transparent !important; box-shadow: none; border: 0; color: var(--color-text-muted); cursor: pointer; padding: 2px 4px; border-radius: 6px; display: inline-flex; align-items: center; }
 .as-ren:hover { color: var(--color-accent); }
 .as-title-in { font: inherit; font-weight: 700; padding: 3px 8px; border-radius: 8px; border: 1px solid var(--color-accent); background: var(--color-surface); color: inherit; min-width: 240px; }
 .as-mk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--color-border); }
