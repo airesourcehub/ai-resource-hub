@@ -289,3 +289,13 @@
 .mv-cast-row:first-of-type { margin-top: 0; }
 .mv-cast-row .mv-dance { border-left: 1px solid var(--color-border); padding-left: 10px; }
 .mv-cast-row .mv-cast-del { margin-top: 18px; }
+
+/* rename pencil */
+.mv-head-name { display: flex; align-items: center; gap: 8px; }
+.mv-head-name > span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mv-ren { flex: 0 0 auto; margin-left: auto; background: transparent; border: 0; color: var(--color-text-muted); cursor: pointer; padding: 4px; border-radius: 6px; display: inline-flex; align-items: center; }
+.mv-ren:hover { color: var(--color-accent); }
+.mv-li-ren { position: absolute; bottom: 8px; right: 10px; z-index: 1; opacity: .6; }
+.vt-li:hover .mv-li-ren, .mv-li-ren:focus-visible { opacity: 1; }
+.mv-ren-in { font: inherit; font-weight: 700; width: 100%; padding: 3px 8px; border-radius: 8px; border: 1px solid var(--color-accent); background: var(--color-surface); color: inherit; }
+.mv-ren-float { position: absolute; left: 8px; right: 40px; top: 8px; z-index: 2; width: auto; }

@@ -218,10 +218,39 @@
     el.innerHTML = mvs.length ? mvs.map(function (m) {
       var t = trackById(m.track_id);
       return '<div class="vt-li"><button type="button" class="vt-li-x" data-delmv="' + m.id + '" title="Delete this music video" aria-label="Delete ' + esc(m.title) + '">✕</button>' +
+        '<button type="button" class="mv-ren mv-li-ren" data-renmv="' + m.id + '" title="Rename" aria-label="Rename ' + esc(m.title) + '">' + PEN + '</button>' +
         '<button type="button" class="vsp-track' + (mv && mv.id === m.id ? " is-on" : "") + '" data-id="' + m.id + '"><span class="vsp-track-name">' + esc(m.title) + '</span>' +
         '<span class="vsp-track-meta"><span class="vsp-chip m-' + (m.status === "done" ? "dry" : m.status === "rendering" ? "processing" : m.status === "error" ? "error" : "raw") + '">' +
         ({ draft: "Draft", rendering: "Rendering…", done: "Done", error: "Error" }[m.status] || m.status) + '</span>' + (t ? esc(t.title) : "") + '</span></button></div>';
     }).join("") : '<p class="frame-res">No music videos yet.</p>';
+  }
+
+  // ------------------------------------------------------------- rename (pencil in the list and next to the title)
+  var PEN = "<svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 20h9\"/><path d=\"M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z\"/></svg>";
+  function setTitle(id, v) {
+    var m = mvs.filter(function (x) { return x.id === id; })[0]; if (m) m.title = v;
+    if (mv && mv.id === id) { mv.title = v; $("mvTitle").value = v; $("mvHeadTitle").textContent = v; save(); }
+    else client.from("music_videos").update({ title: v }).eq("id", id).then(function (r) { if (r.error) alert("Couldn\u2019t rename it: " + r.error.message); });
+    renderList();
+  }
+  function startRename(id, el) {
+    if (!el) return;
+    var li = el.closest(".vt-li"), host = li || el;          // in the list the name sits in a button, so float the box over it
+    if (host.querySelector(".mv-ren-in")) return;
+    var old = el.textContent, inp = document.createElement("input"), done = false;
+    inp.type = "text"; inp.value = old; inp.maxLength = 120; inp.className = "mv-ren-in" + (li ? " mv-ren-float" : "");
+    if (li) host.appendChild(inp); else { el.textContent = ""; el.appendChild(inp); }
+    inp.focus(); inp.select();
+    function finish(ok) {
+      if (done) return; done = true;
+      var v = inp.value.trim();
+      if (li) inp.remove(); else el.textContent = old;
+      if (!ok || !v || v === old) return;
+      el.textContent = v; setTitle(id, v);
+    }
+    inp.addEventListener("click", function (e) { e.stopPropagation(); });
+    inp.addEventListener("keydown", function (e) { e.stopPropagation(); if (e.key === "Enter") finish(true); if (e.key === "Escape") finish(false); });
+    inp.addEventListener("blur", function () { finish(true); });
   }
 
   // delete a music video project (asks first); the vocal track it was made from stays
@@ -1419,9 +1448,14 @@
     $("mvCreate").addEventListener("click", createMV);
     $("mvList").addEventListener("click", function (e) {
       var x = e.target.closest("[data-delmv]"); if (x) { deleteMV(x.getAttribute("data-delmv")); return; }
+      var rn = e.target.closest("[data-renmv]");
+      if (rn) { var li = rn.closest(".vt-li"); startRename(rn.getAttribute("data-renmv"), li && li.querySelector(".vsp-track-name")); return; }
+      if (e.target.closest(".mv-ren-in")) return;
       var b = e.target.closest(".vsp-track"); if (b) openMV(b.getAttribute("data-id"));
     });
-    $("mvTitle").addEventListener("input", function () { mv.title = this.value; $("mvHeadTitle").textContent = this.value; save(true); });
+    $("mvTitle").addEventListener("input", function () { mv.title = this.value; $("mvHeadTitle").textContent = this.value; var m = mvs.filter(function (x) { return x.id === mv.id; })[0]; if (m) m.title = this.value; save(true); });
+    $("mvTitle").addEventListener("change", renderList);
+    $("mvHeadRen").addEventListener("click", function () { if (mv) startRename(mv.id, $("mvHeadTitle")); });
     Array.prototype.forEach.call(document.querySelectorAll('input[name="mvFormat"]'), function (r) { r.addEventListener("change", function () { mv.format = this.value; var root = document.querySelector(".mvc"); if (root) root.setAttribute("data-format", mv.format); save(); }); });
     $("mvEngine").addEventListener("change", function () { mv.engine = this.value; save(); });
     $("mvMaster").addEventListener("input", function () { mv.master_prompt = this.value; save(true); });
