@@ -84,4 +84,34 @@ window.AIRH_INF_PRESETS = [
     { id: "lampshade-lou", name: "Lampshade Lou", tier: "total", view: "card", t: { gender: ["male"], age: ["adult"], ethnicity: ["european"], skin: ["fair"], build: ["heavy"], head: ["megajaw"], neck: ["column"], hair: ["lampshade"], haircolor: ["platinum"], accessories: ["glasses"] },
       x: "Signature: a gigantic swollen mega jaw twice as wide as his skull, thick column neck, platinum lampshade bob with a blunt fringe, tiny black oval sunglasses. Outfit: burgundy knit polo buttoned up, cream pleated high-waisted trousers, burgundy loafers" },
     { id: "frog-prof", name: "Professor Frog", tier: "frog", view: "card", t: { gender: ["male"], build: ["slim"], hair: ["tufts"], haircolor: ["white"], style: ["suits"], accessories: ["glasses", "bag"] } }
-  ];;
+  ];
+
+// Every preset, including ones the admin hid or deleted (admin panels and the wall's own ordering use this).
+window.AIRH_INF_PRESETS_ALL = window.AIRH_INF_PRESETS.slice();
+// Everywhere else (Train LoRA "Hub influencer", Baddies, pickers) only sees presets that are still live:
+// the admin's hidden, deleted and permanently deleted ones (site_settings key "influencer") are taken out of
+// AIRH_INF_PRESETS in place, from the last known settings right away, then again from the live settings.
+(function () {
+  var ALL = window.AIRH_INF_PRESETS_ALL, LIVE = window.AIRH_INF_PRESETS;
+  function apply(cfg) {
+    var gone = cfg ? [].concat(cfg.hidden || [], cfg.deleted || [], cfg.purged || []) : [];
+    var keep = ALL.filter(function (p) { return gone.indexOf(p.id) < 0; });
+    var same = keep.length === LIVE.length && keep.every(function (p, i) { return LIVE[i] === p; });
+    if (same) return;
+    LIVE.length = 0; Array.prototype.push.apply(LIVE, keep);
+    try { window.dispatchEvent(new CustomEvent("airh-presets-changed")); } catch (e) {}
+  }
+  try { apply(JSON.parse(localStorage.getItem("airh-inf-order") || "null")); } catch (e) {}
+  function refresh() {
+    if (typeof SUPABASE_URL === "undefined" || typeof SUPABASE_ANON_KEY === "undefined") return;
+    fetch(SUPABASE_URL + "/rest/v1/site_settings?key=eq.influencer&select=value", { headers: { apikey: SUPABASE_ANON_KEY, Authorization: "Bearer " + SUPABASE_ANON_KEY }, cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (rows) {
+        if (!rows) return;
+        var cfg = rows[0] ? rows[0].value : null;
+        try { localStorage.setItem("airh-inf-order", JSON.stringify(cfg)); } catch (e) {}
+        apply(cfg);
+      }).catch(function () {});
+  }
+  if (typeof SUPABASE_URL !== "undefined") refresh(); else document.addEventListener("DOMContentLoaded", refresh);
+})();

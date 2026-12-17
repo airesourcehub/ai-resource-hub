@@ -8,7 +8,7 @@
   var $ = function (id) { return document.getElementById(id); };
   if (!$("admin-inforder") || !window.AIRH_INF_PRESETS) return;
   var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  var ALL = window.AIRH_INF_PRESETS, byId = {};
+  var ALL = window.AIRH_INF_PRESETS_ALL || window.AIRH_INF_PRESETS, byId = {};
   ALL.forEach(function (p) { byId[p.id] = p; });
   var TIER = { normal: "Average", freak: "Bold", total: "Extreme" };
   var order = ALL.map(function (p) { return p.id; }), hidden = [], deleted = [], purged = [], dirty = false, dragId = null;

@@ -191,7 +191,7 @@
 
   // Presets for the Explore wall (images rendered on the 3090, in img/influencer/).
   // x = extra description (goes into "Anything else?"), view = shot used for the preset image.
-  var PRESETS = applyPresetOrder(window.AIRH_INF_PRESETS || [], loadPresetOrderCache());
+  var PRESETS = applyPresetOrder(window.AIRH_INF_PRESETS_ALL || window.AIRH_INF_PRESETS || [], loadPresetOrderCache());
 
   // ------------------------------------------------------------ state
   var $ = function (id) { return document.getElementById(id); };
@@ -227,7 +227,7 @@
         var before = JSON.stringify(loadPresetOrderCache());
         try { localStorage.setItem("airh-inf-order", JSON.stringify(cfg)); } catch (e) {}
         if (JSON.stringify(cfg) === before) return;
-        PRESETS = applyPresetOrder(window.AIRH_INF_PRESETS || [], cfg);
+        PRESETS = applyPresetOrder(window.AIRH_INF_PRESETS_ALL || window.AIRH_INF_PRESETS || [], cfg);
         if ($("presetWall")) renderPresets();
       }).catch(function () {});
   }

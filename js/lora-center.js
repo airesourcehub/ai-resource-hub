@@ -96,6 +96,10 @@
     }).join("") : '<p class="as-empty">No influencer matches that.</p>';
   }
   $("lcPresetFind").addEventListener("input", paintPresets);
+  window.addEventListener("airh-presets-changed", function () {   // the admin hid or deleted one: drop it from the grid
+    if ((window.AIRH_INF_PRESETS || []).every(function (p) { return p.id !== st.preset; })) st.preset = null;
+    if (st.src === "preset") paintPresets();
+  });
   $("lcPresetGrid").addEventListener("click", function (e) {
     var b = e.target.closest(".lc-preset"); if (!b) return;
     st.preset = b.getAttribute("data-pid");

@@ -8,7 +8,7 @@
   var $ = function (id) { return document.getElementById(id); };
   if (!$("admin-handles")) return;
   var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  var PRESETS = window.AIRH_INF_PRESETS || [];
+  var PRESETS = window.AIRH_INF_PRESETS_ALL || window.AIRH_INF_PRESETS || [];
   var RE = /^[A-Za-z][A-Za-z0-9_]{1,29}$/;
   function def(p) { return String(p.name || "").replace(/[^A-Za-z0-9_]/g, ""); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
