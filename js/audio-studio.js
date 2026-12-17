@@ -367,6 +367,14 @@
     if (kind === "lip" && m.seconds && m.seconds <= 60) {
       location.href = "lip-sync.html?audio=" + encodeURIComponent(src) + "&name=" + encodeURIComponent(title); return;
     }
+    function go(id) {
+      location.href = kind === "lip" ? "lip-sync.html?track=" + encodeURIComponent(id) : "music-video.html?track=" + encodeURIComponent(id) + (kind === "narration" ? "&kind=narration" : "");
+    }
+    // Already made a track (and music video) from this audio? Open that one instead of starting over.
+    var made = (m.tracks || {})[kind];
+    if (made) {
+      try { var ex = await client.from("vocal_tracks").select("id").eq("id", made).maybeSingle(); if (ex.data) { say("Opening your project…", "ok"); go(made); return; } } catch (e) {}
+    }
     lock(true);
     try {
       say("Getting the audio…");
@@ -387,8 +395,12 @@
         f2.append("instrumental", new File([ib], "instrumental.mp3", { type: ib.type || "audio/mpeg" }));
         await fetch(RENDER() + "/vocal-tracks/" + id + "/instrumental", { method: "POST", headers: { Authorization: "Bearer " + (await token()) }, body: f2 });
       }
+      try {   // remember it, so the next click opens the same project
+        var meta = Object.assign({}, row.meta || {}); meta.tracks = Object.assign({}, meta.tracks || {}); meta.tracks[kind] = id;
+        var u = await client.from("render_jobs").update({ meta: meta }).eq("id", row.id); if (!u.error) row.meta = meta;
+      } catch (e) {}
       say("Opening…", "ok");
-      location.href = kind === "lip" ? "lip-sync.html?track=" + encodeURIComponent(id) : "music-video.html?track=" + encodeURIComponent(id) + (kind === "narration" ? "&kind=narration" : "");
+      go(id);
     } catch (e) { say(e.message || "Something went wrong.", "error"); lock(false); }
   }
   function startRename(row, art) {

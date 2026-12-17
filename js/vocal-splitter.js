@@ -113,7 +113,7 @@
     $("vspLen").value = [10, 15, 20, 30].indexOf(t.split_len) >= 0 ? String(t.split_len) : (t.split_len ? "custom" : "20");
     $("vspLenCustom").hidden = $("vspLen").value !== "custom"; if ($("vspLen").value === "custom") $("vspLenCustom").value = t.split_len;
     history.replaceState(null, "", "vocal-splitter.html?track=" + id);
-    var mvb = $("vspMakeMV"); if (mvb) mvb.href = "music-video.html?track=" + encodeURIComponent(id);
+    mvButton(id); loadBeat();
     $("vspLyrText").value = "";
     $("vspLoading").hidden = false; $("vspLoading").textContent = "Loading the waveform…";
     try {
@@ -267,7 +267,55 @@
     }
     return st.buf;
   }
-  async function playFrom(a, b) { var buf = await listenBuf(); if (!buf) return; player.play(buf, a, b); setPlayUI(); }
+  async function playFrom(a, b) { var buf = await listenBuf(); if (!buf) return; player.play(buf, a, b, beatOpts()); setPlayUI(); }
+
+  // ------------------------------------------------------------- instrumental under the vocal (same file the music video uses)
+  var beat = { buf: null, on: true, vol: 0.8, loading: false };
+  try { var bs0 = JSON.parse(localStorage.getItem("airh-vsp-beat") || "{}"); if (bs0.vol != null) beat.vol = +bs0.vol; if (bs0.on === false) beat.on = false; } catch (e) {}
+  function beatOpts() { return beat.on && beat.buf ? { buf: beat.buf, off: +(cur && cur.inst_offset || 0), gain: beat.vol } : null; }
+  function beatUI() {
+    var has = !!(cur && cur.instrumental_url);
+    $("vspBeatOn").textContent = beat.on ? "On" : "Off"; $("vspBeatOn").classList.toggle("is-on", beat.on && has);
+    $("vspBeatOn").disabled = !has; $("vspBeatVol").disabled = !has; $("vspBeatVol").value = beat.vol;
+    $("vspBeatAdd").textContent = has ? "Replace" : "+ Add instrumental";
+    $("vspBeatInfo").textContent = !has ? "" : beat.loading ? "Loading…" : beat.buf ? "" : "Couldn\u2019t load it";
+    try { localStorage.setItem("airh-vsp-beat", JSON.stringify({ on: beat.on, vol: beat.vol })); } catch (e) {}
+  }
+  async function loadBeat() {
+    beat.buf = null; beat.loading = !!(cur && cur.instrumental_url); beatUI();
+    if (!beat.loading) return;
+    var id = cur.id;
+    try { var b = await VT.decode(VT.abs(cur.instrumental_url)); if (cur && cur.id === id) beat.buf = b; } catch (e) {}
+    if (cur && cur.id === id) { beat.loading = false; beatUI(); }
+  }
+  function restartIfPlaying() { if (player.playing) { var p = player.position(); player.stop(true); playFrom(p, null); } }
+  async function uploadBeat(file) {
+    if (!file || !cur) return;
+    var fd = new FormData(); fd.append("instrumental", file);
+    $("vspBeatInfo").textContent = "Uploading and lining it up…";
+    try {
+      var r = await fetch(VT.base() + "/vocal-tracks/" + cur.id + "/instrumental", { method: "POST", headers: { Authorization: "Bearer " + await token() }, body: fd });
+      var d = await r.json(); if (!r.ok) throw new Error(d.detail || "HTTP " + r.status);
+      cur.instrumental_url = d.instrumental_url; cur.inst_offset = d.offset; beat.on = true;
+      await loadBeat(); restartIfPlaying();
+      $("vspBeatInfo").textContent = "Added (" + d.how + ")";
+    } catch (e) { $("vspBeatInfo").textContent = "Couldn\u2019t add it: " + e.message; }
+  }
+  $("vspBeatOn").addEventListener("click", function () { beat.on = !beat.on; beatUI(); restartIfPlaying(); });
+  $("vspBeatVol").addEventListener("input", function () { beat.vol = +this.value; player.setBeatGain(beat.vol); beatUI(); });
+  $("vspBeatAdd").addEventListener("click", function () { $("vspBeatFile").click(); });
+  $("vspBeatFile").addEventListener("change", function () { var f = this.files[0]; this.value = ""; uploadBeat(f); });
+
+  // "Make a music video" opens the project already made from this track, if there is one
+  async function mvButton(id) {
+    var a = $("vspMakeMV"); if (!a) return;
+    a.href = "music-video.html?track=" + encodeURIComponent(id); a.textContent = "Make a music video \u2192";
+    try {
+      var r = await client.from("music_videos").select("id,title").eq("track_id", id).order("updated_at", { ascending: false }).limit(1);
+      var m = r.data && r.data[0];
+      if (m && cur && cur.id === id) { a.href = "music-video.html?id=" + encodeURIComponent(m.id); a.textContent = "Open music video \u2192"; a.title = "Opens \u201c" + (m.title || "your music video") + "\u201d"; }
+    } catch (e) {}
+  }
   function setPlayUI() { $("vspPlay").textContent = player.playing ? "❚❚ Pause" : "▶ Play"; if (!player.playing) redraw(); }
   function focusT() { var p = player.position(); if (p != null) return p; if (st.playStart != null && st.playStart >= st.view.start && st.playStart <= st.view.start + st.view.span) return st.playStart; return st.view.start + st.view.span / 2; }
   function zoomH(f, at) {

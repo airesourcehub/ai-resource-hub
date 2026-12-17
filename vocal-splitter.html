@@ -21,7 +21,7 @@
 <meta name="description" content="Load an acapella, strip the reverb and echo, split it into pieces on the pauses, export WAVs and send any piece straight to Lip Sync." />
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/video.css" />
-<link rel="stylesheet" href="css/vocal-splitter.css?v=20261217k" />
+<link rel="stylesheet" href="css/vocal-splitter.css?v=20261217s" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
 </head>
@@ -84,12 +84,13 @@
         <input type="text" id="vspName" class="vsp-name" maxlength="120" aria-label="Track name" />
         <span class="vsp-meta" id="vspMeta"></span>
         <span class="vsp-saved" id="vspSaved"></span>
-        <a class="btn btn-primary btn-small" id="vspMakeMV" href="music-video.html">Make a music video →</a>
+        <a class="btn btn-primary btn-small" id="vspMakeMV" href="music-video.html" title="Makes a music video from this track, or opens the one you already started">Make a music video →</a>
         <button type="button" class="btn btn-danger btn-small" id="vspDelete">Delete track</button>
       </div>
       <div class="vsp-transport">
         <button type="button" class="btn btn-primary btn-small" id="vspPlay">▶ Play</button>
         <span class="vsp-time" id="vspTime">0:00.0 / 0:00.0</span>
+        <span class="vsp-beat" id="vspBeat"><span>Instrumental:</span><button type="button" id="vspBeatOn" title="Play the instrumental under the vocal">Off</button><input type="range" id="vspBeatVol" min="0" max="1.2" step="0.05" value="0.8" aria-label="Instrumental volume" /><button type="button" id="vspBeatAdd">+ Add instrumental</button><input type="file" id="vspBeatFile" accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg" hidden /><span class="vsp-beat-info" id="vspBeatInfo"></span></span>
         <div class="vsp-listen" id="vspListen" hidden><span>Listen:</span><button type="button" data-src="dry" class="is-on">Dry</button><button type="button" data-src="raw">Original</button></div>
       </div>
       <div class="vsp-zoom" aria-label="Waveform zoom">
@@ -149,8 +150,8 @@
 <script src="js/ref-intake.js"></script>
 <script src="js/auth-nav.js"></script>
 <script src="js/render-status.js"></script>
-<script src="js/vocal-tracks.js?v=20261217c"></script>
-<script src="js/vocal-splitter.js?v=20261217k"></script>
+<script src="js/vocal-tracks.js?v=20261217s"></script>
+<script src="js/vocal-splitter.js?v=20261217s"></script>
 <script src="js/file-thumb.js"></script>
 <script src="js/voice-type.js?v=20261215a" defer></script>
 </body>

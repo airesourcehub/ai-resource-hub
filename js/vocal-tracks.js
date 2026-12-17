@@ -239,17 +239,27 @@
   };
 
   // ---- simple player over a decoded buffer: play(from, to), stop(), position()
+  // beat (optional): { buf, off, gain } — an instrumental played under the vocal; its time = vocal time + off
   VT.Player = function () {
-    var src = null, t0 = 0, from = 0, to = null, self = this;
+    var src = null, bsrc = null, bgain = null, t0 = 0, from = 0, to = null, self = this;
     this.playing = false; this.onend = null;
-    this.play = function (buf, a, b) {
+    this.play = function (buf, a, b, beat) {
       self.stop(true); var c = VT.ctx(); if (c.state === "suspended") c.resume();
       var node = c.createBufferSource(); node.buffer = buf; node.connect(c.destination);
       from = Math.max(0, a || 0); to = b != null ? Math.min(buf.duration, b) : buf.duration;
-      node.onended = function () { if (src === node) { self.playing = false; src = null; if (self.onend) self.onend(); } };
-      src = node; node.start(0, from, Math.max(0.01, to - from)); t0 = c.currentTime; self.playing = true;
+      node.onended = function () { if (src === node) { self.playing = false; src = null; self._stopBeat(); if (self.onend) self.onend(); } };
+      var now = c.currentTime + 0.03;
+      src = node; node.start(now, from, Math.max(0.01, to - from)); t0 = now; self.playing = true;
+      if (beat && beat.buf) {
+        var bs = c.createBufferSource(), g = c.createGain(); bs.buffer = beat.buf; g.gain.value = beat.gain == null ? 0.8 : beat.gain;
+        bs.connect(g); g.connect(c.destination);
+        var bt = from + (beat.off || 0), wait = bt < 0 ? -bt : 0, len = to - from - wait;
+        if (len > 0.01 && bt + wait < beat.buf.duration) { bs.start(now + wait, bt + wait, len); bsrc = bs; bgain = g; }
+      }
     };
-    this.stop = function (quiet) { if (src) { var s = src; src = null; try { s.onended = null; s.stop(); } catch (e) {} } self.playing = false; if (!quiet && self.onend) self.onend(); };
+    this.setBeatGain = function (v) { if (bgain) bgain.gain.value = v; };
+    this._stopBeat = function () { if (bsrc) { try { bsrc.stop(); } catch (e) {} bsrc = null; bgain = null; } };
+    this.stop = function (quiet) { if (src) { var s = src; src = null; try { s.onended = null; s.stop(); } catch (e) {} } self._stopBeat(); self.playing = false; if (!quiet && self.onend) self.onend(); };
     this.position = function () { return self.playing ? Math.min(to, from + (VT.ctx().currentTime - t0)) : null; };
   };
 
