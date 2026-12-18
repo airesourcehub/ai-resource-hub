@@ -9,7 +9,7 @@
   var gate = $("mvGate"), form = $("mvForm"); if (!gate || !form) return;
   var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   var user = null, tracks = [], chars = [], mvs = [], mv = null, track = null;
-  var buf = null, peaks = null, hp = null, saveT = null, lyrT = null, pollT = null, rowPollT = null;
+  var buf = null, an = null, peaks = null, hp = null, saveT = null, lyrT = null, pollT = null, rowPollT = null;
   // ---- playback: the dry or wet vocal + the instrumental, each with its own level (the lip sync always uses the dry vocal)
   var bufWet = null, bufInst = null, instOpen = false;
   var mixSet = { vox: "dry", voxMute: false, instMute: false, voxVol: 1, instVol: 0.85 };
@@ -203,6 +203,13 @@
     if (!dlg.open) dlg.showModal();
   }
 
+  var refT = 0;
+  async function refreshTrackNames() {
+    if (Date.now() - refT < 3000) return; refT = Date.now();
+    var sel = $("mvNewTrack").value; await loadTracks(); if (sel) $("mvNewTrack").value = sel;
+    if (track) { var t = trackById(track.id); if (t && t.title !== track.title) { track.title = t.title; $("mvTrackLink").textContent = "Track: " + t.title + " →"; } }
+    renderList();
+  }
   async function loadTracks() { try { tracks = await VT.list(client, true); } catch (e) { tracks = []; } fillTrackSelect(); }
   async function loadMVs() {
     var r = await client.from("music_videos").select("id,title,track_id,status,final_url,updated_at").order("updated_at", { ascending: false });
@@ -278,6 +285,29 @@
     if (r.error) { status("Couldn’t create it: " + r.error.message, "error"); return; }
     showNew(false); await loadMVs(); openMV(r.data.id, +qs.get("scene"));
   }
+  // ------------------------------------------------------------- auto-split into scenes of at most N seconds
+  function splitLen() { var v = +((mv && mv.output || {}).split_len); return v >= 3 && v <= 60 ? v : 10; }
+  function sceneTouched(s) { return !!(s.prompt || s.frame_url || s.label || (s.cast && s.cast.length) || (s.location && s.location.mode && s.location.mode !== "none")); }
+  function autoSplitFresh() {   // a project nobody has worked on yet gets split to the scene length on its own
+    if (!mv || !buf || !mv.scenes.length || Object.keys(mv.renders || {}).length || mv.scenes.some(sceneTouched)) return;
+    var L = splitLen(); if (!mv.scenes.some(function (s) { return s.end - s.start > L + 0.3; })) return;
+    autoSplit(L, true);
+  }
+  function autoSplit(L, quiet) {
+    if (!buf) { status("The audio is still loading.", ""); return; }
+    if (!an) an = VT.envelope(buf, 0.02);
+    var bounds = VT.smartSplit(an, buf.duration, L, track && track.lyrics ? track.lyrics.words : null);
+    var segs = VT.segmentsFrom(bounds, buf.duration), old = mv.scenes;
+    tlPush();
+    mv.scenes = segs.map(function (n) {
+      var o = old.filter(function (x) { return Math.abs(x.start - n.start) < 0.05; })[0];
+      return o ? Object.assign({}, o, { start: n.start, end: n.end }) : { id: newId(), start: n.start, end: n.end, label: "", prompt: "", shot: "performance", engine: "auto", who: null, location: { mode: "none" } };
+    });
+    mv.renders = {}; mv._rendersDirty = true; mv._sel = 0;
+    save(); renderScenes(); loadAllPhotos(); drawWave(); renderStrip();
+    var lg = mv.scenes.reduce(function (m, s) { return Math.max(m, s.end - s.start); }, 0);
+    status("Split into " + mv.scenes.length + " scenes of up to " + L + " s (longest " + lg.toFixed(1) + " s), cut at line ends and pauses.", "success");
+  }
   function scenesFromTrack(t) {
     var segs = (t.splits && t.splits.length) ? t.splits : VT.segmentsFrom([], t.duration);
     return segs.map(function (s) { return { id: newId(), start: +s.start, end: +s.end, label: s.label || "", prompt: "", shot: "performance", engine: "auto", who: null, location: { mode: "none" } }; });
@@ -298,10 +328,11 @@
     var root = document.querySelector(".mvc"); if (root) root.setAttribute("data-format", mv.format || "portrait");
     $("mvTrackLink").href = track ? "vocal-splitter.html?track=" + track.id : "vocal-splitter.html";
     $("mvTrackLink").textContent = track ? "Track: " + track.title + " →" : "Track missing";
+    $("mvSplitLen").value = String(splitLen());
     renderFinal(); renderScenes();
     buf = null; peaks = null; hp = null;
     if (track) {
-      try { buf = await VT.decode(VT.abs(track.preview_url)); peaks = VT.peaks(buf, 1400); hp = VT.hiPeaks(buf, 0.004); drawWave(); renderStrip(); loadExtras(); }
+      try { buf = await VT.decode(VT.abs(track.preview_url)); an = null; peaks = VT.peaks(buf, 1400); hp = VT.hiPeaks(buf, 0.004); autoSplitFresh(); drawWave(); renderStrip(); loadExtras(); }
       catch (e) { $("mvWaveMsg").textContent = "Couldn’t load the audio from your GPU. Is the render PC on?"; }
     }
     if (sceneIdx >= 0 && !isNaN(sceneIdx)) { var c = document.querySelector('.mv-scene[data-i="' + sceneIdx + '"]'); if (c) { c.classList.add("is-flash"); c.scrollIntoView({ block: "center", behavior: "smooth" }); } }
@@ -1484,7 +1515,17 @@
       var old = mv.scenes; mv.scenes = scenesFromTrack(track).map(function (n) { var o = old.filter(function (x) { return Math.abs(x.start - n.start) < 0.05; })[0]; return o ? Object.assign({}, o, { start: n.start, end: n.end }) : n; });
       mv.renders = {}; mv._rendersDirty = true; save(); renderScenes(); loadAllPhotos(); drawWave();
     });
+    $("mvSplitLen").addEventListener("change", function () { if (!mv) return; mv.output = Object.assign({}, mv.output, { split_len: +this.value }); save(); });
+    $("mvAutoSplit").addEventListener("click", function () {
+      if (!mv) return;
+      var busy = Object.keys(mv.renders || {}).length || mv.scenes.some(sceneTouched);
+      if (busy && !confirm("Split the whole song again into scenes of up to " + splitLen() + " s? Settings stay on scenes that still start at the same time; rendered clips have to be made again. You can undo this.")) return;
+      autoSplit(splitLen());
+    });
     $("mvDelete").addEventListener("click", function () { if (mv) deleteMV(mv.id); });
+    // a track renamed in Vocal Splitter (or Audio Studio) shows its new name when you come back to this tab
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") refreshTrackNames(); });
+    window.addEventListener("focus", refreshTrackNames);
     $("mvTranscribe").addEventListener("click", async function () {
       if (!track) return; this.disabled = true; this.textContent = "Transcribing…";
       var fd = new FormData(); fd.append("text", "");

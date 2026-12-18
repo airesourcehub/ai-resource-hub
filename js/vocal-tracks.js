@@ -140,6 +140,52 @@
     if (bounds.length && dur - last < Math.min(3, len * 0.3) && dur - (bounds.length > 1 ? bounds[bounds.length - 2] : 0) <= len + 0.5) bounds.pop();
     return bounds;
   };
+  // Scene splits: every piece is at most `len` seconds and each cut lands between words. It prefers, in order,
+  // the end of a lyric line, the end of a sentence or ad-lib, a comma, then any clear pause; among good breaks it
+  // takes the latest one that still fits (a 9 s piece that ends on a line beats a 10 s piece that cuts a phrase).
+  // Falls back to the quietest moment when no word break fits (long instrumental parts, no lyrics).
+  VT.smartSplit = function (an, dur, len, words) {
+    var ws = (words || []).filter(function (w) { return w && !w.guess && w.w && !/^\[|\]$/.test(w.w) && isFinite(w.s) && isFinite(w.e); })
+      .sort(function (a, b) { return a.s - b.s; });
+    if (!ws.length) return VT.autoSplit(an, dur, len, true);
+    var hop = an ? an.hop : 0.02, sm = an ? smooth(an.env, Math.max(2, Math.round(0.12 / hop))) : null, ref = 1;
+    if (sm && sm.length) { var srt = Array.prototype.slice.call(sm).sort(function (a, b) { return a - b; }); ref = Math.max(1e-4, srt[Math.floor(srt.length * 0.9)]); }
+    function quiet(a, b) {                    // quietest moment in [a, b]: {t, q (0 loud .. 1 silent)}
+      if (!sm || b - a < hop) return { t: (a + b) / 2, q: 0.3 };
+      var best = Infinity, bt = (a + b) / 2;
+      for (var i = Math.max(0, Math.floor(a / hop)); i <= Math.floor(b / hop) && i < sm.length; i++) if (sm[i] < best) { best = sm[i]; bt = i * hop; }
+      return { t: bt, q: Math.max(0, Math.min(1, 1 - best / ref)) };
+    }
+    function mid(w) { return (w.s + w.e) / 2; }
+    var cands = [];
+    if (ws[0].s > 1) { var q0 = quiet(Math.max(0, ws[0].s - 1.5), ws[0].s); cands.push({ t: Math.min(q0.t, ws[0].s - 0.05), sc: 3 + 2 * q0.q }); }
+    for (var k = 0; k < ws.length; k++) {
+      var a = ws[k], b = ws[k + 1];
+      var lo = Math.max(mid(a), a.e - 0.25), hi = b ? Math.min(mid(b), b.s + 0.25) : Math.min(dur, a.e + 1.5);
+      if (hi < lo) hi = lo;
+      var qq = quiet(lo, hi), sc = 2 * qq.q;
+      if (!b || b.ln !== a.ln) sc += 3;                                         // end of a lyric line
+      if (/[.!?…]["”’')\]]*$/.test(a.w)) sc += 2;                               // end of a sentence
+      else if (/[,;:—–]["”’')\]]*$/.test(a.w)) sc += 1;                         // comma / pause in the phrase
+      if (/\)["”’]*[.,!?]?$/.test(a.w) || (b && /^["“‘]?\(/.test(b.w))) sc += 1.5; // ad-lib starts or ends
+      if (b && b.s - a.e > 0.6) sc += 1;                                        // a real gap between the words
+      cands.push({ t: Math.max(0, Math.min(dur, qq.t)), sc: sc });
+    }
+    var bounds = [], last = 0, minLen = Math.min(3, len * 0.4);
+    while (dur - last > len + 0.25) {
+      var best = null, bs = -Infinity;
+      for (var c = 0; c < cands.length; c++) {
+        var L = cands[c].t - last; if (L < minLen || L > len) continue;
+        var s = cands[c].sc + 1.2 * L / len; if (s > bs) { bs = s; best = cands[c]; }
+      }
+      var cut = best ? best.t : quiet(last + len * 0.6, last + len).t;
+      cut = Math.round(cut * 100) / 100;
+      if (cut - last < 0.5 || cut - last > len) cut = Math.round((last + len) * 100) / 100;
+      bounds.push(cut); last = cut;
+    }
+    if (bounds.length && dur - last < 1.5 && dur - (bounds.length > 1 ? bounds[bounds.length - 2] : 0) <= len + 0.25) bounds.pop();
+    return bounds;
+  };
   // How much of a segment has voice in it (0..1)
   VT.voiced = function (an, s, e) {
     if (!an.thr) {

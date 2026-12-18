@@ -110,7 +110,7 @@
     $("vspName").value = t.title || "";
     $("vspMeta").textContent = (t.mode === "dry" ? "Dry (reverb + echo removed)" : "Raw (as uploaded)") + " · " + VT.fmt(t.duration, 1);
     $("vspListen").hidden = t.mode !== "dry"; setListenUI();
-    $("vspLen").value = [10, 15, 20, 30].indexOf(t.split_len) >= 0 ? String(t.split_len) : (t.split_len ? "custom" : "20");
+    $("vspLen").value = [10, 15, 20, 30].indexOf(t.split_len) >= 0 ? String(t.split_len) : (t.split_len ? "custom" : "10");
     $("vspLenCustom").hidden = $("vspLen").value !== "custom"; if ($("vspLen").value === "custom") $("vspLenCustom").value = t.split_len;
     history.replaceState(null, "", "vocal-splitter.html?track=" + id);
     mvButton(id); loadBeat();
@@ -124,14 +124,19 @@
       st.view = { start: 0, span: st.buf.duration }; st.gain = 1; updateZoomUI();
       var segs = t.splits || [];
       if (segs.length) { st.bounds = VT.boundsFrom(segs); st.labels = segs.map(function (s) { return s.label || ""; }); }
-      else { st.bounds = VT.autoSplit(st.an, st.buf.duration, curLen(), true); st.labels = []; save(); }
+      else { st.bounds = splitNow(true); st.labels = []; save(); }
       $("vspLoading").hidden = true;
       renderLyricsBox();
       redraw(); renderSegs();
     } catch (e) { $("vspLoading").textContent = "Couldn’t load the audio from your GPU (" + (e.message || e) + "). Is the render PC on?"; }
   }
+  // with lyrics: cut between words at line / sentence / ad-lib ends; without: at the quietest pauses
+  function splitNow(snap) {
+    var ws = cur && cur.lyrics && cur.lyrics.words;
+    return snap && ws && ws.length ? VT.smartSplit(st.an, dur(), curLen(), ws) : VT.autoSplit(st.an, dur(), curLen(), snap);
+  }
   function dur() { return st.buf ? st.buf.duration : (cur && cur.duration) || 1; }
-  function curLen() { var v = $("vspLen").value; return Math.max(2, Math.min(120, v === "custom" ? (+$("vspLenCustom").value || 20) : +v)); }
+  function curLen() { var v = $("vspLen").value; return Math.max(2, Math.min(120, v === "custom" ? (+$("vspLenCustom").value || 10) : +v)); }
   function segs() { return VT.segmentsFrom(st.bounds, dur(), st.labels); }
 
   // ------------------------------------------------------------- stage interactions
@@ -151,7 +156,7 @@
     $("vspAuto").addEventListener("click", function () {
       if (!st.an) return;
       if (st.bounds.length && !confirm("Replace your current splits with an automatic split every " + curLen() + " s?")) return;
-      st.bounds = VT.autoSplit(st.an, dur(), curLen(), $("vspSnap").checked); st.labels = []; st.sel = null; redraw(); renderSegs(); save();
+      st.bounds = splitNow($("vspSnap").checked); st.labels = []; st.sel = null; redraw(); renderSegs(); save();
     });
     $("vspAdd").addEventListener("click", function () { var p = player.position(); addSplit(p != null ? p : (st.playStart != null ? st.playStart : dur() / 2)); });
     $("vspClear").addEventListener("click", function () { if (st.bounds.length && confirm("Remove every split? The whole track becomes one piece.")) { st.bounds = []; st.labels = []; st.sel = null; redraw(); renderSegs(); save(); } });

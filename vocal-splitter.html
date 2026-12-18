@@ -103,9 +103,9 @@
       <div class="vsp-wave-wrap"><canvas id="vspWave" class="vsp-wave"></canvas><div class="vsp-loading" id="vspLoading" hidden></div><input type="range" class="vsp-scroll" id="vspScroll" min="0" max="1" step="0.01" value="0" aria-label="Scroll the waveform" hidden /></div>
       <p class="frame-res vsp-tip">Click to place the playhead · drag an orange line to move a split · double-click to add or remove a split · <kbd>Space</kbd> play/pause · <kbd>S</kbd> split at the playhead · <kbd>+</kbd>/<kbd>−</kbd> zoom, <kbd>0</kbd> fit · Ctrl/⌘ + scroll zooms ↔, Alt + scroll zooms ↕</p>
       <div class="vsp-tools">
-        <label>Auto split every <select id="vspLen"><option value="10">10 s</option><option value="15">15 s</option><option value="20" selected>20 s</option><option value="30">30 s</option><option value="custom">Custom…</option></select>
+        <label>Auto split every <select id="vspLen"><option value="10" selected>10 s</option><option value="15">15 s</option><option value="20">20 s</option><option value="30">30 s</option><option value="custom">Custom…</option></select>
           <input type="number" id="vspLenCustom" min="2" max="120" step="1" value="25" hidden /></label>
-        <label class="vsp-check"><input type="checkbox" id="vspSnap" checked /> Snap cuts to pauses</label>
+        <label class="vsp-check"><input type="checkbox" id="vspSnap" checked /> Snap cuts to line ends and pauses</label>
         <button type="button" class="btn btn-secondary btn-small" id="vspAuto">Auto split</button>
         <button type="button" class="btn btn-secondary btn-small" id="vspAdd">+ Split at playhead</button>
         <button type="button" class="btn btn-secondary btn-small" id="vspClear">Clear splits</button>
@@ -150,8 +150,8 @@
 <script src="js/ref-intake.js"></script>
 <script src="js/auth-nav.js"></script>
 <script src="js/render-status.js"></script>
-<script src="js/vocal-tracks.js?v=20261217s"></script>
-<script src="js/vocal-splitter.js?v=20261217s"></script>
+<script src="js/vocal-tracks.js?v=20261218a"></script>
+<script src="js/vocal-splitter.js?v=20261218a"></script>
 <script src="js/file-thumb.js"></script>
 <script src="js/voice-type.js?v=20261215a" defer></script>
 </body>

@@ -481,7 +481,13 @@
       el.textContent = v;
       var meta = Object.assign({}, row.meta || {}, { title: v });
       var u = await client.from("render_jobs").update({ meta: meta }).eq("id", row.id);
-      if (u.error) { el.textContent = old; window.alert("Couldn’t rename it: " + u.error.message); } else row.meta = meta;
+      if (u.error) { el.textContent = old; window.alert("Couldn’t rename it: " + u.error.message); return; }
+      row.meta = meta;
+      // the vocal tracks (and music videos' track list) made from this audio take the new name too
+      var tr = meta.tracks || {};
+      Object.keys(tr).forEach(function (k) {
+        if (tr[k]) client.from("vocal_tracks").update({ title: (v + (k === "music" ? " (acapella)" : "")).slice(0, 120) }).eq("id", tr[k]).then(function () {});
+      });
     }
     inp.addEventListener("keydown", function (ev) { if (ev.key === "Enter") finish(true); if (ev.key === "Escape") finish(false); });
     inp.addEventListener("blur", function () { finish(true); });

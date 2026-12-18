@@ -299,3 +299,7 @@
 .vt-li:hover .mv-li-ren, .mv-li-ren:focus-visible { opacity: 1; }
 .mv-ren-in { font: inherit; font-weight: 700; width: 100%; padding: 3px 8px; border-radius: 8px; border: 1px solid var(--color-accent); background: var(--color-surface); color: inherit; }
 .mv-ren-float { position: absolute; left: 8px; right: 40px; top: 8px; z-index: 2; width: auto; }
+
+/* Auto-split into scenes of up to N seconds */
+.mv-split { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: .85rem; color: var(--color-text-muted); }
+.mv-split select { background: var(--color-surface, #111); color: inherit; border: 1px solid var(--color-border, #333); border-radius: 8px; padding: 4px 6px; font: inherit; }
