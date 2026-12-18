@@ -1545,8 +1545,9 @@
         var cur = -1; cs.forEach(function (c, i) { if (c.getBoundingClientRect().top <= off + 8) cur = i; });
         if (k === "down") { var n = cs[cur + 1]; if (n) toCard(n); else go(document.documentElement.scrollHeight); return; }
         if (cur < 0) return go(0);
-        var t = cs[cur].getBoundingClientRect().top;
-        if (t < off - 8) toCard(cs[cur]);               // part-way into a scene: back to its start
+        // part-way into a scene: back to its start (unless the page can't scroll there, e.g. the last scene at the bottom)
+        var y0 = cs[cur].getBoundingClientRect().top + window.scrollY - off, maxY = document.documentElement.scrollHeight - window.innerHeight;
+        if (y0 < window.scrollY - 8 && Math.min(y0, maxY) < window.scrollY - 8) toCard(cs[cur]);
         else if (cs[cur - 1]) toCard(cs[cur - 1]);
         else go(0);
       });
