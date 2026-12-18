@@ -145,7 +145,7 @@
   // takes the latest one that still fits (a 9 s piece that ends on a line beats a 10 s piece that cuts a phrase).
   // Falls back to the quietest moment when no word break fits (long instrumental parts, no lyrics).
   VT.smartSplit = function (an, dur, len, words) {
-    var ws = (words || []).filter(function (w) { return w && !w.guess && w.w && !/^\[|\]$/.test(w.w) && isFinite(w.s) && isFinite(w.e); })
+    var ws = (words || []).filter(function (w) { return w && w.w && !/^\[|\]$/.test(w.w) && isFinite(w.s) && isFinite(w.e); })
       .sort(function (a, b) { return a.s - b.s; });
     if (!ws.length) return VT.autoSplit(an, dur, len, true);
     var hop = an ? an.hop : 0.02, sm = an ? smooth(an.env, Math.max(2, Math.round(0.12 / hop))) : null, ref = 1;
