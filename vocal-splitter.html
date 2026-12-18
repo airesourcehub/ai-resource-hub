@@ -21,7 +21,7 @@
 <meta name="description" content="Load an acapella, strip the reverb and echo, split it into pieces on the pauses, export WAVs and send any piece straight to Lip Sync." />
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/video.css" />
-<link rel="stylesheet" href="css/vocal-splitter.css?v=20261217s" />
+<link rel="stylesheet" href="css/vocal-splitter.css?v=20261218e" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
 </head>
@@ -101,7 +101,7 @@
         <button type="button" class="btn btn-secondary btn-small" id="vspZoomFit">Fit</button>
         <span class="vsp-view-info" id="vspViewInfo"></span>
       </div>
-      <div class="vsp-wave-wrap"><canvas id="vspWave" class="vsp-wave"></canvas><div class="vsp-loading" id="vspLoading" hidden></div><input type="range" class="vsp-scroll" id="vspScroll" min="0" max="1" step="0.01" value="0" aria-label="Scroll the waveform" hidden /></div>
+      <div class="vsp-wave-wrap"><canvas id="vspWave" class="vsp-wave"></canvas><div class="vsp-inst" id="vspInstLane" hidden><span class="vsp-inst-label">Instrumental</span><canvas id="vspInstWave" class="vsp-inst-wave"></canvas></div><div class="vsp-loading" id="vspLoading" hidden></div><input type="range" class="vsp-scroll" id="vspScroll" min="0" max="1" step="0.01" value="0" aria-label="Scroll the waveform" hidden /></div>
       <p class="frame-res vsp-tip">Click to place the playhead · drag an orange line to move a split · double-click to add or remove a split · <kbd>Space</kbd> play/pause · <kbd>S</kbd> split at the playhead · <kbd>+</kbd>/<kbd>−</kbd> zoom, <kbd>0</kbd> fit · Ctrl/⌘ + scroll zooms ↔, Alt + scroll zooms ↕</p>
       <div class="vsp-tools">
         <label>Auto split every <select id="vspLen"><option value="10" selected>10 s</option><option value="15">15 s</option><option value="20">20 s</option><option value="30">30 s</option><option value="custom">Custom…</option></select>
@@ -152,7 +152,7 @@
 <script src="js/auth-nav.js"></script>
 <script src="js/render-status.js"></script>
 <script src="js/vocal-tracks.js?v=20261218b"></script>
-<script src="js/vocal-splitter.js?v=20261218b"></script>
+<script src="js/vocal-splitter.js?v=20261218e"></script>
 <script src="js/file-thumb.js"></script>
 <script src="js/voice-type.js?v=20261215a" defer></script>
 <script src="js/page-jump.js?v=20261218c" defer></script>

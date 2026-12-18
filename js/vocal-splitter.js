@@ -285,6 +285,7 @@
     $("vspBeatAdd").textContent = has ? "Replace" : "+ Add instrumental";
     $("vspBeatInfo").textContent = !has ? "" : beat.loading ? "Loading…" : beat.buf ? "" : "Couldn\u2019t load it";
     try { localStorage.setItem("airh-vsp-beat", JSON.stringify({ on: beat.on, vol: beat.vol })); } catch (e) {}
+    drawInst();
   }
   async function loadBeat() {
     beat.buf = null; beat.loading = !!(cur && cur.instrumental_url); beatUI();
@@ -293,6 +294,44 @@
     try { var b = await VT.decode(VT.abs(cur.instrumental_url)); if (cur && cur.id === id) beat.buf = b; } catch (e) {}
     if (cur && cur.id === id) { beat.loading = false; beatUI(); }
   }
+  // draw the beat as its own lane, lined up with the vocal view (zoom, scroll, splits, playhead)
+  function drawInst() {
+    var lane = $("vspInstLane"), cv = $("vspInstWave"); if (!lane || !cv) return;
+    var has = !!(cur && cur.instrumental_url);
+    lane.hidden = !has; lane.classList.toggle("is-off", !beat.on);
+    if (!has || !st.view) return;
+    var W = cv.clientWidth || 600, H = cv.clientHeight || 56, dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    var css = getComputedStyle(document.documentElement);
+    var col = css.getPropertyValue("--color-text-muted").trim() || "#888", acc = css.getPropertyValue("--color-primary").trim() || "#22c55e";
+    if (!beat.buf) { g.fillStyle = col; g.font = "12px sans-serif"; g.fillText(beat.loading ? "Loading the instrumental…" : "", 90, H / 2 + 4); return; }
+    var off = +(cur.inst_offset || 0), v0 = st.view.start, sp = st.view.span;
+    var data = beat.buf.getChannelData(0), sr = beat.buf.sampleRate, d1 = beat.buf.numberOfChannels > 1 ? beat.buf.getChannelData(1) : null;
+    g.fillStyle = col; g.globalAlpha = 0.85;
+    for (var x = 0; x < W; x++) {
+      var a = Math.floor((v0 + x / W * sp + off) * sr), b = Math.floor((v0 + (x + 1) / W * sp + off) * sr), m = 0;
+      if (b <= 0 || a >= data.length) continue;
+      a = Math.max(0, a); b = Math.min(data.length, b);
+      var step = Math.max(1, Math.floor((b - a) / 200));
+      for (var k = a; k < b; k += step) { var q = Math.abs(data[k]); if (d1) q = Math.max(q, Math.abs(d1[k])); if (q > m) m = q; }
+      var h = Math.max(1, Math.min(1, m * 1.15) * (H - 4)); g.fillRect(x, (H - h) / 2, 1, h);
+    }
+    g.globalAlpha = 0.9; g.fillStyle = acc;
+    (st.bounds || []).forEach(function (t) { if (t < v0 || t > v0 + sp) return; g.fillRect(Math.round((t - v0) / sp * W), 0, 1.5, H); });
+    var ph = player.playing ? player.position() : st.playStart;
+    if (ph != null && ph >= v0 && ph <= v0 + sp) { g.globalAlpha = 1; g.fillStyle = "#fff"; g.fillRect(Math.round((ph - v0) / sp * W), 0, 1.5, H); }
+    g.globalAlpha = 1;
+  }
+  (function () {
+    var cv = $("vspInstWave"); if (!cv) return;
+    cv.addEventListener("click", function (e) {   // click the beat lane to move the playhead too
+      if (!st.view) return; var r = cv.getBoundingClientRect();
+      var t = Math.max(0, Math.min(dur(), st.view.start + (e.clientX - r.left) / r.width * st.view.span));
+      st.playStart = t; if (player.playing) { player.stop(true); playFrom(t, null); } else redraw();
+    });
+    window.addEventListener("resize", function () { drawInst(); });
+  })();
   function restartIfPlaying() { if (player.playing) { var p = player.position(); player.stop(true); playFrom(p, null); } }
   async function uploadBeat(file) {
     if (!file || !cur) return;
@@ -357,6 +396,7 @@
     VT.draw($("vspWave"), st.peaks, { dur: dur(), bounds: st.bounds, sel: st.sel, drag: st.drag, view: st.view, gain: st.gain, hp: st.hp,
       words: cur && cur.lyrics ? cur.lyrics.words : null,
       playhead: player.playing ? player.position() : st.playStart });
+    drawInst();
     sungTo(player.playing ? player.position() : st.playStart);
     if (!player.playing) $("vspTime").textContent = VT.fmt(st.playStart || 0) + " / " + VT.fmt(dur());
   }
