@@ -102,6 +102,8 @@
   function renderPop() {
     each(document.querySelectorAll("#bd [data-pop]"), function (box) {
       var gid = box.getAttribute("data-pop"), g = groupById(gid), cur = (state.pick[gid] || [])[0], top = wearSorted(gid).slice(0, 8);
+      var nOpt = gid === "print" ? g.opts.filter(function (o) { return o[0] === "none"; })[0] : null;   // "None" is always the first pattern
+      if (nOpt) top = [nOpt].concat(top.filter(function (o) { return o[0] !== "none"; })).slice(0, 8);
       if (cur && !top.some(function (o) { return o[0] === cur; })) { var c = g.opts.filter(function (o) { return o[0] === cur; })[0]; if (c) top = [c].concat(top.slice(0, 7)); }
       box.classList.add("bd-wear-tiles");
       box.innerHTML = top.map(function (o) { return wearBtn(gid, o); }).join("") + '<button type="button" class="bd-wt bd-her-more" data-more="' + gid + '"><i class="bd-th bd-th-icon" aria-hidden="true">&#8943;</i><span>More (' + g.opts.length + ")</span></button>";
@@ -242,6 +244,7 @@
 
   var GEAR = [
     { id: "print", label: "Fabric pattern", pop: true, opts: [
+      ["none", "None", "", "classic", "solid"],
       ["camo", "Camo", "camo", "camo", "camo"],
       ["digital", "Digital camo", "pixelated digital camo", "camo", "digital"],
       ["tiger", "Tiger stripe", "tiger-stripe camo", "camo", "tiger"],
@@ -685,7 +688,7 @@
     if (!window.BADDIES_CAMERA) return null;
     try { var c = window.BADDIES_CAMERA(); return c && isFinite(c.az) && (!c.spin || sceneLock()) ? c.az : null; } catch (e) { return null; } }
   function needTurn() { var az = camAzAll(); return az !== null && Math.abs(az) >= 22 && state.view !== "sheet" && !(state.view === "cam" && !state["with"]); }
-  function prPrintName() { var p = (state.pick.print || [])[0]; return p && p !== "solid" ? opt("print") : ""; }
+  function prPrintName() { var p = (state.pick.print || [])[0]; return p && p !== "solid" && p !== "none" ? opt("print") : ""; }
   function turnPrompt() {
     var az = camAzAll(), a = Math.abs(az), two = !!state["with"], scr = az > 0 ? "left" : "right";
     var dir = a < 67 ? "her body turned three-quarters toward the " + scr + " side of the picture, her " + scr + " shoulder away and her other shoulder toward the camera"
@@ -819,7 +822,7 @@
     skin: "caramel", heritage: "", height: CFG.heightDefault, exag: CFG.exagDefault,
     shape: { waist: 9, hips: 9, glutes: 10, thighs: 9, bust: 5, tone: 3 },
     pick: { hair: ["straight"], haircolor: ["black"], makeup: ["glam"], eyes: ["brown"], expr: ["confident"],
-      camo: ["snow"], print: ["camo"], top: ["puffer"], bottom: ["bodysuit"], gear: ["vest", "gloves"], eyewear: ["none"], boots: ["white"],
+      camo: ["snow"], print: ["none"], top: ["puffer"], bottom: ["bodysuit"], gear: ["vest", "gloves"], eyewear: ["none"], boots: ["white"],
       tattoos: ["legs"], inkstyle: ["color"], jewelry: ["studs"] },
     weapon: "ak47", hold: "low", camlock: "on", aspect: "auto", gender: "female", view: CFG.view in VIEWS ? CFG.view : "sheet", style: "game", bg: "white",
     pose: { preset: "hold", custom: null, match: false, look: { turn: 0, twist: 0, head: 0, nod: 0, tilt: 0, eyeX: 0, eyeY: 0 } }, duo: "side"
@@ -982,6 +985,7 @@
       if (im.getAttribute("src") !== src) im.setAttribute("src", src);
     });
     $("bdDuo").hidden = !state["with"];
+    var colG = document.querySelector('#bdGear [data-g="camo"]'); if (colG) colG.classList.toggle("is-dim", ((state.pick.print || [])[0] || "none") === "none");
     var holdG = document.querySelector('[data-single="hold"]'); if (holdG) holdG.closest(".bd-group").classList.toggle("is-dim", state.weapon === "none");
     if (handsBusy() && state.weapon !== "none" && state.hold !== "sling") state.hold = "sling";   // keep the chips honest
     var slB = document.querySelector('[data-single="hold"][data-opt="sling"]'), slL = slB && (slB.querySelector("span") || slB);
@@ -1194,6 +1198,7 @@
   }
   function ccSet(hex, commit) {   // live while dragging: the 3D preview updates at most ~4 times a second, and once more on release
     var c = ccList(); c[ccSlot] = hex; state.pick.camo = ["custom"];
+    if (((state.pick.print || [])[0] || "none") === "none") state.pick.print = ["solid"];   // colors need a fabric to go on
     var h = hexToHsv(hex); if (commit) ccV = h[2];
     ccSync(); if (commit) return ccCommit();
     if (!ccTimer) ccTimer = setTimeout(function () { ccTimer = 0; sync(); }, 260);
@@ -1269,6 +1274,7 @@
           if (i >= 0) cur.splice(i, 1); else { cur.push(opt); if (cur.length > g.multi) cur.shift(); }
           state.pick[gid] = cur;
         } else state.pick[gid] = [opt];
+        if (gid === "camo" && ((state.pick.print || [])[0] || "none") === "none") { state.pick.print = ["solid"]; hint("No pattern picked, so the clothes are now a solid color. Pick a pattern to use these colors on it."); }
         sync(); return;
       }
       var s = e.target.closest("[data-single]");
@@ -1372,19 +1378,21 @@
   function shapeWords(id) { var s = SHAPE.filter(function (x) { return x.id === id; })[0]; return (isMale() ? SHAPE_M[id] : s.words)[tier(state.shape[id])]; }
   var PRINT_COLORS = { snow: "white and grey", desert: "tan and brown", woodland: "olive green and brown", urban: "black and grey", navy: "navy blue", pink: "pink", red: "black and red" };
   // bodysuit / shorts leave her legs bare: a patterned fabric (snakeskin, leopard…) kept spreading onto her legs as tights or patterned skin
-  function bareLegs() { var b = wearOpt("bottom"), p = (state.pick.print || [])[0]; return !!(b && b[6]) && p && p !== "solid"; }
+  function bareLegs() { var b = wearOpt("bottom"), p = (state.pick.print || [])[0]; return !!(b && b[6]) && p && p !== "solid" && p !== "none"; }
   // Text-to-image (Z-Image) reads "no lattice, no tights" as things to draw, so the create prompt says it positively;
   // the edit steps (Qwen / Klein) follow the longer "no ..." wording well.
   function bareWordsCreate() { var t = (state.pick.tattoos || [])[0]; return bareLegs() ? " (only the bodysuit fabric has the print; her legs, thighs and hips are smooth bare skin" + (t && t !== "none" ? " covered only by her " + (opt("inkstyle") || "full color") + " tattoos" : "") + ")" : ""; }
   function bareWords() { return bareLegs() ? " (the print is only on the fabric of her clothes; her legs, thighs and hips are bare skin, no tights, no stockings, no leggings, no patterned skin" + ((state.pick.tattoos || [])[0] && (state.pick.tattoos || [])[0] !== "none" ? ", her tattoos are ink on that bare skin in their own " + (opt("inkstyle") || "full color") + " tattoo style, with no snakeskin scales, diamond lattice, mesh or net pattern mixed into the tattoos" : "") + ")" : ""; }
   function fabricWords() {
-    var pr = (state.pick.print || [])[0] || "camo", cw = (state.pick.camo || [])[0] || "snow";
+    var pr = (state.pick.print || [])[0] || "none", cw = (state.pick.camo || [])[0] || "snow";
+    if (pr === "none") return "";      // no pattern: the clothes keep their own plain look
     var c = cw === "custom" ? ccWords() : PRINT_COLORS[cw] || "";
     if (pr === "camo") return cw === "custom" ? c + " camo" : opt("camo");
     if (pr === "solid") return "solid " + (c ? c.replace(" and ", "-and-") : "") + " color";
     if (pr === "digital") return (c ? c + " " : "") + "pixelated digital camo";
     return (c ? c + " " : "") + opt("print");
   }
+  function inFabric() { var f = fabricWords(); return f ? " in " + f : ""; }
   function opt(gid) { var g = groupById(gid), v = (state.pick[gid] || [])[0]; var o = g && g.opts.filter(function (x) { return x[0] === v; })[0]; return o ? o[2] : ""; }
   function opts(gid) { var g = groupById(gid); return (state.pick[gid] || []).map(function (v) { var o = g.opts.filter(function (x) { return x[0] === v; })[0]; return o ? (gid === "jewelry" && v === "dogtags" && tagsBack() ? TAGS_BACK : o[2]) : ""; }).filter(Boolean); }
   function fromList(list, id) { var o = list.filter(function (x) { return x[0] === id; })[0]; return o || list[0]; }
@@ -1421,7 +1429,7 @@
       "Show her alone, full body from head to toe, standing on a plain light gray studio background in soft even daylight");
     ch.push(hd.own ? "keep her own hair exactly as it is" : "replace her hair with " + hd.text);
     ch.push("keep her body " + exagWords(state.exag) + ", " + [shapeWords("waist"), shapeWords("hips"), shapeWords("glutes"), shapeWords("thighs"), shapeWords("bust"), shapeWords("tone")].join(", "));
-    var outfit = "dress her in " + outfitItems().join(" and ") + " in " + fabricWords();
+    var outfit = "dress her in " + outfitItems().join(" and ") + inFabric();
     var gear = opts("gear"); if (gear.length) outfit += ", with " + gear.join(", ");
     if (noVestWords()) outfit += ", " + noVestWords();
     if (opt("eyewear")) outfit += ", wearing " + opt("eyewear");
@@ -1446,7 +1454,7 @@
     ch.push("change her body to " + exagWords(state.exag) + ", " + [shapeWords("waist"), shapeWords("hips"), shapeWords("glutes"), shapeWords("thighs"), shapeWords("bust"), shapeWords("tone")].join(", "));
     var hw = heightWords(state.height); ch.push("she is " + hw.replace(/^about /, "about "));
     var camo = fabricWords();
-    var outfit = "remove all of her original clothes and dress her in " + outfitItems().join(" and ") + " in " + camo + bareWords();
+    var outfit = "remove all of her original clothes and dress her in " + outfitItems().join(" and ") + inFabric() + bareWords();
     var gear = opts("gear"); if (gear.length) outfit += ", with " + gear.join(", ");
     if (noVestWords()) outfit += ", " + noVestWords();
     if (opt("eyewear")) outfit += ", wearing " + opt("eyewear");
@@ -1514,7 +1522,7 @@
     if (!(o.duo && herAway())) parts.push(C || o.lora ? [opt("makeup") ? opt("makeup") + " applied to their own face" : "", opt("expr")].filter(Boolean).join(", ")
       : [opt("makeup"), opt("eyes"), opt("expr")].filter(Boolean).join(", "));
     var camo = fabricWords();
-    var outfit = "wearing " + outfitItems().join(" and ") + " in " + camo + bareWordsCreate() + (wearKind() === "swim" ? ", a stylish swimwear look" : wearKind() === "lingerie" ? ", a tasteful lingerie set" : ", a stylish streetwear outfit") + (state.weapon === "none" ? "" : " with a military touch");
+    var outfit = "wearing " + outfitItems().join(" and ") + inFabric() + bareWordsCreate() + (wearKind() === "swim" ? ", a stylish swimwear look" : wearKind() === "lingerie" ? ", a tasteful lingerie set" : ", a stylish streetwear outfit") + (state.weapon === "none" ? "" : " with a military touch");
     var gear = opts("gear"); if (gear.length) outfit += ", with " + gear.join(", ");
     if (noVestWords() && state.weapon !== "none") outfit += ", " + noVestWords();   // unarmed: naming the vest in a text-to-image prompt drew tactical gear
     if (opt("eyewear")) outfit += ", wearing " + opt("eyewear");
