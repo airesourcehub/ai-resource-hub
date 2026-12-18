@@ -10,7 +10,7 @@
   var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   var user = null, tracks = [], chars = [], mvs = [], mv = null, track = null;
   var buf = null, an = null, peaks = null, hp = null, saveT = null, lyrT = null, pollT = null, rowPollT = null;
-  // ---- playback: the dry or wet vocal + the instrumental, each with its own level (the lip sync always uses the dry vocal)
+  // ---- playback: the dry or wet vocal + the instrumental, each with its own level (clips lip-sync to whichever one is picked)
   var bufWet = null, bufInst = null, instOpen = false;
   var mixSet = { vox: "dry", voxMute: false, instMute: false, voxVol: 1, instVol: 0.85 };
   try { Object.assign(mixSet, JSON.parse(localStorage.getItem("airh-mv-mix") || "{}")); } catch (e) {}
@@ -999,10 +999,11 @@
   // ------------------------------------------------------------- vocal / instrumental lanes
   async function loadExtras() {
     bufWet = null; bufInst = null;
+    if (mv && mv.output && (mv.output.vox === "wet" || mv.output.vox === "dry")) mixSet.vox = mv.output.vox;   // the project's pick wins
     var canWet = !!(track && track.raw_url && track.raw_url !== track.preview_url);
     Array.prototype.forEach.call(document.querySelectorAll("[data-vox]"), function (b) {
       b.classList.toggle("is-on", b.getAttribute("data-vox") === (canWet ? mixSet.vox : "dry"));
-      if (b.getAttribute("data-vox") === "wet") { b.disabled = !canWet; b.title = canWet ? "The original vocal with its reverb and echo (listening only)" : "This track has no separate wet vocal"; }
+      if (b.getAttribute("data-vox") === "wet") { b.disabled = !canWet; b.title = canWet ? "The original vocal with its reverb and echo. Clips render with it when Wet is picked" : "This track has no separate wet vocal"; }
     });
     laneUI();
     if (canWet) { try { bufWet = await VT.decode(VT.abs(track.raw_url)); } catch (e) {} }
@@ -1542,6 +1543,7 @@
     Array.prototype.forEach.call(document.querySelectorAll("[data-vox]"), function (b) {
       b.addEventListener("click", function () {
         if (b.disabled) return; mixSet.vox = b.getAttribute("data-vox");
+        if (mv) { mv.output = Object.assign({}, mv.output, { vox: mixSet.vox }); save(); }   // the render PC lip-syncs to this one
         Array.prototype.forEach.call(document.querySelectorAll("[data-vox]"), function (x) { x.classList.toggle("is-on", x === b); });
         laneUI(); relive();
       });

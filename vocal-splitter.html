@@ -21,7 +21,7 @@
 <meta name="description" content="Load an acapella, strip the reverb and echo, split it into pieces on the pauses, export WAVs and send any piece straight to Lip Sync." />
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/video.css" />
-<link rel="stylesheet" href="css/vocal-splitter.css?v=20261218e" />
+<link rel="stylesheet" href="css/vocal-splitter.css?v=20261218f" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
 </head>
@@ -91,8 +91,6 @@
       <div class="vsp-transport">
         <button type="button" class="btn btn-primary btn-small" id="vspPlay">▶ Play</button>
         <span class="vsp-time" id="vspTime">0:00.0 / 0:00.0</span>
-        <span class="vsp-beat" id="vspBeat"><span>Instrumental:</span><button type="button" id="vspBeatOn" title="Play the instrumental under the vocal">Off</button><input type="range" id="vspBeatVol" min="0" max="1.2" step="0.05" value="0.8" aria-label="Instrumental volume" /><button type="button" id="vspBeatAdd">+ Add instrumental</button><input type="file" id="vspBeatFile" accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg" hidden /><span class="vsp-beat-info" id="vspBeatInfo"></span></span>
-        <div class="vsp-listen" id="vspListen" hidden><span>Listen:</span><button type="button" data-src="dry" class="is-on">Dry</button><button type="button" data-src="raw">Original</button></div>
       </div>
       <div class="vsp-zoom" aria-label="Waveform zoom">
         <span class="vsp-zoom-grp" title="Horizontal zoom (Ctrl/⌘ + scroll, or pinch)"><b>Zoom ↔</b><button type="button" id="vspZoomOutH" aria-label="Zoom out horizontally">−</button><input type="range" id="vspZoomH" min="0" max="100" step="1" value="0" aria-label="Horizontal zoom" /><button type="button" id="vspZoomInH" aria-label="Zoom in horizontally">+</button><output id="vspZoomHOut">1.0×</output></span>
@@ -101,7 +99,19 @@
         <button type="button" class="btn btn-secondary btn-small" id="vspZoomFit">Fit</button>
         <span class="vsp-view-info" id="vspViewInfo"></span>
       </div>
-      <div class="vsp-wave-wrap"><canvas id="vspWave" class="vsp-wave"></canvas><div class="vsp-inst" id="vspInstLane" hidden><span class="vsp-inst-label">Instrumental</span><canvas id="vspInstWave" class="vsp-inst-wave"></canvas></div><div class="vsp-loading" id="vspLoading" hidden></div><input type="range" class="vsp-scroll" id="vspScroll" min="0" max="1" step="0.01" value="0" aria-label="Scroll the waveform" hidden /></div>
+      <div class="vsp-wave-wrap"><canvas id="vspWave" class="vsp-wave"></canvas><div class="vsp-loading" id="vspLoading" hidden></div><input type="range" class="vsp-scroll" id="vspScroll" min="0" max="1" step="0.01" value="0" aria-label="Scroll the waveform" hidden />
+        <div class="mv-lanes vsp-lanes">
+          <div class="mv-lane"><span class="mv-lane-name">Vocals</span>
+            <span class="mv-seg" id="vspListen" role="group" aria-label="Which vocal you hear"><button type="button" data-src="dry" class="is-on" title="Reverb and echo removed">Dry</button><button type="button" data-src="raw" title="The vocal as it was, with its reverb and echo">Wet</button></span>
+            <button type="button" class="mv-mute" id="vspVoxMute" title="Mute the vocals">M</button><input type="range" id="vspVoxVol" min="0" max="1.5" step="0.05" value="1" aria-label="Vocal volume" />
+            <small class="mv-lane-note">Dry or Wet changes what you hear here. In the music video, clips render with the one you pick there.</small></div>
+          <div class="mv-lane mv-lane-inst"><button type="button" class="mv-caret" id="vspInstToggle" aria-label="Show the instrumental waveform">▾</button><span class="mv-lane-name">Instrumental</span>
+            <span class="mv-inst-info" id="vspBeatInfo">None yet</span>
+            <button type="button" class="btn btn-secondary btn-small" id="vspBeatAdd">Upload instrumental</button><input type="file" id="vspBeatFile" accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg" hidden />
+            <button type="button" class="mv-mute" id="vspBeatOn" title="Mute the instrumental">M</button><input type="range" id="vspBeatVol" min="0" max="1.5" step="0.05" value="0.8" aria-label="Instrumental volume" />
+            <label class="mv-nudge" title="Move the instrumental earlier (−) or later (+) against the vocals">Line-up <input type="number" id="vspInstNudge" step="0.01" value="0" /> s</label>
+            <div class="mv-inst-bar is-open" id="vspInstLane"><canvas id="vspInstWave" class="vsp-inst-wave"></canvas></div></div>
+        </div></div>
       <p class="frame-res vsp-tip">Click to place the playhead · drag an orange line to move a split · double-click to add or remove a split · <kbd>Space</kbd> play/pause · <kbd>S</kbd> split at the playhead · <kbd>+</kbd>/<kbd>−</kbd> zoom, <kbd>0</kbd> fit · Ctrl/⌘ + scroll zooms ↔, Alt + scroll zooms ↕</p>
       <div class="vsp-tools">
         <label>Auto split every <select id="vspLen"><option value="10" selected>10 s</option><option value="15">15 s</option><option value="20">20 s</option><option value="30">30 s</option><option value="custom">Custom…</option></select>
@@ -151,8 +161,8 @@
 <script src="js/ref-intake.js"></script>
 <script src="js/auth-nav.js"></script>
 <script src="js/render-status.js"></script>
-<script src="js/vocal-tracks.js?v=20261218b"></script>
-<script src="js/vocal-splitter.js?v=20261218e"></script>
+<script src="js/vocal-tracks.js?v=20261218f"></script>
+<script src="js/vocal-splitter.js?v=20261218f"></script>
 <script src="js/file-thumb.js"></script>
 <script src="js/voice-type.js?v=20261215a" defer></script>
 <script src="js/page-jump.js?v=20261218c" defer></script>

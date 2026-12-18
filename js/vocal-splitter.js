@@ -109,7 +109,9 @@
     $("vspEmpty").hidden = true; $("vspTrack").hidden = false;
     $("vspName").value = t.title || "";
     $("vspMeta").textContent = (t.mode === "dry" ? "Dry (reverb + echo removed)" : "Raw (as uploaded)") + " · " + VT.fmt(t.duration, 1);
-    $("vspListen").hidden = t.mode !== "dry"; setListenUI();
+    var wetBtn = document.querySelector('#vspListen [data-src="raw"]');
+    if (wetBtn) { var canWet = t.mode === "dry" && !!t.raw_url; wetBtn.disabled = !canWet; wetBtn.title = canWet ? "The vocal as it was, with its reverb and echo" : "This track has no separate wet vocal"; }
+    setListenUI();
     $("vspLen").value = [10, 15, 20, 30].indexOf(t.split_len) >= 0 ? String(t.split_len) : (t.split_len ? "custom" : "10");
     $("vspLenCustom").hidden = $("vspLen").value !== "custom"; if ($("vspLen").value === "custom") $("vspLenCustom").value = t.split_len;
     history.replaceState(null, "", "vocal-splitter.html?track=" + id);
@@ -166,7 +168,7 @@
     });
     Array.prototype.forEach.call(document.querySelectorAll("#vspListen [data-src]"), function (b) {
       b.addEventListener("click", async function () {
-        st.listen = b.getAttribute("data-src"); setListenUI();
+        if (b.disabled) return; st.listen = b.getAttribute("data-src"); setListenUI();
         if (player.playing) { var p = player.position(); player.stop(true); playFrom(p, null); }
       });
     });
@@ -275,16 +277,21 @@
   async function playFrom(a, b) { var buf = await listenBuf(); if (!buf) return; player.play(buf, a, b, beatOpts()); setPlayUI(); }
 
   // ------------------------------------------------------------- instrumental under the vocal (same file the music video uses)
-  var beat = { buf: null, on: true, vol: 0.8, loading: false };
-  try { var bs0 = JSON.parse(localStorage.getItem("airh-vsp-beat") || "{}"); if (bs0.vol != null) beat.vol = +bs0.vol; if (bs0.on === false) beat.on = false; } catch (e) {}
+  var beat = { buf: null, on: true, vol: 0.8, loading: false, open: true }, vox = { mute: false, vol: 1 };
+  try { var bs0 = JSON.parse(localStorage.getItem("airh-vsp-beat") || "{}"); if (bs0.vol != null) beat.vol = +bs0.vol; if (bs0.on === false) beat.on = false; if (bs0.open === false) beat.open = false;
+    if (bs0.voxVol != null) vox.vol = +bs0.voxVol; if (bs0.voxMute) vox.mute = true; } catch (e) {}
+  player.setVoxGain(vox.mute ? 0 : vox.vol);
   function beatOpts() { return beat.on && beat.buf ? { buf: beat.buf, off: +(cur && cur.inst_offset || 0), gain: beat.vol } : null; }
   function beatUI() {
-    var has = !!(cur && cur.instrumental_url);
-    $("vspBeatOn").textContent = beat.on ? "On" : "Off"; $("vspBeatOn").classList.toggle("is-on", beat.on && has);
-    $("vspBeatOn").disabled = !has; $("vspBeatVol").disabled = !has; $("vspBeatVol").value = beat.vol;
-    $("vspBeatAdd").textContent = has ? "Replace" : "+ Add instrumental";
-    $("vspBeatInfo").textContent = !has ? "" : beat.loading ? "Loading…" : beat.buf ? "" : "Couldn\u2019t load it";
-    try { localStorage.setItem("airh-vsp-beat", JSON.stringify({ on: beat.on, vol: beat.vol })); } catch (e) {}
+    var has = !!(cur && cur.instrumental_url), off = +(cur && cur.inst_offset || 0);
+    $("vspBeatOn").classList.toggle("is-on", !beat.on && has); $("vspBeatOn").disabled = !has;
+    $("vspBeatVol").disabled = !has; $("vspBeatVol").value = beat.vol;
+    $("vspBeatAdd").textContent = has ? "Replace instrumental" : "Upload instrumental";
+    $("vspBeatInfo").textContent = !has ? "None yet — add one to hear the full song" : beat.loading ? "Loading…" : beat.buf ? VT.fmt(beat.buf.duration, 0) + " · line-up " + (off >= 0 ? "+" : "") + off.toFixed(2) + " s" : "Couldn\u2019t load it";
+    $("vspInstNudge").value = off.toFixed(2); $("vspInstNudge").disabled = !has;
+    $("vspInstToggle").textContent = beat.open ? "\u25BE" : "\u25B8"; $("vspInstToggle").disabled = !has;
+    $("vspVoxMute").classList.toggle("is-on", vox.mute); $("vspVoxVol").value = vox.vol;
+    try { localStorage.setItem("airh-vsp-beat", JSON.stringify({ on: beat.on, vol: beat.vol, open: beat.open, voxVol: vox.vol, voxMute: vox.mute })); } catch (e) {}
     drawInst();
   }
   async function loadBeat() {
@@ -298,14 +305,14 @@
   function drawInst() {
     var lane = $("vspInstLane"), cv = $("vspInstWave"); if (!lane || !cv) return;
     var has = !!(cur && cur.instrumental_url);
-    lane.hidden = !has; lane.classList.toggle("is-off", !beat.on);
+    lane.hidden = !has; lane.classList.toggle("is-off", !beat.on); lane.classList.toggle("is-open", beat.open);
     if (!has || !st.view) return;
-    var W = cv.clientWidth || 600, H = cv.clientHeight || 56, dpr = window.devicePixelRatio || 1;
+    var W = cv.clientWidth || 600, H = beat.open ? 48 : 8, dpr = window.devicePixelRatio || 1;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
     var css = getComputedStyle(document.documentElement);
     var col = css.getPropertyValue("--color-text-muted").trim() || "#888", acc = css.getPropertyValue("--color-primary").trim() || "#22c55e";
-    if (!beat.buf) { g.fillStyle = col; g.font = "12px sans-serif"; g.fillText(beat.loading ? "Loading the instrumental…" : "", 90, H / 2 + 4); return; }
+    if (!beat.buf) return;
     var off = +(cur.inst_offset || 0), v0 = st.view.start, sp = st.view.span;
     var data = beat.buf.getChannelData(0), sr = beat.buf.sampleRate, d1 = beat.buf.numberOfChannels > 1 ? beat.buf.getChannelData(1) : null;
     g.fillStyle = col; g.globalAlpha = 0.85;
@@ -315,7 +322,8 @@
       a = Math.max(0, a); b = Math.min(data.length, b);
       var step = Math.max(1, Math.floor((b - a) / 200));
       for (var k = a; k < b; k += step) { var q = Math.abs(data[k]); if (d1) q = Math.max(q, Math.abs(d1[k])); if (q > m) m = q; }
-      var h = Math.max(1, Math.min(1, m * 1.15) * (H - 4)); g.fillRect(x, (H - h) / 2, 1, h);
+      if (!beat.open) { if (m > 0.01) g.fillRect(x, 0, 1, H); continue; }
+      var h = Math.max(1, Math.min(1, m * 1.4) * (H - 2)); g.fillRect(x, (H - h) / 2, 1, h);
     }
     g.globalAlpha = 0.9; g.fillStyle = acc;
     (st.bounds || []).forEach(function (t) { if (t < v0 || t > v0 + sp) return; g.fillRect(Math.round((t - v0) / sp * W), 0, 1.5, H); });
@@ -347,6 +355,14 @@
   }
   $("vspBeatOn").addEventListener("click", function () { beat.on = !beat.on; beatUI(); restartIfPlaying(); });
   $("vspBeatVol").addEventListener("input", function () { beat.vol = +this.value; player.setBeatGain(beat.vol); beatUI(); });
+  $("vspInstToggle").addEventListener("click", function () { beat.open = !beat.open; beatUI(); });
+  $("vspVoxMute").addEventListener("click", function () { vox.mute = !vox.mute; player.setVoxGain(vox.mute ? 0 : vox.vol); beatUI(); });
+  $("vspVoxVol").addEventListener("input", function () { vox.vol = +this.value; if (vox.mute) { vox.mute = false; } player.setVoxGain(vox.vol); beatUI(); });
+  $("vspInstNudge").addEventListener("change", async function () {
+    if (!cur || !cur.instrumental_url) return;
+    cur.inst_offset = Math.round((+this.value || 0) * 100) / 100; beatUI(); restartIfPlaying();
+    try { await client.from("vocal_tracks").update({ inst_offset: cur.inst_offset }).eq("id", cur.id); } catch (e) {}
+  });
   $("vspBeatAdd").addEventListener("click", function () { $("vspBeatFile").click(); });
   $("vspBeatFile").addEventListener("change", function () { var f = this.files[0]; this.value = ""; uploadBeat(f); });
 
