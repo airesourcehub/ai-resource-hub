@@ -133,7 +133,7 @@
           <div class="mv-lane"><span class="mv-lane-name">Vocals</span>
             <span class="mv-seg" role="group" aria-label="Which vocal you hear"><button type="button" data-vox="dry" class="is-on">Dry</button><button type="button" data-vox="wet">Wet</button></span>
             <button type="button" class="mv-mute" id="mvVoxMute" title="Mute the vocals">M</button><input type="range" id="mvVoxVol" min="0" max="1.5" step="0.05" value="1" aria-label="Vocal volume" />
-            <small class="mv-lane-note">Clips render with the vocal you pick here (Dry or Wet). Re-render a scene to switch it.</small></div>
+            <small class="mv-lane-note">Pick which vocal the clips lip-sync to (Dry or Wet). The final export always uses the original audio.</small></div>
           <div class="mv-lane mv-lane-inst"><button type="button" class="mv-caret" id="mvInstToggle" aria-label="Show the instrumental waveform">▸</button><span class="mv-lane-name">Instrumental</span>
             <span class="mv-inst-info" id="mvInstInfo">None yet</span>
             <label class="btn btn-secondary btn-small mv-inst-up">Upload instrumental<input type="file" id="mvInstFile" accept="audio/*,.wav,.mp3,.m4a,.flac" hidden /></label>
@@ -186,7 +186,7 @@
 <script src="js/render-status.js"></script>
 <script src="js/cloudinary-config.js"></script>
 <script src="js/vocal-tracks.js?v=20261218f"></script>
-<script src="js/music-video.js?v=20261218f"></script>
+<script src="js/music-video.js?v=20261218g"></script>
 <script src="js/char-sort.js?v=20261210c"></script>
 <script src="js/render-archive.js?v=20261215a"></script>
 <script src="js/file-thumb.js"></script>

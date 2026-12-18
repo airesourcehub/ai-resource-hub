@@ -104,7 +104,7 @@
           <div class="mv-lane"><span class="mv-lane-name">Vocals</span>
             <span class="mv-seg" id="vspListen" role="group" aria-label="Which vocal you hear"><button type="button" data-src="dry" class="is-on" title="Reverb and echo removed">Dry</button><button type="button" data-src="raw" title="The vocal as it was, with its reverb and echo">Wet</button></span>
             <button type="button" class="mv-mute" id="vspVoxMute" title="Mute the vocals">M</button><input type="range" id="vspVoxVol" min="0" max="1.5" step="0.05" value="1" aria-label="Vocal volume" />
-            <small class="mv-lane-note">Dry or Wet changes what you hear here. In the music video, clips render with the one you pick there.</small></div>
+            <small class="mv-lane-note">Dry or Wet changes what you hear here. In the music video, it picks what the clips lip-sync to; the export always uses the original.</small></div>
           <div class="mv-lane mv-lane-inst"><button type="button" class="mv-caret" id="vspInstToggle" aria-label="Show the instrumental waveform">▾</button><span class="mv-lane-name">Instrumental</span>
             <span class="mv-inst-info" id="vspBeatInfo">None yet</span>
             <button type="button" class="btn btn-secondary btn-small" id="vspBeatAdd">Upload instrumental</button><input type="file" id="vspBeatFile" accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg" hidden />

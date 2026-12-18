@@ -10,7 +10,7 @@
   var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   var user = null, tracks = [], chars = [], mvs = [], mv = null, track = null;
   var buf = null, an = null, peaks = null, hp = null, saveT = null, lyrT = null, pollT = null, rowPollT = null;
-  // ---- playback: the dry or wet vocal + the instrumental, each with its own level (clips lip-sync to whichever one is picked)
+  // ---- playback: the dry or wet vocal + the instrumental, each with its own level (clips lip-sync to whichever one is picked; the export always uses the original)
   var bufWet = null, bufInst = null, instOpen = false;
   var mixSet = { vox: "dry", voxMute: false, instMute: false, voxVol: 1, instVol: 0.85 };
   try { Object.assign(mixSet, JSON.parse(localStorage.getItem("airh-mv-mix") || "{}")); } catch (e) {}
@@ -1003,7 +1003,7 @@
     var canWet = !!(track && track.raw_url && track.raw_url !== track.preview_url);
     Array.prototype.forEach.call(document.querySelectorAll("[data-vox]"), function (b) {
       b.classList.toggle("is-on", b.getAttribute("data-vox") === (canWet ? mixSet.vox : "dry"));
-      if (b.getAttribute("data-vox") === "wet") { b.disabled = !canWet; b.title = canWet ? "The original vocal with its reverb and echo. Clips render with it when Wet is picked" : "This track has no separate wet vocal"; }
+      if (b.getAttribute("data-vox") === "wet") { b.disabled = !canWet; b.title = canWet ? "The original vocal with its reverb and echo. Clips lip-sync to it when Wet is picked; the export always uses the original audio" : "This track has no separate wet vocal"; }
     });
     laneUI();
     if (canWet) { try { bufWet = await VT.decode(VT.abs(track.raw_url)); } catch (e) {} }
