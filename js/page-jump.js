@@ -42,7 +42,19 @@
 
   function head() { var h = document.querySelector(".site-header"); return (h ? h.getBoundingClientRect().height : 64) + 12; }
   function maxY() { return Math.max(0, document.documentElement.scrollHeight - window.innerHeight); }
-  function go(y) { window.scrollTo({ top: Math.max(0, Math.min(y, maxY())), behavior: "smooth" }); }
+  function go(y) { aim = null; window.scrollTo({ top: Math.max(0, Math.min(y, maxY())), behavior: "smooth" }); }
+  // Jump to an element; if the page grows or shrinks while scrolling (images loading), re-aim when it settles.
+  var aim = null, aimT = 0;
+  function goEl(el) { go(yOf(el)); aim = { el: el, tries: 3 }; }
+  function settle() {
+    clearTimeout(aimT);
+    aimT = setTimeout(function () {
+      if (!aim) return;
+      var y = Math.max(0, Math.min(yOf(aim.el), maxY()));
+      if (Math.abs(y - window.scrollY) > 4 && aim.tries-- > 0) { var a = aim; window.scrollTo({ top: y, behavior: "smooth" }); aim = a; }
+      else aim = null;
+    }, 160);
+  }
   function items() {
     return cfg ? Array.prototype.filter.call(document.querySelectorAll(cfg.sel), function (e) { return e.offsetParent !== null; }) : [];
   }
@@ -60,18 +72,18 @@
     if (k === "bottom") return go(maxY() + 100);
     if (list.length) {
       var c = curItem(list);
-      if (k === "down") return list[c + 1] ? go(yOf(list[c + 1])) : go(maxY() + 100);
+      if (k === "down") return list[c + 1] ? goEl(list[c + 1]) : go(maxY() + 100);
       if (c < 0) return go(0);
       var y0 = yOf(list[c]);
-      if (Math.min(y0, maxY()) < window.scrollY - 8) return go(y0);        // part-way into one: back to its start
-      return list[c - 1] ? go(yOf(list[c - 1])) : go(0);
+      if (Math.min(y0, maxY()) < window.scrollY - 8) return goEl(list[c]);        // part-way into one: back to its start
+      return list[c - 1] ? goEl(list[c - 1]) : go(0);
     }
     var p = curPage();
     go(k === "down" ? p * step() : (p - 2) * step());
   }
   function jumpTo(n) {
     var list = items();
-    if (list.length) { n = Math.max(1, Math.min(list.length, n)); go(yOf(list[n - 1])); }
+    if (list.length) { n = Math.max(1, Math.min(list.length, n)); goEl(list[n - 1]); }
     else { n = Math.max(1, Math.min(pages(), n)); go((n - 1) * step()); }
   }
 
@@ -103,7 +115,7 @@
   function soon() { if (!raf) raf = requestAnimationFrame(upd); }
   function start() {
     document.body.appendChild(box);
-    window.addEventListener("scroll", soon, { passive: true });
+    window.addEventListener("scroll", function () { soon(); settle(); }, { passive: true });
     window.addEventListener("resize", soon);
     setInterval(upd, 1500); upd();
   }
