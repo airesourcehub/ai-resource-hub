@@ -1523,14 +1523,41 @@
       autoSplit(splitLen());
     });
     $("mvDelete").addEventListener("click", function () { if (mv) deleteMV(mv.id); });
-    // "Back to top" button (bottom right, above Help): shows once you've scrolled down the scene list
+    // Jump buttons (bottom right, above Help): top · previous scene · next scene · bottom
     (function () {
-      var b = document.createElement("button"); b.type = "button"; b.className = "mv-totop"; b.title = "Back to the top"; b.setAttribute("aria-label", "Back to the top");
-      b.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>';
-      b.addEventListener("click", function () { window.scrollTo({ top: 0, behavior: "smooth" }); });
-      document.body.appendChild(b);
-      function upd() { b.classList.toggle("is-on", window.scrollY > 500); }
-      window.addEventListener("scroll", upd, { passive: true }); upd();
+      var I = { top: "M7 11l5-5 5 5M7 18l5-5 5 5", up: "M6 15l6-6 6 6", down: "M6 9l6 6 6-6", bottom: "M7 6l5 5 5-5M7 13l5 5 5-5" };
+      var T = { top: "All the way to the top", up: "Previous scene", down: "Next scene", bottom: "All the way to the bottom" };
+      var box = document.createElement("div"); box.className = "mv-jump";
+      box.innerHTML = ["top", "up", "down", "bottom"].map(function (k) {
+        return '<button type="button" data-j="' + k + '" title="' + T[k] + '" aria-label="' + T[k] + '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + I[k] + '"/></svg></button>';
+      }).join("");
+      document.body.appendChild(box);
+      function head() { var h = document.querySelector(".site-header"); return (h ? h.getBoundingClientRect().height : 70) + 12; }
+      function cards() { return Array.prototype.slice.call(document.querySelectorAll(".mv-scene")); }
+      function go(y) { window.scrollTo({ top: Math.max(0, y), behavior: "smooth" }); }
+      function toCard(c) { go(c.getBoundingClientRect().top + window.scrollY - head()); }
+      box.addEventListener("click", function (e) {
+        var b = e.target.closest("[data-j]"); if (!b) return;
+        var k = b.getAttribute("data-j"), cs = cards(), off = head();
+        if (k === "top") return go(0);
+        if (k === "bottom") return go(document.documentElement.scrollHeight);
+        // the scene at the top of the screen now: the last one whose top is at or above the header line
+        var cur = -1; cs.forEach(function (c, i) { if (c.getBoundingClientRect().top <= off + 8) cur = i; });
+        if (k === "down") { var n = cs[cur + 1]; if (n) toCard(n); else go(document.documentElement.scrollHeight); return; }
+        if (cur < 0) return go(0);
+        var t = cs[cur].getBoundingClientRect().top;
+        if (t < off - 8) toCard(cs[cur]);               // part-way into a scene: back to its start
+        else if (cs[cur - 1]) toCard(cs[cur - 1]);
+        else go(0);
+      });
+      function upd() {
+        var y = window.scrollY, max = document.documentElement.scrollHeight - window.innerHeight;
+        box.classList.toggle("is-on", !$("mvView").hidden && max > 200);
+        box.querySelector('[data-j="top"]').disabled = box.querySelector('[data-j="up"]').disabled = y < 4;
+        box.querySelector('[data-j="bottom"]').disabled = box.querySelector('[data-j="down"]').disabled = y > max - 4;
+      }
+      window.addEventListener("scroll", upd, { passive: true }); window.addEventListener("resize", upd);
+      setInterval(upd, 1500); upd();
     })();
     // a track renamed in Vocal Splitter (or Audio Studio) shows its new name when you come back to this tab
     document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") refreshTrackNames(); });
