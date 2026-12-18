@@ -378,7 +378,7 @@
   function videoBtns(x) {
     var s = (x.meta || {}).stems || {}, out = [];
     if (x.mode === "audio_stems" && !s.vocals) return "";
-    if (s.vocals || x.mode === "audio_music") out.push('<button type="button" class="btn btn-primary btn-sm" data-mk="music"' + (s.vocals ? "" : ' title="Split the song into stems first for the cleanest lip sync"') + ">Create music video</button>");
+    if (s.vocals || x.mode === "audio_music") out.push('<button type="button" class="btn btn-primary btn-sm" data-mk="music"' + (s.vocals ? "" : ' title="The vocals are separated from the beat automatically"') + ">Create music video</button>");
     out.push('<button type="button" class="btn ' + (out.length ? "btn-secondary" : "btn-primary") + ' btn-sm" data-mk="lip">Create lip sync video</button>');
     out.push('<button type="button" class="btn btn-secondary btn-sm" data-mk="narration">Create narration video</button>');
     return '<div class="as-mk"><span class="as-mk-lbl">Make a video</span>' + out.join("") + '<span class="as-mk-st" aria-live="polite"></span></div>';
@@ -399,11 +399,13 @@
   }
   async function makeVideo(row, kind, art) {
     var m = row.meta || {}, s = m.stems || {}, src = absUrl(s.vocals || row.result_url), inst = s.instrumental ? absUrl(s.instrumental) : "";
+    // A generated song (beat + vocals, not split yet): the render PC separates the vocals from the beat first
+    var wholeSong = !s.vocals && (row.mode === "audio_music" || m.tool === "audio_music");
     var title = (m.title || row.prompt || LABEL[row.mode] || "Audio").trim().slice(0, 100);
     var stEl = art.querySelector(".as-mk-st"), btns = art.querySelectorAll("[data-mk]");
     function say(t, k) { stEl.textContent = t || ""; stEl.className = "as-mk-st" + (k ? " is-" + k : ""); }
     function lock(on) { Array.prototype.forEach.call(btns, function (b) { b.disabled = on; }); }
-    if (kind === "lip" && m.seconds && m.seconds <= 60) {
+    if (kind === "lip" && m.seconds && m.seconds <= 60 && !wholeSong) {
       location.href = "lip-sync.html?audio=" + encodeURIComponent(src) + "&name=" + encodeURIComponent(title); return;
     }
     function go(id) {
@@ -412,7 +414,17 @@
     // Already made a track (and music video) from this audio? Open that one instead of starting over.
     var made = (m.tracks || {})[kind];
     if (made) {
-      try { var ex = await client.from("vocal_tracks").select("id").eq("id", made).maybeSingle(); if (ex.data) { say("Opening your project…", "ok"); go(made); return; } } catch (e) {}
+      try {
+        var ex = await client.from("vocal_tracks").select("id, instrumental_url").eq("id", made).maybeSingle();
+        if (ex.data) {
+          if (wholeSong && !ex.data.instrumental_url) {   // made before songs were separated: re-make it in place
+            lock(true); say("Separating the vocals from the beat (one time)…");
+            var rs = await fetch(RENDER() + "/vocal-tracks/" + made + "/separate", { method: "POST", headers: { Authorization: "Bearer " + (await token()) } });
+            if (rs.ok) await waitJob(made, say);
+          }
+          say("Opening your project…", "ok"); go(made); return;
+        }
+      } catch (e) { say(e.message || "Something went wrong.", "error"); lock(false); return; }
     }
     lock(true);
     try {
@@ -422,11 +434,12 @@
       fd.append("audio", new File([blob], title.replace(/[^\w .-]+/g, "").slice(0, 60) + "." + ext, { type: blob.type || "audio/mpeg" }));
       fd.append("mode", kind === "music" ? "dry" : "raw"); fd.append("strength", "standard");
       fd.append("title", title + (kind === "music" ? " (acapella)" : ""));
+      if (wholeSong) fd.append("separate", "1");
       var r = await fetch(RENDER() + "/vocal-jobs", { method: "POST", headers: { Authorization: "Bearer " + (await token()) }, body: fd });
       if (r.status === 423 || r.status === 403) throw new Error("The GPU is reserved for another user right now.");
       if (!r.ok) { var t = ""; try { t = (await r.json()).detail; } catch (e) {} throw new Error(t || "The render service said HTTP " + r.status); }
       var id = (await r.json()).job_id;
-      say(kind === "music" ? "Making a dry acapella on the GPU…" : "Saving it as a track…");
+      say(wholeSong ? "Separating the vocals from the beat, then making them dry…" : kind === "music" ? "Making a dry acapella on the GPU…" : "Saving it as a track…");
       await waitJob(id, say);
       if (inst) {
         say("Adding the instrumental…");

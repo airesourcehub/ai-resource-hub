@@ -53,7 +53,7 @@
     if (!/^(audio|video)\//.test(f.type) && !/\.(wav|mp3|m4a|aac|flac|ogg|aif|aiff)$/i.test(f.name)) { status("That file isn't audio.", "error"); return; }
     if (f.size > 240 * 1024 * 1024) { status("Keep it under 240 MB.", "error"); return; }
     var tok = await token(); if (!tok) { status("Your session expired — log in again.", "error"); return; }
-    var fd = new FormData(); fd.append("audio", f); fd.append("mode", mode()); fd.append("strength", strength()); fd.append("title", ($("vspTitle").value || "").trim());
+    var fd = new FormData(); fd.append("audio", f); fd.append("mode", mode()); fd.append("strength", strength()); fd.append("title", ($("vspTitle").value || "").trim()); if ($("vspSeparate") && $("vspSeparate").checked) fd.append("separate", "1");
     $("vspGo").disabled = true; status("Uploading…"); prog(3, "Uploading…");
     try {
       var r = await fetch(VT.base() + "/vocal-jobs", { method: "POST", headers: { Authorization: "Bearer " + tok }, body: fd });

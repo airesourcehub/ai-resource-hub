@@ -58,6 +58,7 @@
         <div class="field"><span class="vs-label">Import as</span>
           <label class="blend-radio"><input checked name="vspMode" type="radio" value="dry"/> <strong>Dry</strong> <span class="frame-res" style="margin:0;">— removes reverb, delay and echo (best for lip sync)</span></label>
           <label class="blend-radio"><input name="vspMode" type="radio" value="raw"/> <strong>Raw</strong> <span class="frame-res" style="margin:0;">— exactly as uploaded</span></label>
+          <label class="blend-radio" style="margin-top:6px;"><input id="vspSeparate" type="checkbox"/> <strong>Full song</strong> <span class="frame-res" style="margin:0;">— it has the beat in it: split the vocals off first (the beat becomes the instrumental)</span></label>
         </div>
         <div class="field" id="vspStrengthField"><span class="vs-label">How much to remove</span>
           <div class="vsp-seg-ctl" role="radiogroup">
@@ -151,7 +152,7 @@
 <script src="js/auth-nav.js"></script>
 <script src="js/render-status.js"></script>
 <script src="js/vocal-tracks.js?v=20261218b"></script>
-<script src="js/vocal-splitter.js?v=20261218a"></script>
+<script src="js/vocal-splitter.js?v=20261218b"></script>
 <script src="js/file-thumb.js"></script>
 <script src="js/voice-type.js?v=20261215a" defer></script>
 <script src="js/page-jump.js?v=20261218c" defer></script>
