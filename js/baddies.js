@@ -739,8 +739,8 @@
   function camPrompt() {   // Klein edit: Picture 1 = the 3D view from the viewer camera, Picture 2 = the rendered character
     var V = camShot();
     return "Picture 1 is a 3D preview taken from the exact camera position to use. Picture 2 shows the real woman. Make a real photo of the woman from Picture 2 seen from exactly the camera angle, camera height, distance, lens and framing of Picture 1: " +
-      V.tail + ". Her pose, body angle, arms, legs and head match the 3D figure in Picture 1, and the background scene sits the same way it does in Picture 1. " +
-      (V.info && Math.abs(V.info.az) >= 22 ? "Most important: she must NOT face the camera straight on; turn her whole body exactly like the 3D figure in Picture 1 (" + V.tail + "), with her arms and hands placed exactly like the figure's. " : "Her arms and hands are placed exactly like the 3D figure's. ") +
+      tailOf(V) + ". Her pose, body angle, arms, legs and head match the 3D figure in Picture 1, and the background scene sits the same way it does in Picture 1. " +
+      (V.info && Math.abs(V.info.az) >= 22 ? "Most important: she must NOT face the camera straight on; turn her whole body exactly like the 3D figure in Picture 1 (" + tailOf(V) + "), with her arms and hands placed exactly like the figure's. " : "Her arms and hands are placed exactly like the 3D figure's. ") +
       "Copy her exact appearance from Picture 2: same face, age, skin color, hair, body proportions, outfit, tattoos, jewelry, boots" + (state.weapon === "none" ? ", and her hands are empty, exactly like the figure's. " : " and weapon. ") + "Rendered with full real detail (real skin, fabric and metal), not a 3D preview. " +
       bgText() + ". " + fromList(STYLES, state.style)[2] + ".";
   }
@@ -1520,7 +1520,7 @@
     } else parts.push((state.pick.gear || []).indexOf("holster") >= 0 ? "she is unarmed: her hands are empty, no gun, rifle or pistol anywhere, and her thigh holster is empty" : "her hands are empty");
     if (poseWords()) parts.push("POSE: " + poseWords());
     var extra = $("bdExtra").value.trim(); if (extra) parts.push(extra);
-    var azT = camAz(); parts.push(o.duo ? (herAway() ? "both of them fully in frame, exactly two people, only the man's face is visible" : "both of them fully in frame and clearly recognizable, exactly two people") : azT !== null && Math.abs(azT) >= 22 ? V.tail.replace(/,? ?(standing )?facing the camera,?/, "") : V.tail);
+    var azT = camAz(); parts.push(o.duo ? (herAway() ? "both of them fully in frame, exactly two people, only the man's face is visible" : "both of them fully in frame and clearly recognizable, exactly two people") : azT !== null && Math.abs(azT) >= 22 ? tailOf(V).replace(/,? ?(standing )?facing the camera,?/, "") : tailOf(V));
     if (C) parts.push("Most important: the face in every view is clearly the same person as in the photo, same age and same skin color");
     if (o.duo || state.view !== "sheet") parts.push((o.duo ? "the two of them " : "") + frameOf()[3]);
     parts.push(bgText());
@@ -1554,6 +1554,7 @@
       ". Keep her face, hair, skin tone, tattoos, clothes, boots, " + (state.weapon === "none" ? "" : "weapon, ") + "pose and background exactly the same." + emptyHands() + " Seamless, same art style.";
   }
   // "No weapon": the edit passes must not add one (naming a weapon to keep made Qwen draw a rifle)
+  function tailOf(V) { return state.weapon === "none" ? V.tail.replace("tattoos, hair and weapon in every view", "tattoos and hair in every view") : V.tail; }
   function keepGear() { return state.weapon === "none" ? "and boots" : "boots and weapon"; }
   function emptyHands() { return state.weapon === "none" ? " Her hands stay empty: do not add a gun, rifle or any weapon anywhere." : ""; }
 
@@ -1850,7 +1851,7 @@
   function turnRefPrompt() {   // Klein edit: Picture 1 = the plain 3D figure seen from the viewer's side of her, Picture 2 = the drawn woman
     var V = camShot(), none = state.weapon === "none";
     return "Picture 1 is a 3D figure on a plain gray background: it shows exactly how the woman stands and which way she faces, as seen by the camera. Picture 2 shows the real woman. " +
-      "Make a real full-body photo, head to toe, of the woman from Picture 2 standing exactly like the 3D figure in Picture 1: her body, hips, shoulders, feet, head and gaze turned the same way as the figure's (" + V.tail + "), with the same placement of her arms, hands and legs. " +
+      "Make a real full-body photo, head to toe, of the woman from Picture 2 standing exactly like the 3D figure in Picture 1: her body, hips, shoulders, feet, head and gaze turned the same way as the figure's (" + tailOf(V) + "), with the same placement of her arms, hands and legs. " +
       "Copy her exact appearance from Picture 2: same face, age, skin color, hair, body proportions, outfit, tattoos, jewelry and boots" + (none ? ". Her hands are empty, exactly like the figure's: if she holds anything in Picture 2 or has anything strapped to her thigh, leave it out. " : " and weapon. ") +
       "Plain light gray studio background, soft even daylight, real photographic detail, exactly one person. " + fromList(STYLES, state.style)[2] + ".";
   }
