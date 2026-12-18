@@ -22,10 +22,10 @@
     '.pj button:hover:not(:disabled){background:#22c55e;color:#0b0b0c}' +
     '.pj button:disabled{opacity:.3;cursor:default}' +
     '.pj-num{display:flex;flex-direction:column;align-items:center;gap:1px;padding:2px 0}' +
-    '.pj-num input{width:44px;height:30px;border-radius:9px;border:1px solid rgba(34,197,94,.5);background:#0b0b0c;color:#fff;text-align:center;font-family:inherit;font-weight:600;font-size:14px;line-height:1;padding:0;outline:none;-moz-appearance:textfield}' +
-    '.pj-num input:focus{border-color:#22c55e;box-shadow:0 0 0 2px rgba(34,197,94,.3)}' +
+    '.pj .pj-num input{box-sizing:border-box!important;width:46px!important;min-width:0!important;max-width:46px!important;height:30px!important;min-height:0!important;margin:0!important;border-radius:9px!important;border:1px solid rgba(34,197,94,.5)!important;background:#0b0b0c!important;color:#fff!important;text-align:center!important;font-family:inherit;font-weight:600!important;font-size:14px!important;line-height:1!important;padding:0 2px!important;outline:none;box-shadow:none}' +
+    '.pj .pj-num input:focus{border-color:#22c55e!important;box-shadow:0 0 0 2px rgba(34,197,94,.3)}' +
     '.pj-num small{font-size:10px;line-height:1.2;color:rgba(255,255,255,.6);white-space:nowrap}' +
-    '@media (max-width:700px){.pj{right:10px;bottom:84px;gap:3px;padding:4px}.pj button{width:34px;height:34px}.pj-num input{width:38px;height:26px;font-size:13px}}';
+    '@media (max-width:700px){.pj{right:10px;bottom:84px;gap:3px;padding:4px}.pj button{width:34px;height:34px}.pj .pj-num input{width:40px!important;max-width:40px!important;height:26px!important;font-size:13px!important}}';
   var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
 
   var P = { top: "M7 11l5-5 5 5M7 18l5-5 5 5", up: "M6 15l6-6 6 6", down: "M6 9l6 6 6-6", bottom: "M7 6l5 5 5-5M7 13l5 5 5-5" };
@@ -42,19 +42,22 @@
 
   function head() { var h = document.querySelector(".site-header"); return (h ? h.getBoundingClientRect().height : 64) + 12; }
   function maxY() { return Math.max(0, document.documentElement.scrollHeight - window.innerHeight); }
-  function go(y) { aim = null; window.scrollTo({ top: Math.max(0, Math.min(y, maxY())), behavior: "smooth" }); }
-  // Jump to an element; if the page grows or shrinks while scrolling (images loading), re-aim when it settles.
-  var aim = null, aimT = 0;
-  function goEl(el) { go(yOf(el)); aim = { el: el, tries: 3 }; }
-  function settle() {
-    clearTimeout(aimT);
-    aimT = setTimeout(function () {
-      if (!aim) return;
-      var y = Math.max(0, Math.min(yOf(aim.el), maxY()));
-      if (Math.abs(y - window.scrollY) > 4 && aim.tries-- > 0) { var a = aim; window.scrollTo({ top: y, behavior: "smooth" }); aim = a; }
-      else aim = null;
-    }, 160);
+  // Own smooth scroll: re-reads the target every frame, so images loading or the page growing can't cut it short.
+  var anim = 0;
+  function animate(target) {
+    cancelAnimationFrame(anim);
+    var y0 = window.scrollY, t0 = performance.now(), D = 420;
+    function frame(now) {
+      var p = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - p, 3), to = Math.max(0, Math.min(target(), maxY()));
+      window.scrollTo({ top: p < 1 ? y0 + (to - y0) * e : to, behavior: "instant" });
+      if (p < 1) anim = requestAnimationFrame(frame);
+      else { anim = 0; setTimeout(function () { var t2 = Math.max(0, Math.min(target(), maxY())); if (Math.abs(t2 - window.scrollY) > 2) window.scrollTo({ top: t2, behavior: "instant" }); upd(); }, 250); }
+    }
+    anim = requestAnimationFrame(frame);
   }
+  function stopAnim() { if (anim) { cancelAnimationFrame(anim); anim = 0; } }
+  function go(y) { animate(function () { return y; }); }
+  function goEl(el) { animate(function () { return yOf(el); }); }
   function items() {
     return cfg ? Array.prototype.filter.call(document.querySelectorAll(cfg.sel), function (e) { return e.offsetParent !== null; }) : [];
   }
@@ -69,10 +72,10 @@
   function move(k) {
     var list = items();
     if (k === "top") return go(0);
-    if (k === "bottom") return go(maxY() + 100);
+    if (k === "bottom") return go(1e9);
     if (list.length) {
       var c = curItem(list);
-      if (k === "down") return list[c + 1] ? goEl(list[c + 1]) : go(maxY() + 100);
+      if (k === "down") return list[c + 1] ? goEl(list[c + 1]) : go(1e9);
       if (c < 0) return go(0);
       var y0 = yOf(list[c]);
       if (Math.min(y0, maxY()) < window.scrollY - 8) return goEl(list[c]);        // part-way into one: back to its start
@@ -115,7 +118,8 @@
   function soon() { if (!raf) raf = requestAnimationFrame(upd); }
   function start() {
     document.body.appendChild(box);
-    window.addEventListener("scroll", function () { soon(); settle(); }, { passive: true });
+    window.addEventListener("scroll", soon, { passive: true });
+    ["wheel", "touchstart", "mousedown"].forEach(function (t) { window.addEventListener(t, function (e) { if (!box.contains(e.target)) stopAnim(); }, { passive: true }); });
     window.addEventListener("resize", soon);
     setInterval(upd, 1500); upd();
   }
