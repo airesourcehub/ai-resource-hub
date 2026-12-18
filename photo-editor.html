@@ -23,7 +23,7 @@
 <link rel="stylesheet" href="css/video.css" />
 <link rel="stylesheet" href="css/audio-studio.css?v=20261022b" />
 <link rel="stylesheet" href="css/bg-remover.css?v=20261118a" />
-<link rel="stylesheet" href="css/photo-editor.css?v=20261218b" />
+<link rel="stylesheet" href="css/photo-editor.css?v=20261218d" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
 </head>
@@ -60,7 +60,26 @@
         <div class="pe-tools" id="peTools" role="radiogroup" aria-label="Tool">
           <button type="button" role="radio" class="is-on" aria-checked="true" data-t="heal"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="M10.5 10.5h.01M13.5 13.5h.01M13.5 10.5h.01M10.5 13.5h.01"/></svg><strong>Spot heal</strong><span>Paint over it, it's gone</span></button>
           <button type="button" role="radio" aria-checked="false" data-t="fill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20 15 9"/><path d="M15 4v3M13.5 5.5h3M19 8v2M18 9h2M9 3v2M8 4h2"/></svg><strong>Generative fill</strong><span>Paint an area, say what goes there</span></button>
+          <button type="button" role="radio" aria-checked="false" data-t="face"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/><path d="m18.5 3 .6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z"/></svg><strong>Face</strong><span>Clear blemishes, smooth skin</span></button>
           <button type="button" role="radio" aria-checked="false" data-t="expand"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/></svg><strong>Expand</strong><span>Grow the picture past its edges</span></button>
+        </div>
+      </div>
+
+      <div class="pe-sub" data-for="face" hidden>
+        <div class="field"><span class="vs-label">Remove blemishes</span>
+          <div class="br-seg pe-seg" id="peSens" role="radiogroup" aria-label="How many spots to look for">
+            <button type="button" role="radio" aria-checked="false" data-s="1" title="Only obvious pimples">Gentle</button>
+            <button type="button" role="radio" class="is-on" aria-checked="true" data-s="2">Normal</button>
+            <button type="button" role="radio" aria-checked="false" data-s="3" title="Smaller and fainter spots too">Strong</button>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm pe-wbtn" id="peFind">Find blemishes</button>
+          <small class="as-hint">Spots it finds are marked on the photo. Erase any marks that aren't spots, paint any it missed, then press <strong>Heal blemishes</strong>.</small>
+        </div>
+        <div class="field"><label for="peSmooth">Smooth skin <output id="peSmoothOut">Medium</output></label>
+          <input type="range" id="peSmooth" min="1" max="5" step="1" value="3"/>
+          <div class="pe-ticks"><span>Light</span><span>Medium</span><span>Strong</span></div>
+          <button type="button" class="btn btn-secondary btn-sm pe-wbtn" id="peSmoothGo">Smooth skin</button>
+          <small class="as-hint">Evens out the skin but keeps pores; eyes, brows, lips and hair are never touched. Press again with another level to change it.</small>
         </div>
       </div>
 
@@ -191,7 +210,7 @@
 <script src="js/vs.js"></script>
 <script src="js/auth-nav.js"></script>
 <script src="js/render-status.js"></script>
-<script src="js/photo-editor.js?v=20261218c"></script>
+<script src="js/photo-editor.js?v=20261218d"></script>
 <script src="js/voice-type.js?v=20261215a" defer></script>
 <script src="js/page-jump.js?v=20261218c" defer></script>
 </body>

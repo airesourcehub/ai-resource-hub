@@ -9,7 +9,7 @@
   var client = (window.supabase && typeof SUPABASE_URL !== "undefined") ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
   var RENDER = function () { return window.AIRH_GPU ? window.AIRH_GPU.base() : "https://render.airesourcehub.vip"; };
   var MAX_PX = 40e6, MAX_SIDE = 8192;
-  var GO = { heal: "Heal", fill: "Generate", expand: "Expand" };
+  var GO = { heal: "Heal", fill: "Generate", expand: "Expand", face: "Heal blemishes" };
 
   var st = {
     tool: "heal", mode: "brush", size: 40, count: 1, scale: 1, fit: true,
@@ -110,6 +110,7 @@
     document.querySelector('.pe-sub[data-for="paint"]').hidden = t === "expand";
     document.querySelector('.pe-sub[data-for="fill"]').hidden = t !== "fill";
     document.querySelector('.pe-sub[data-for="expand"]').hidden = t !== "expand";
+    document.querySelector('.pe-sub[data-for="face"]').hidden = t !== "face";
     mask.style.pointerEvents = t === "expand" ? "none" : "";
     mask.classList.toggle("is-fill", t === "fill");
     $("peView").classList.toggle("is-expand", t === "expand");
@@ -226,7 +227,7 @@
   function push(c) { st.hist = st.hist.slice(0, st.hi + 1); st.hist.push(c); st.hi = st.hist.length - 1; if (st.hist.length > 30) { st.hist.splice(1, 1); st.hi--; } }
   function undo() {
     if (st.maskUndo.length) { var m = st.maskUndo.pop(); mctx.clearRect(0, 0, mask.width, mask.height); mctx.drawImage(m, 0, 0); st.painted = hasPaint(); goUI(); render(); return; }
-    if (st.hi > 0) { st.hi--; st.vars = []; $("peVars").hidden = true; render(); sidesUI(); }
+    if (st.hi > 0) { st.hi--; smoothAt = -1; st.vars = []; $("peVars").hidden = true; render(); sidesUI(); }
   }
   function redo() { if (st.hi < st.hist.length - 1) { st.hi++; st.vars = []; $("peVars").hidden = true; render(); sidesUI(); } }
   $("peUndo").addEventListener("click", undo); $("peRedo").addEventListener("click", redo);
@@ -253,7 +254,7 @@
     var l = st.sides;
     if (st.tool === "expand" && Math.max(st.W + l[0] + l[2], st.H + l[1] + l[3]) > MAX_SIDE) { status("That would be bigger than " + MAX_SIDE + " pixels on a side.", "error"); return; }
     var fd = new FormData();
-    fd.append("op", st.tool); fd.append("count", String(st.count)); fd.append("quality", $("peQuality").value);
+    fd.append("op", st.tool === "face" ? "skin" : st.tool); fd.append("count", String(st.count)); fd.append("quality", $("peQuality").value);
     fd.append("prompt", st.tool === "fill" ? $("pePrompt").value.trim() : st.tool === "expand" ? $("peExpPrompt").value.trim() : "");
     fd.append("left", l[0]); fd.append("top", l[1]); fd.append("right", l[2]); fd.append("bottom", l[3]);
     st.job = "starting"; busy(true, "Sending the photo…"); status("");
@@ -272,10 +273,10 @@
       }
       if (!vars.length) throw new Error("The result couldn't be loaded.");
       var was = st.tool;
-      push(vars[0]); st.vars = vars; clearMask(true); st.maskUndo = [];
+      push(vars[0]); smoothAt = -1; st.vars = vars; clearMask(true); st.maskUndo = [];
       if (was === "expand") st.sides = [0, 0, 0, 0];
       render(); sidesUI(); varsUI(0);
-      status(was === "heal" ? "Healed. Paint more spots, or undo to try again." : was === "fill" ? "Done. Pick another version below, or undo." : "Expanded.", "success");
+      status(was === "heal" ? "Healed. Paint more spots, or undo to try again." : was === "face" ? "Blemishes healed. Undo to compare, or find more." : was === "fill" ? "Done. Pick another version below, or undo." : "Expanded.", "success");
     } catch (e) {
       status(String(e.message || e), /cancel/i.test(e.message || "") ? "" : "error");
     } finally { st.job = null; busy(false); }
@@ -308,6 +309,52 @@
       row.appendChild(b);
     });
   }
+
+  // ---------------------------------------------------------------- face: find blemishes, smooth skin (fast, on the render PC's processor)
+  var sens = 2, smoothAt = -1;
+  var SM_LBL = ["", "Very light", "Light", "Medium", "Strong", "Very strong"];
+  $("peSens").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-s]"); if (!b) return; sens = +b.getAttribute("data-s");
+    Array.prototype.forEach.call(this.children, function (x) { var on = x === b; x.classList.toggle("is-on", on); x.setAttribute("aria-checked", String(on)); });
+  });
+  $("peSmooth").addEventListener("input", function () { $("peSmoothOut").textContent = SM_LBL[+this.value]; });
+  async function faceCall(op, level, base) {
+    var tk = await token(); if (!tk) throw new Error("Log in to use the Photo Editor.");
+    var fd = new FormData(); fd.append("op", op); fd.append("level", String(level));
+    fd.append("image", await blobOf(base, "image/png"), "photo.png");
+    var r = await fetch(RENDER() + "/photo-face", { method: "POST", headers: { Authorization: "Bearer " + tk }, body: fd });
+    if (!r.ok) { var t = ""; try { t = (await r.json()).detail; } catch (e) {} throw new Error(t || "The render service said HTTP " + r.status); }
+    return r;
+  }
+  $("peFind").addEventListener("click", async function () {
+    var c = cur(); if (!c || st.job) return;
+    st.job = "face"; busy(true, "Looking for blemishes…"); status("");
+    try {
+      var r = await faceCall("blemishes", sens, c), n = +(r.headers.get("X-Found") || 0);
+      var m = await canvasFromBlob(await r.blob());
+      var t = canvas(st.W, st.H), tx = t.getContext("2d"); tx.drawImage(m, 0, 0, st.W, st.H);
+      var d = tx.getImageData(0, 0, st.W, st.H), p = d.data;
+      for (var i = 0; i < p.length; i += 4) { var v = p[i]; p[i] = 255; p[i + 1] = 45; p[i + 2] = 85; p[i + 3] = v > 40 ? 255 : 0; }
+      tx.putImageData(d, 0, 0);
+      saveMask(); mctx.save(); mctx.globalCompositeOperation = "source-over"; mctx.drawImage(t, 0, 0); mctx.restore();
+      st.painted = hasPaint();
+      status(n ? "Found " + n + " spot" + (n > 1 ? "s" : "") + ". Check the marks (Eraser removes one, Brush adds one), then press Heal blemishes."
+               : "No blemishes found at this setting. Try Strong, or paint spots yourself with the Brush.", n ? "success" : "");
+    } catch (e) { status(String(e.message || e), "error"); }
+    finally { st.job = null; busy(false); render(); }
+  });
+  $("peSmoothGo").addEventListener("click", async function () {
+    var c = cur(); if (!c || st.job) return;
+    var again = smoothAt === st.hi && st.hi > 0, base = again ? st.hist[st.hi - 1] : c, lv = +$("peSmooth").value;
+    st.job = "face"; busy(true, "Smoothing the skin…"); status("");
+    try {
+      var out = await canvasFromBlob(await (await faceCall("smooth", lv, base)).blob());
+      if (again) st.hist[st.hi] = out; else push(out);
+      smoothAt = st.hi; st.vars = []; $("peVars").hidden = true;
+      render(); status("Skin smoothed (" + SM_LBL[lv].toLowerCase() + "). Hold the original button to compare.", "success");
+    } catch (e) { status(String(e.message || e), "error"); }
+    finally { st.job = null; busy(false); }
+  });
 
   // ---------------------------------------------------------------- keys
   document.addEventListener("keydown", function (e) {

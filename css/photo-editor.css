@@ -62,3 +62,5 @@
 .pe-var.is-on { border-color: var(--color-accent); }
 .pe-empty[hidden], .pe-busy[hidden], .pe-vars[hidden], .pe-view[hidden], .pe-bar[hidden], .pe-box[hidden], .pe-ext[hidden], .pe-cursor[hidden] { display: none !important; }
 .pe-canvas { border: 0 solid transparent; box-sizing: content-box; }
+.pe-wbtn { width: 100%; margin: 8px 0 6px; }
+.pe-ticks { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--color-text-muted); margin-top: 2px; }
