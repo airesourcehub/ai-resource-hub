@@ -60,3 +60,5 @@
 .pe-var { padding: 0; border: 2px solid var(--color-border); border-radius: 10px; overflow: hidden; background: none; cursor: pointer; }
 .pe-var canvas { display: block; width: 140px; height: auto; }
 .pe-var.is-on { border-color: var(--color-accent); }
+.pe-empty[hidden], .pe-busy[hidden], .pe-vars[hidden], .pe-view[hidden], .pe-bar[hidden], .pe-box[hidden], .pe-ext[hidden], .pe-cursor[hidden] { display: none !important; }
+.pe-canvas { border: 0 solid transparent; box-sizing: content-box; }

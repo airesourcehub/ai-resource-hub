@@ -81,7 +81,7 @@
   }
   function fitScale() {
     var sc = $("peScroll"), l = st.sides, ew = st.W + (st.tool === "expand" ? l[0] + l[2] : 0), eh = st.H + (st.tool === "expand" ? l[1] + l[3] : 0);
-    var aw = Math.max(200, sc.clientWidth - 24), ah = Math.max(240, Math.min(window.innerHeight - 220, 1400));
+    var aw = Math.max(200, sc.clientWidth - 24), ah = Math.max(240, Math.min(window.innerHeight - 250, 1400));
     return Math.min(1, aw / ew, ah / eh);
   }
   function layout() {
@@ -91,7 +91,7 @@
     [img, mask].forEach(function (c) { c.style.width = w + "px"; c.style.height = h + "px"; });
     var cv = $("peCanvas"); cv.style.width = w + "px"; cv.style.height = h + "px";
     var l = st.sides, ex = st.tool === "expand" && (l[0] || l[1] || l[2] || l[3]);
-    cv.style.margin = ex ? Math.round(l[1] * s) + "px " + Math.round(l[2] * s) + "px " + Math.round(l[3] * s) + "px " + Math.round(l[0] * s) + "px" : "0";
+    cv.style.borderWidth = ex ? Math.round(l[1] * s) + "px " + Math.round(l[2] * s) + "px " + Math.round(l[3] * s) + "px " + Math.round(l[0] * s) + "px" : "0";
     var e = $("peExt"); e.hidden = !ex;
     if (ex) { e.style.left = -Math.round(l[0] * s) + "px"; e.style.top = -Math.round(l[1] * s) + "px"; e.style.right = -Math.round(l[2] * s) + "px"; e.style.bottom = -Math.round(l[3] * s) + "px"; }
     $("peZoomTxt").textContent = st.fit ? "Fit" : Math.round(s * 100) + "%";
@@ -216,8 +216,8 @@
     if (r === "pad25") { var x = r8(W * 0.125), y = r8(H * 0.125); st.sides = [x, y, x, y]; }
     else {
       var p = r.split(":"), want = +p[0] / +p[1];
-      if (W / H < want) { var add = Math.round(H * want) - W; st.sides = [r8(add / 2), 0, r8(add - add / 2), 0]; }
-      else { var addh = Math.round(W / want) - H; st.sides = [0, r8(addh / 2), 0, r8(addh - addh / 2)]; }
+      if (W / H < want) { var add = Math.round(H * want) - W, a1 = Math.round(add / 2); st.sides = [a1, 0, add - a1, 0]; }
+      else { var addh = Math.round(W / want) - H, b1 = Math.round(addh / 2); st.sides = [0, b1, 0, addh - b1]; }
     }
     sidesUI();
   });
