@@ -1523,6 +1523,15 @@
       autoSplit(splitLen());
     });
     $("mvDelete").addEventListener("click", function () { if (mv) deleteMV(mv.id); });
+    // "Back to top" button (bottom right, above Help): shows once you've scrolled down the scene list
+    (function () {
+      var b = document.createElement("button"); b.type = "button"; b.className = "mv-totop"; b.title = "Back to the top"; b.setAttribute("aria-label", "Back to the top");
+      b.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>';
+      b.addEventListener("click", function () { window.scrollTo({ top: 0, behavior: "smooth" }); });
+      document.body.appendChild(b);
+      function upd() { b.classList.toggle("is-on", window.scrollY > 500); }
+      window.addEventListener("scroll", upd, { passive: true }); upd();
+    })();
     // a track renamed in Vocal Splitter (or Audio Studio) shows its new name when you come back to this tab
     document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") refreshTrackNames(); });
     window.addEventListener("focus", refreshTrackNames);
