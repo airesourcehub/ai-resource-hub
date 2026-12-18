@@ -279,3 +279,9 @@
 .bd-wear-cats { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
 .bd-wear-cats button { border: 1px solid var(--color-border); background: transparent; color: var(--color-text-muted); border-radius: 999px; padding: 5px 11px; font-size: 0.76rem; cursor: pointer; }
 .bd-wear-cats button.is-on { background: var(--color-text); color: var(--color-bg, #0b0b0e); border-color: var(--color-text); }
+
+/* Picture settings (bottom of the panel) fold away like the sections above */
+.bd-foot-h { font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text); margin: 0 0 10px; }
+.bd-foot.is-closed .bd-foot-h { margin-bottom: 10px; }
+.bd-foot.is-closed .bd-foot-body { display: none; }
+.bd-foot.is-closed .bd-foot-h .bd-sec-chev { transform: rotate(-90deg); }

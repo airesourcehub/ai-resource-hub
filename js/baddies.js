@@ -1074,6 +1074,49 @@
     });
     secSummaries();
   }
+  // The settings at the bottom of the panel (size, place, time, engines, count, face refinement) fold away too;
+  // folded, they show a one-line summary and only the Generate button stays.
+  var FOOT_KEY = "airh-baddies-foot-closed";
+  function setupFoot() {
+    var foot = document.querySelector("#bd .bd-foot"), go = $("bdGo");
+    if (!foot || !go || foot.querySelector(".bd-foot-body")) return;
+    var body = document.createElement("div"); body.className = "bd-foot-body"; body.id = "bdFootBody";
+    while (foot.firstChild && foot.firstChild !== go) body.appendChild(foot.firstChild);
+    foot.insertBefore(body, go);
+    var h = document.createElement("div"); h.className = "bd-foot-h";
+    h.innerHTML = '<button type="button" class="bd-sec-tog" aria-controls="bdFootBody"><span class="bd-sec-t">Picture settings</span><span class="bd-sec-sum"></span>' +
+      '<svg class="bd-sec-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>';
+    foot.insertBefore(h, body);
+    var shut = false; try { shut = localStorage.getItem(FOOT_KEY) === "1"; } catch (e) {}
+    footClosed(shut);
+    h.querySelector("button").addEventListener("click", function () {
+      var now = !foot.classList.contains("is-closed"); footClosed(now);
+      try { localStorage.setItem(FOOT_KEY, now ? "1" : "0"); } catch (e) {}
+      window.dispatchEvent(new Event("resize"));
+    });
+    body.addEventListener("click", function () { setTimeout(footSummary, 0); });
+    var bar = document.querySelector("#bd .bd-sec-all");
+    if (bar) bar.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-all]"); if (!b) return;
+      var c = b.getAttribute("data-all") === "close"; footClosed(c);
+      try { localStorage.setItem(FOOT_KEY, c ? "1" : "0"); } catch (er) {}
+    });
+  }
+  function footClosed(shut) {
+    var foot = document.querySelector("#bd .bd-foot"); if (!foot) return;
+    foot.classList.toggle("is-closed", shut);
+    var b = foot.querySelector(".bd-foot-h .bd-sec-tog"); if (b) b.setAttribute("aria-expanded", String(!shut));
+    footSummary();
+  }
+  function footSummary() {
+    var foot = document.querySelector("#bd .bd-foot"), out = foot && foot.querySelector(".bd-foot-h .bd-sec-sum"); if (!out) return;
+    if (!foot.classList.contains("is-closed")) { out.textContent = ""; return; }
+    var parts = [];
+    ["bdAspect", "bdFrame", "bdTime", "bdEngine", "bdEdit"].forEach(function (id) { var b = $(id) && $(id).querySelector("button.is-on"); if (b) parts.push(b.textContent.trim()); });
+    if ($("bdBatch")) parts.push("\u00d7" + $("bdBatch").textContent.trim());
+    var fs = foot.querySelector(".face-switch"); if (fs) parts.push(fs.getAttribute("aria-checked") === "true" ? "Face fix on" : "Face fix off");
+    out.textContent = parts.join(" \u00b7 ");
+  }
   function setClosed(sec, shut) {
     sec.classList.toggle("is-closed", shut);
     var b = sec.querySelector(".bd-sec-tog"); if (b) b.setAttribute("aria-expanded", String(!shut));
@@ -2469,6 +2512,7 @@
   state.height = clampN(state.height, +$("bdHeight").min, +$("bdHeight").max);
   addThumbs();
   setupSections();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setupFoot); else setupFoot();
   wire();
   sync();
   if (client) {
