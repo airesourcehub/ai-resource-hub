@@ -93,12 +93,18 @@
   function wearUse() { try { return JSON.parse(localStorage.getItem(WEAR_USE)) || {}; } catch (e) { return {}; } }
   function wearSorted(gid) { var g = groupById(gid), u = wearUse(); return g.opts.map(function (o, i) { return [o, i]; }).sort(function (a, b) { return (u[gid + ":" + b[0][0]] || 0) - (u[gid + ":" + a[0][0]] || 0) || a[1] - b[1]; }).map(function (x) { return x[0]; }); }
   function wearIcon(o) { return '<span class="bd-flag">' + ((WEAR_CATS[o[3]] || ["", "•"])[1]) + "</span>"; }
-  function wearBtn(gid, o, n) { return '<button type="button" data-gid="' + gid + '" data-opt="' + o[0] + '" class="' + ((state.pick[gid] || [])[0] === o[0] ? "is-on" : "") + '">' + wearIcon(o) + esc(o[1]) + (n ? " <i>×" + n + "</i>" : "") + "</button>"; }
+  function wearBtn(gid, o, n) {
+    var T = window.BADDIES_THUMBS || {}, key = gid + "-" + o[0], on = (state.pick[gid] || [])[0] === o[0];
+    var pic = T[key] ? '<img class="bd-th" src="img/baddies/opt/' + key + '.webp?v=' + T[key] + '" alt="" loading="lazy" decoding="async" />'
+      : '<i class="bd-th bd-th-icon" aria-hidden="true">' + (o[0] === "none" ? "&#8856;" : (WEAR_CATS[o[3]] || ["", "&#8226;"])[1]) + "</i>";
+    return '<button type="button" class="bd-wt' + (on ? " is-on" : "") + '" data-gid="' + gid + '" data-opt="' + o[0] + '" title="' + esc(o[1]) + '">' + pic + "<span>" + esc(o[1]) + "</span>" + (n ? "<i>×" + n + "</i>" : "") + "</button>";
+  }
   function renderPop() {
     each(document.querySelectorAll("#bd [data-pop]"), function (box) {
       var gid = box.getAttribute("data-pop"), g = groupById(gid), cur = (state.pick[gid] || [])[0], top = wearSorted(gid).slice(0, 8);
       if (cur && !top.some(function (o) { return o[0] === cur; })) { var c = g.opts.filter(function (o) { return o[0] === cur; })[0]; if (c) top = [c].concat(top.slice(0, 7)); }
-      box.innerHTML = top.map(function (o) { return wearBtn(gid, o); }).join("") + '<button type="button" class="bd-her-more" data-more="' + gid + '">More… (' + g.opts.length + ")</button>";
+      box.classList.add("bd-wear-tiles");
+      box.innerHTML = top.map(function (o) { return wearBtn(gid, o); }).join("") + '<button type="button" class="bd-wt bd-her-more" data-more="' + gid + '"><i class="bd-th bd-th-icon" aria-hidden="true">&#8943;</i><span>More (' + g.opts.length + ")</span></button>";
     });
   }
   var wearGid = null, wearCat = "";
@@ -109,6 +115,7 @@
     g.opts.forEach(function (o) { if (cats.indexOf(o[3]) < 0) cats.push(o[3]); });
     $("bdWearCats").innerHTML = '<button type="button" data-wcat="" class="' + (wearCat ? "" : "is-on") + '">All</button>' + cats.map(function (c) { var k = WEAR_CATS[c] || [c, ""]; return '<button type="button" data-wcat="' + c + '" class="' + (wearCat === c ? "is-on" : "") + '">' + k[1] + " " + esc(k[0]) + "</button>"; }).join("");
     var list = wearSorted(wearGid).filter(function (o) { return (!wearCat || o[3] === wearCat) && (!q || (o[1] + " " + o[2] + " " + ((WEAR_CATS[o[3]] || [""])[0])).toLowerCase().indexOf(q) >= 0); });
+    $("bdWearList").classList.add("bd-wear-tiles");
     $("bdWearList").innerHTML = list.length ? list.map(function (o) { return wearBtn(wearGid, o, u[wearGid + ":" + o[0]]); }).join("") : '<p class="bd-hmodal-note">Nothing matches. Type it in Extra details instead.</p>';
   }
   function wearCount() { try { var u = wearUse(); ["top", "bottom", "print"].forEach(function (gid) { var v = (state.pick[gid] || [])[0]; if (v) u[gid + ":" + v] = (u[gid + ":" + v] || 0) + 1; }); localStorage.setItem(WEAR_USE, JSON.stringify(u)); } catch (e) {} }
@@ -271,15 +278,15 @@
       ["velvet", "Velvet", "plush velvet", "texture", "solid"],
       ["suede", "Suede", "soft suede", "texture", "solid"],
       ["furry", "Faux fur", "fluffy faux fur", "texture", "solid"]] },
-    { id: "camo", label: "Colorway", opts: [
-      ["snow", "Winter white camo", "white-and-grey winter snow camo"],
+    { id: "camo", label: "Colors", opts: [
+      ["snow", "White & grey", "white-and-grey winter snow camo"],
       ["desert", "Desert tan", "desert tan camo"],
       ["woodland", "Woodland green", "woodland green camo"],
-      ["urban", "Urban black", "all-black urban tactical"],
-      ["navy", "Navy digital", "navy blue digital camo"],
-      ["pink", "Pink camo", "pink camo"],
-      ["red", "Red ops", "black with red accents"],
-      ["custom", "Custom colors", "custom colors"]] },
+      ["urban", "Black & grey", "all-black urban tactical"],
+      ["navy", "Navy", "navy blue digital camo"],
+      ["pink", "Pink", "pink camo"],
+      ["red", "Black & red", "black with red accents"],
+      ["custom", "Custom…", "custom colors"]] },
     { id: "top", label: "Top", pop: true, opts: [
       ["puffer", "Cropped puffer + fur hood", "a cropped puffer jacket with a fur-trimmed hood", "street", "puffer", 1],
       ["crop", "Tactical crop top", "a fitted strapless crop top", "tactical", "crop"],
@@ -1022,7 +1029,11 @@
     each(document.querySelectorAll("#bd .bd-chips button, #bdBodyPresets button"), function (b) {
       if (b.classList.contains("has-th") || b.classList.contains("has-sw")) return;
       var g = b.getAttribute("data-gid"), o = b.getAttribute("data-opt"), key = thumbKey(b), lbl = b.textContent;
-      if (g === "camo" && o === "custom") { b.classList.add("has-th"); b.innerHTML = '<i class="bd-th bd-th-cc" style="display:block;background:' + ccGrad(ccList()) + '"></i><span>' + esc(lbl) + "</span>"; return; }
+      if (g === "camo") {   // colors: small dots (a pattern's colors), the custom one shows the 4 picked colors
+        b.classList.add("has-sw"); if (b.parentNode) b.parentNode.classList.add("bd-colors");
+        b.innerHTML = '<i class="bd-sw ' + (o === "custom" ? "bd-th-cc" : "") + '" style="background:' + ccGrad(o === "custom" ? ccList() : (CW_PAL[o] || CW_PAL.woodland)) + '"></i><span>' + esc(lbl) + "</span>";
+        return;
+      }
       if (g && SWATCH[g]) {
         if (!SWATCH[g][o] && o !== "own") return;
         b.classList.add("has-sw");
