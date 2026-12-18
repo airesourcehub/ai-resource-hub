@@ -1458,7 +1458,7 @@
   }
   function buildCharStep2() {
     if (state.view === "full") return "";
-    var keep = "Keep exactly the same face, glasses, age, skin color, hair, body proportions, outfit, tattoos, jewelry, boots and weapon";
+    var keep = "Keep exactly the same face, glasses, age, skin color, hair, body proportions, outfit, tattoos, jewelry, " + keepGear() + (state.weapon === "none" ? " (her hands empty, no weapon)" : "");
     var lead = {
       sheet: "Make a character turnaround reference sheet of this exact character, shown three times side by side on one sheet: front view, side profile view and back view, all full body head to toe with boots visible. " + keep + " in every view; the back view shows the back of the same hair",
       back: "Show this exact character in a full-body three-quarter rear view, head to toe, looking back over her shoulder at the camera. " + keep,
@@ -1538,7 +1538,7 @@
       if (hairRef()) fix = "Make it the exact same person in all three views: same face, the same new outfit with none of their original clothes showing. Leave her hair exactly as it is in every view.";
     }
     if (!fix) return body;
-    if (!body) return fix + " Keep the layout, body, skin tone, tattoos, clothes, boots, weapon, pose and background exactly the same. Seamless, same art style.";
+    if (!body) return fix + " Keep the layout, body, skin tone, tattoos, clothes, boots, " + (state.weapon === "none" ? "" : "weapon, ") + "pose and background exactly the same." + emptyHands() + " Seamless, same art style.";
     return body.replace("edit only the woman's body proportions", "edit the woman's body proportions").replace("edit only this woman's body proportions", "edit this woman's body proportions").replace(/ Keep her face, hair,/, " " + fix + " Keep her face,");
   }
   function bodyEdit() {
@@ -1551,8 +1551,11 @@
     if (!asks.length) return "";
     var where = state.view === "sheet" ? "Keep the exact layout and every view. In each view, edit only the woman's body proportions: make " : "Edit only this woman's body proportions: make ";
     return where + asks.join(", ") + (state.exag >= 90 ? ", strongly exaggerated like a stylized game character" : "") +
-      ". Keep her face, hair, skin tone, tattoos, clothes, boots, weapon, pose and background exactly the same. Seamless, same art style.";
+      ". Keep her face, hair, skin tone, tattoos, clothes, boots, " + (state.weapon === "none" ? "" : "weapon, ") + "pose and background exactly the same." + emptyHands() + " Seamless, same art style.";
   }
+  // "No weapon": the edit passes must not add one (naming a weapon to keep made Qwen draw a rifle)
+  function keepGear() { return state.weapon === "none" ? "and boots" : "boots and weapon"; }
+  function emptyHands() { return state.weapon === "none" ? " Her hands stay empty: do not add a gun, rifle or any weapon anywhere." : ""; }
 
   // ------------------------------------------------------------ characters (trained + saved influencers)
   // Trained characters: the admin's @handles (site_settings 'influencer_handles') on the stock presets.
@@ -1758,7 +1761,7 @@
     return "Give the woman in Picture 1 exactly the hairstyle shown in Picture 2, at the same angle as in Picture 2: " + hd.text +
       ". The tube of hair rises out of the back of her head and points diagonally UP and backward at 45 degrees, its rounded tip far above the top of her head, like in Picture 2; not horizontal, not hanging down. Copy only the hairstyle from Picture 2. " +
       (sheet ? "Do this in every view of her in Picture 1 (front, side and back). " : "Turn her head to a side profile so the hairstyle is clearly visible. ") +
-      "Keep everything else in Picture 1 exactly the same: her face, identity, skin, body, outfit, tattoos, jewelry, boots, weapon, body pose, full-body framing from head to boots, camera, background and style.";
+      "Keep everything else in Picture 1 exactly the same: her face, identity, skin, body, outfit, tattoos, jewelry, boots, " + (state.weapon === "none" ? "" : "weapon, ") + "body pose, full-body framing from head to boots, camera, background and style.";
   }
   // FLUX edit models drift on clothes unless every step restates them (and Klein ignores negative prompts)
   function wearingLine() {
@@ -1967,7 +1970,7 @@
     var hd = hairDesc(), extra = $("bdExtra") ? $("bdExtra").value.trim() : "";
     var hair = hd.own ? "her own hair exactly as it is in this photo" : "exactly the same hairstyle as in this photo: " + hd.text + ", same cut, length, bangs and part";
     var facing = /camera|turned|profile|sideways/.test(lookWords()) ? "" : ", facing the camera";
-    return "Change only her pose, keeping this exact same person (same face, age, skin color, glasses, body proportions, outfit, tattoos, jewelry, boots and weapon) and " + hair + ", and the same plain background. New pose, follow every detail: " + poseDesc() + facing +
+    return "Change only her pose, keeping this exact same person (same face, age, skin color, glasses, body proportions, outfit, tattoos, jewelry, " + keepGear() + ") and " + hair + ", and the same plain background. New pose, follow every detail: " + poseDesc() + facing +
       (extra ? ". Also: " + extra : "") + ". Full body head to toe in frame, one person only. " + fromList(STYLES, state.style)[2] + ".";
   }
   // Two pictures straight into Qwen Edit 2509: Picture 1 = the 3D pose, Picture 2 = the dressed person.
