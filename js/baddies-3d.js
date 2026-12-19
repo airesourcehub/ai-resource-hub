@@ -2647,16 +2647,6 @@ function init() {
       const rawB = (s.pick && s.pick.bottom || [])[0] || "";
       const denim = bottom === "jeans" || bottom === "flares", sweats = bottom === "joggers" || bottom === "sweatshorts";
       const solidC = bc.w > 0.5 ? new THREE.Color(SC[0]) : new THREE.Color(bc.x, bc.y, bc.z);
-      // surface z at a point given in current-shape coordinates (extent() boxes are in rest space, and her hips are far wider than the rest mesh)
-      const surf = (x, y, which, d) => {
-        let best = null, fr = which === "front";
-        for (let i = 0; i < G.n; i++) {
-          const cx = CS.cur[i * 3], cy = CS.cur[i * 3 + 1]; if (Math.abs(cx - x) > 0.012 || Math.abs(cy - y) > 0.012 || gArmJ(i) > 0.5 || G.R1[i * 4] > 0.5) continue;
-          const z = Math.max(fr ? -9 : 9, 0) * 0 + (fr ? Math.max(CS.cur[i * 3 + 2], (CS.curS || CS.cur)[i * 3 + 2]) : Math.min(CS.cur[i * 3 + 2], (CS.curS || CS.cur)[i * 3 + 2]));   // the shell is built on the smoothed surface (curS): stay outside both
-          if (best === null || (fr ? z > best : z < best)) best = z;
-        }
-        return best === null ? null : best + (fr ? d : -d);
-      };
       // the details ride the pelvis, but her hips and glutes also move with the thighs: carry each point along with the skinned surface under it
       holder.updateMatrixWorld(true); body.skeleton.update();
       const invP = restToHolder("pelvis").invert();
@@ -2668,16 +2658,29 @@ function init() {
         if (dx * dx + dy * dy + dz * dz < 0.04) p.set(p.x + dx, p.y + dy, p.z + dz);
         return p;
       };
-      const stitchLine = (pts2, which, d, mat, r = 0.0011) => { const pts = []; for (const [x, y] of pts2) { const z = surf(x, y, which, d); if (z !== null) pts.push(fixP(v3(x, y, z))); } return pts.length > 1 ? sweep(pts, r, mat, { seg: pts.length * 6, radial: 5 }) : null; };
+      // the posed outer surface (the bottom shell where there is one, else the skin), in the pelvis frame the details ride in:
+      // looking points up on it puts stitching exactly on the fabric as she stands now, curves and all
+      const botShell = shells.find((m) => m.userData.garment === "bottom"), SRC = botShell || body, PP = [], tv = new THREE.Vector3();
+      SRC.updateMatrixWorld(true);
+      for (let i = 0; i < G.n; i++) {
+        const cy = CS.cur[i * 3 + 1]; if (cy < 0.5 || cy > 1.25 || gArmJ(i) > 0.5 || G.R1[i * 4] > 0.5) continue;
+        SRC.getVertexPosition(i, tv); tv.applyMatrix4(SRC.matrixWorld); holder.worldToLocal(tv); tv.applyMatrix4(invP); PP.push(tv.x, tv.y, tv.z);
+      }
+      const surf = (x, y, which, d) => {
+        let best = null; const fr = which === "front";
+        for (let k = 0; k < PP.length; k += 3) { if (Math.abs(PP[k] - x) > 0.011 || Math.abs(PP[k + 1] - y) > 0.011) continue; const z = PP[k + 2]; if (best === null || (fr ? z > best : z < best)) best = z; }
+        return best === null ? null : best + (fr ? d : -d);
+      };
+      const stitchLine = (pts2, which, d, mat, r = 0.0011) => { const pts = []; for (const [x, y] of pts2) { const z = surf(x, y, which, d); if (z !== null) pts.push(v3(x, y, z)); } return pts.length > 1 ? sweep(pts, r, mat, { seg: pts.length * 6, radial: 5 }) : null; };
       const dg = new THREE.Group();
       if (denim || sweats) {
         const wbH = sweats ? 0.045 : 0.036, w0 = Bt.waist;
         band("waistband", new THREE.Vector4(w0 - wbH, w0, 0, 0), (i) => botT(i) + (sweats ? 0.003 : 0.0022), bc, { rough: Bt.rough, sheen: Bt.sheen, knit: sweats ? 0.12 : 0, min: 0.002 });
         if (denim) {
-          const gold = std({ color: 0xc79a4a, roughness: 0.6 }), d = Bt.thick + 0.0028;
+          const gold = std({ color: 0xc79a4a, roughness: 0.6 }), d = botShell ? 0.0014 : Bt.thick + 0.0028;
           for (const yy of [w0 - 0.004, w0 - wbH + 0.003]) { const rp = neckRing(CS, yy, yy, Bt.thick + 0.003, 96).map(fixP); dg.add(sweep(rp, 0.0009, gold, { closed: true, seg: 192, radial: 5 })); }
           const zb = surf(0, w0 - wbH / 2, "front", d + 0.002);
-          if (zb !== null) { const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.009, 0.004, 24), metal); btn.rotation.x = Math.PI / 2; btn.position.copy(fixP(v3(0, w0 - wbH / 2, zb + 0.002))); dg.add(btn); }
+          if (zb !== null) { const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.009, 0.004, 24), metal); btn.rotation.x = Math.PI / 2; btn.position.set(0, w0 - wbH / 2, zb + 0.004); dg.add(btn); }
           // J-stitched fly
           const fly = []; for (let k = 0; k <= 10; k++) { const t = k / 10, y = w0 - wbH - t * 0.1; fly.push([0.022 * (t < 0.75 ? 1 : 1 - (t - 0.75) / 0.25 * 0.85), y]); }
           const fl = stitchLine(fly, "front", d, gold); if (fl) dg.add(fl);
@@ -2685,7 +2688,7 @@ function init() {
             const fp = []; for (let k = 0; k <= 10; k++) { const t = k / 10; fp.push([sd * (0.07 + 0.075 * Math.sin(t * Math.PI / 2)), w0 - wbH - 0.075 * (1 - Math.cos(t * Math.PI / 2))]); }
             const pl = stitchLine(fp, "front", d, gold); if (pl) dg.add(pl);
             const rz = surf(sd * 0.072, w0 - wbH - 0.004, "front", d + 0.001);
-            if (rz !== null) { const rv = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 0.003, 12), metal); rv.rotation.x = Math.PI / 2; rv.position.copy(fixP(v3(sd * 0.072, w0 - wbH - 0.004, rz + 0.0012))); dg.add(rv); }
+            if (rz !== null) { const rv = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 0.003, 12), metal); rv.rotation.x = Math.PI / 2; rv.position.set(sd * 0.072, w0 - wbH - 0.004, rz + 0.0012); dg.add(rv); }
             // back patch pocket: a pentagon of double stitching over the glutes
             const cx = sd * 0.088, top = w0 - wbH - 0.035, pw = 0.105, ph = 0.12, poly = [[cx - pw / 2, top], [cx + pw / 2, top], [cx + pw / 2, top - ph * 0.82], [cx, top - ph], [cx - pw / 2, top - ph * 0.82], [cx - pw / 2, top]];
             for (const inset of [0, 0.006]) {
@@ -2697,13 +2700,13 @@ function init() {
           }
         }
         if (sweats) {   // drawstrings with aglets, and ribbed cuffs on the joggers
-          const cord = std({ color: 0xece9e2, roughness: 0.85 }), tipM = std({ color: 0xd9d6cf, roughness: 0.4, metalness: 0.2 }), d = Bt.thick + 0.0095;
+          const cord = std({ color: 0xece9e2, roughness: 0.85 }), tipM = std({ color: 0xd9d6cf, roughness: 0.4, metalness: 0.2 }), d = botShell ? 0.006 : Bt.thick + 0.0095;
           for (const sd of [1, -1]) {
             const y0 = w0 - 0.014, pts = [];
-            for (let k = 0; k <= 6; k++) { const t = k / 6, x = sd * (0.016 + 0.012 * t), y = y0 - t * 0.12, z = surf(x, y, "front", d + 0.003 * t); if (z !== null) pts.push(fixP(v3(x, y, z))); }
+            for (let k = 0; k <= 6; k++) { const t = k / 6, x = sd * (0.016 + 0.012 * t), y = y0 - t * 0.12, z = surf(x, y, "front", d + 0.003 * t); if (z !== null) pts.push(v3(x, y, z)); }
             if (pts.length > 2) { dg.add(sweep(pts, 0.0022, cord, { seg: 40, radial: 8 })); const e = pts[pts.length - 1]; const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.0026, 0.0026, 0.016, 10), tipM); tip.position.copy(e).add(v3(0, -0.006, 0)); dg.add(tip); }
-            const ey = w0 - 0.014, ez = surf(sd * 0.016, ey, "front", Bt.thick + 0.0075);
-            if (ez !== null) { const ey2 = new THREE.Mesh(new THREE.TorusGeometry(0.0034, 0.0011, 6, 16), metal); ey2.position.copy(fixP(v3(sd * 0.016, ey, ez))); dg.add(ey2); }
+            const ey = w0 - 0.014, ez = surf(sd * 0.016, ey, "front", botShell ? 0.0035 : Bt.thick + 0.0075);
+            if (ez !== null) { const ey2 = new THREE.Mesh(new THREE.TorusGeometry(0.0034, 0.0011, 6, 16), metal); ey2.position.set(sd * 0.016, ey, ez); dg.add(ey2); }
           }
           if (bottom === "joggers") band("cuffs", new THREE.Vector4(0.055, 0.115, 0, 1), (i) => botT(i) + 0.0035, bc, { rough: 0.97, sheen: 0.8, knit: 0.2, min: 0.002 });
         }
@@ -2727,13 +2730,13 @@ function init() {
         const kc = tc.w > 0.5 ? new THREE.Color(SC[0]) : new THREE.Color(tc.x, tc.y, tc.z), km = std({ color: kc, roughness: 0.9 }); km.userData.cloth = true;
         const ky = T.hem + 0.012, kz = surf(0, ky, "front", T.thick + 0.012);
         if (kz !== null) {
-          const kp = fixP(v3(0, ky, kz)), knot = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), km); knot.scale.set(0.024, 0.017, 0.014); knot.position.copy(kp); dg.add(knot);
+          const kp = v3(0, ky, kz), knot = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), km); knot.scale.set(0.024, 0.017, 0.014); knot.position.copy(kp); dg.add(knot);
           for (const sd of [1, -1]) {   // the two tied ends, flat and fanning out downward
             const t0 = kp.clone(), t1 = kp.clone().add(v3(sd * 0.022, -0.03, 0.004)), t2 = kp.clone().add(v3(sd * 0.034, -0.062, 0.002));
             dg.add(sweep([t0, t1, t2], 0, km, { flat: [0.026, 0.003], side: v3(0, 0, 1), seg: 16 }));
           }
           // gathered folds running into the knot
-          for (const k of [-2, -1, 1, 2]) { const x0 = k * 0.045, z0 = surf(x0, ky + 0.02, "front", T.thick + 0.002); if (z0 === null) continue; dg.add(sweep([fixP(v3(x0, ky + 0.02, z0)), fixP(v3(x0 * 0.5, ky + 0.01, (z0 + kz) / 2 + 0.002)), kp.clone()], 0.0028, km, { seg: 16, radial: 6 })); }
+          for (const k of [-2, -1, 1, 2]) { const x0 = k * 0.045, z0 = surf(x0, ky + 0.02, "front", T.thick + 0.002); if (z0 === null) continue; dg.add(sweep([v3(x0, ky + 0.02, z0), v3(x0 * 0.5, ky + 0.01, (z0 + kz) / 2 + 0.002), kp.clone()], 0.0028, km, { seg: 16, radial: 6 })); }
         }
       }
       if (top === "sweater") band("sweaterRib", new THREE.Vector4(T.hem, T.hem + 0.05, 0, 0), (i) => topT(i) + 0.0025, tc, { rough: 0.97, sheen: 0.9, knit: 0.3, min: 0.002 });
