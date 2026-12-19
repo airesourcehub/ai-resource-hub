@@ -2777,7 +2777,8 @@ function init() {
         for (const sd of [1, -1]) {
           const pts = [];
           for (let k = 0; k <= 12; k++) { const y = 1.1 + k * 0.017, e = edgeAt(sd, y); if (e) pts.push(e.add(v3(sd * (0.013 + 0.012 * k / 12), 0, 0.004))); }
-          if (pts.length > 3) { const lp = sweep(pts, 0, lm, { flat: [0.026 + 0.0, 0.0025], side: v3(1, 0, 0), seg: 36 }); lp.castShadow = true; dg.add(lp);
+          for (let pass = 0; pass < 3; pass++) { const c0 = pts.map((q) => q.clone()); for (let k = 1; k < pts.length - 1; k++) { pts[k].x = (c0[k - 1].x + 2 * c0[k].x + c0[k + 1].x) / 4; pts[k].z = Math.max(c0[k].z, (c0[k - 1].z + 2 * c0[k].z + c0[k + 1].z) / 4); } }   // the mesh edge zigzags: a lapel is a smooth line
+          if (pts.length > 3) { const lp = sweep(pts, 0, lm, { flat: [0.03, 0.0025], side: v3(1, 0, 0), seg: 36 }); lp.castShadow = true; dg.add(lp);
             const top0 = pts[pts.length - 1], nb = rbox(0.024, 0.012, 0.003, 0.002, lm); nb.position.copy(top0).add(v3(sd * 0.022, 0.004, 0)); nb.rotation.z = sd * 0.45; dg.add(nb); }
         }
         const bm = std({ color: 0x1a1a1c, roughness: 0.35, metalness: 0.3 });
