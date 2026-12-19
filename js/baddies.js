@@ -123,10 +123,19 @@
   function wearCount() { try { var u = wearUse(); ["top", "bottom", "print"].forEach(function (gid) { var v = (state.pick[gid] || [])[0]; if (v) u[gid + ":" + v] = (u[gid + ":" + v] || 0) + 1; }); localStorage.setItem(WEAR_USE, JSON.stringify(u)); } catch (e) {} }
   function wearOpt(gid) { var g = groupById(gid), v = (state.pick[gid] || [])[0]; return (g && g.opts.filter(function (o) { return o[0] === v; })[0]) || null; }
   // what she wears, in words: a dress / one-piece replaces the top unless the top is a jacket or coat worn over it
-  function outfitItems() { var t = wearOpt("top"), b = wearOpt("bottom"); return [t && !(b && b[5] && !t[5]) ? t[2] : "", b ? b[2] : ""].filter(Boolean); }
+  // "No top" is meant for a dress or one-piece: with a separate bottom she still gets a matching top (never left bare)
+  function impliedTop() {
+    var t = wearOpt("top"), b = wearOpt("bottom");
+    if (!t || t[0] !== "none" || !b || b[5]) return null;
+    return b[3] === "swim" ? ["bikini", "a matching bikini top"] : b[3] === "lingerie" ? ["bikini", "a matching lace bralette"] : ["crop", "a matching fitted crop top"];
+  }
+  function outfitItems() { var t = wearOpt("top"), b = wearOpt("bottom"), it = impliedTop(); return [it ? it[1] : t && !(b && b[5] && !t[5]) ? t[2] : "", b ? b[2] : ""].filter(Boolean); }
   function wearKind() { var t = wearOpt("top"), b = wearOpt("bottom"), c = [t && t[2] ? t[3] : "", b ? b[3] : ""]; return c.indexOf("lingerie") >= 0 ? "lingerie" : c.indexOf("swim") >= 0 ? "swim" : ""; }
   // the 3D preview has a fixed set of garments: every option names the one that looks closest
-  window.BADDIES_GARMENT_AS = function (gid, id) { var g = groupById(gid), o = g && g.opts.filter(function (x) { return x[0] === id; })[0]; return o && o[4] ? o[4] : id; };
+  window.BADDIES_GARMENT_AS = function (gid, id) {
+    if (gid === "top" && id === "none") { var it = impliedTop(); if (it) return it[0]; }
+    var g = groupById(gid), o = g && g.opts.filter(function (x) { return x[0] === id; })[0]; return o && o[4] ? o[4] : id;
+  };
   function herCount() { if (!state.heritage) return; try { var u = herUse(); u[state.heritage] = (u[state.heritage] || 0) + 1; localStorage.setItem(HER_USE, JSON.stringify(u)); } catch (e) {} }
 
   // Body sliders 0–10. words[i] = wording for value tiers 0-2, 3-4, 5-6, 7-8, 9-10.
@@ -298,10 +307,10 @@
       ["tank", "Fitted tank", "a fitted ribbed tank top", "street", "tank"],
       ["babytee", "Baby tee", "a fitted cropped baby tee", "street", "tee"],
       ["tube", "Tube top", "a stretchy strapless tube top", "street", "crop"],
-      ["halter", "Halter top", "a cropped halter-neck top", "street", "tank"],
-      ["offshoulder", "Off-shoulder top", "a fitted off-the-shoulder crop top", "street", "crop"],
-      ["knot", "Knotted tee", "an oversized tee knotted above her waist", "street", "tee"],
-      ["sweater", "Cropped sweater", "a cropped knit sweater", "street", "hoodie", 1],
+      ["halter", "Halter top", "a cropped halter-neck top", "street", "halter"],
+      ["offshoulder", "Off-shoulder top", "a fitted off-the-shoulder crop top", "street", "offshoulder"],
+      ["knot", "Knotted tee", "an oversized tee knotted above her waist", "street", "knot"],
+      ["sweater", "Cropped sweater", "a cropped knit sweater", "street", "sweater", 1],
       ["denimjacket", "Cropped denim jacket", "a cropped denim jacket", "street", "jacket", 1],
       ["moto", "Leather moto jacket", "a cropped leather moto jacket", "street", "jacket", 1],
       ["varsity", "Cropped varsity jacket", "a cropped varsity jacket", "street", "jacket", 1],
@@ -315,16 +324,16 @@
       ["sportbikini", "Sporty bikini top", "a sporty scoop-neck bikini top", "swim", "sportsbra"],
       ["bralette", "Lace bralette", "a lace bralette", "lingerie", "bikini"],
       ["pushup", "Push-up bra", "a push-up bra", "lingerie", "bikini"],
-      ["balconette", "Balconette bra", "a balconette bra", "lingerie", "bandeau"],
+      ["balconette", "Balconette bra", "a balconette bra", "lingerie", "bikini"],
       ["longline", "Longline bra", "a longline bra", "lingerie", "longline"],
       ["corset", "Corset", "a fitted lace-up corset", "lingerie", "corset"],
       ["bustier", "Bustier", "a strapless bustier", "lingerie", "corset"],
-      ["cami", "Satin cami", "a short satin camisole", "lingerie", "tank"],
+      ["cami", "Satin cami", "a short satin camisole", "lingerie", "cami"],
       ["corsettop", "Corset top", "a structured corset crop top", "out", "corset"],
       ["sequintop", "Sparkly crop top", "a sparkly cropped going-out top", "out", "crop"],
       ["meshtop", "Mesh long-sleeve top", "a fitted long-sleeve mesh top over a bralette", "out", "longsleeve"],
       ["cutout", "Cut-out top", "a fitted cut-out crop top", "out", "crop"],
-      ["blazer", "Cropped blazer", "a cropped fitted blazer", "out", "jacket", 1],
+      ["blazer", "Cropped blazer", "a cropped fitted blazer", "out", "blazer", 1],
       ["sportsbra", "Sports bra", "a sports bra", "athletic", "sportsbra"],
       ["longsleeve", "Long-sleeve crop", "a fitted long-sleeve crop top", "athletic", "longsleeve"],
       ["track", "Cropped track jacket", "a cropped zip-up track jacket", "athletic", "jacket", 1]] },
@@ -334,38 +343,38 @@
       ["cargo", "Cargo shorts", "short fitted cargo shorts", "tactical", "cargo"],
       ["leggings", "Camo leggings", "fitted camo leggings", "tactical", "leggings"],
       ["pants", "Cargo pants", "fitted low-rise cargo pants", "tactical", "pants"],
-      ["micro", "Denim micro shorts", "tiny low-rise denim micro shorts", "street", "cargo", 0, 1],
-      ["miniskirt", "Mini skirt", "a fitted mini skirt", "street", "shorts", 0, 1],
-      ["pleated", "Pleated mini skirt", "a pleated mini skirt", "street", "shorts", 0, 1],
-      ["jeans", "Low-rise jeans", "tight low-rise jeans", "street", "pants"],
-      ["flares", "Flare jeans", "high-waisted flare jeans", "street", "pants"],
-      ["joggers", "Joggers", "fitted joggers", "street", "pants"],
-      ["sweatshorts", "Sweat shorts", "short sweat shorts", "street", "shorts", 0, 1],
+      ["micro", "Denim micro shorts", "tiny low-rise denim micro shorts", "street", "micro", 0, 1],
+      ["miniskirt", "Mini skirt", "a fitted mini skirt", "street", "skirt_mini", 0, 1],
+      ["pleated", "Pleated mini skirt", "a pleated mini skirt", "street", "skirt_pleat", 0, 1],
+      ["jeans", "Low-rise jeans", "tight low-rise jeans", "street", "jeans"],
+      ["flares", "Flare jeans", "high-waisted flare jeans", "street", "flares"],
+      ["joggers", "Joggers", "fitted joggers", "street", "joggers"],
+      ["sweatshorts", "Sweat shorts", "short sweat shorts", "street", "sweatshorts", 0, 1],
       ["bikini", "Bikini bottoms", "bikini bottoms", "swim", "brief", 0, 1],
-      ["highcut", "High-cut bikini bottoms", "high-cut bikini bottoms", "swim", "brief", 0, 1],
-      ["cheeky", "Cheeky bikini bottoms", "cheeky bikini bottoms", "swim", "brief", 0, 1],
-      ["brazilian", "Brazilian bikini bottoms", "Brazilian-cut bikini bottoms", "swim", "brief", 0, 1],
-      ["thongbikini", "Thong bikini bottoms", "thong bikini bottoms", "swim", "brief", 0, 1],
+      ["highcut", "High-cut bikini bottoms", "high-cut bikini bottoms", "swim", "highcut", 0, 1],
+      ["cheeky", "Cheeky bikini bottoms", "cheeky bikini bottoms", "swim", "cheeky", 0, 1],
+      ["brazilian", "Brazilian bikini bottoms", "Brazilian-cut bikini bottoms", "swim", "cheeky", 0, 1],
+      ["thongbikini", "Thong bikini bottoms", "thong bikini bottoms", "swim", "thong", 0, 1],
       ["stringbikini", "String bikini bottoms", "side-tie string bikini bottoms", "swim", "brief", 0, 1],
-      ["onepiece", "One-piece swimsuit", "a one-piece swimsuit", "swim", "bodysuit", 1, 1],
+      ["onepiece", "One-piece swimsuit", "a one-piece swimsuit", "swim", "swimsuit", 1, 1],
       ["highcutone", "High-cut one-piece", "a high-cut one-piece swimsuit", "swim", "bodysuit", 1, 1],
-      ["monokini", "Monokini", "a cut-out monokini swimsuit", "swim", "bodysuit", 1, 1],
-      ["sarong", "Sarong + bikini", "bikini bottoms with a sheer sarong tied at her hip", "swim", "shorts", 0, 1],
+      ["monokini", "Monokini", "a cut-out monokini swimsuit", "swim", "swimsuit", 1, 1],
+      ["sarong", "Sarong + bikini", "bikini bottoms with a sheer sarong tied at her hip", "swim", "sarong", 0, 1],
       ["panties", "Lace panties", "lace panties", "lingerie", "brief", 0, 1],
-      ["thong", "Thong", "a thong", "lingerie", "brief", 0, 1],
-      ["gstring", "G-string", "a G-string", "lingerie", "brief", 0, 1],
-      ["boyshorts", "Boy shorts", "lace boy shorts", "lingerie", "brief", 0, 1],
-      ["highwaist", "High-waist briefs", "high-waisted briefs", "lingerie", "brief", 0, 1],
-      ["teddy", "Lace teddy", "a lace teddy bodysuit", "lingerie", "bodysuit", 1, 1],
-      ["garter", "Garter belt + stockings", "a thong with a garter belt and sheer thigh-high stockings", "lingerie", "leggings"],
-      ["fishnets", "Fishnets + thong", "a thong over fishnet tights", "lingerie", "leggings"],
-      ["bodycon", "Bodycon mini dress", "a bodycon mini dress", "out", "bodysuit", 1, 1],
-      ["slipdress", "Slip dress", "a short satin slip dress", "out", "bodysuit", 1, 1],
-      ["leatherskirt", "Leather mini skirt", "a leather mini skirt", "out", "shorts", 0, 1],
+      ["thong", "Thong", "a thong", "lingerie", "thong", 0, 1],
+      ["gstring", "G-string", "a G-string", "lingerie", "thong", 0, 1],
+      ["boyshorts", "Boy shorts", "lace boy shorts", "lingerie", "boyshorts", 0, 1],
+      ["highwaist", "High-waist briefs", "high-waisted briefs", "lingerie", "highwaist", 0, 1],
+      ["teddy", "Lace teddy", "a lace teddy bodysuit", "lingerie", "swimsuit", 1, 1],
+      ["garter", "Garter belt + stockings", "a thong with a garter belt and sheer thigh-high stockings", "lingerie", "stockings"],
+      ["fishnets", "Fishnets + thong", "a thong over fishnet tights", "lingerie", "stockings"],
+      ["bodycon", "Bodycon mini dress", "a bodycon mini dress", "out", "dress_bodycon", 1, 1],
+      ["slipdress", "Slip dress", "a short satin slip dress", "out", "dress_slip", 1, 1],
+      ["leatherskirt", "Leather mini skirt", "a leather mini skirt", "out", "skirt_leather", 0, 1],
       ["latexleggings", "Latex leggings", "glossy latex leggings", "out", "leggings"],
       ["yoga", "Yoga leggings", "high-waisted yoga leggings", "athletic", "leggings"],
-      ["booty", "Booty shorts", "tiny booty shorts", "athletic", "brief", 0, 1],
-      ["tennis", "Tennis skirt", "a pleated tennis skirt", "athletic", "shorts", 0, 1]] },
+      ["booty", "Booty shorts", "tiny booty shorts", "athletic", "booty", 0, 1],
+      ["tennis", "Tennis skirt", "a pleated tennis skirt", "athletic", "skirt_pleat", 0, 1]] },
     { id: "gear", label: "Gear", multi: 4, opts: [
       ["vest", "Plate carrier", "a tactical plate carrier vest"],
       ["chest", "Chest rig", "a chest rig with magazine pouches"],
