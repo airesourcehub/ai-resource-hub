@@ -799,7 +799,7 @@ function init() {
     uLip: { value: new THREE.Color("#a5555a") }, uLipAmt: { value: 0.3 }, uLiner: { value: 0 }, uShadowC: { value: new THREE.Color("#5a3a30") }, uShadowAmt: { value: 0 },
     uTopA: { value: new THREE.Vector4(1.085, 2, 2, 0) }, uTopB: { value: new THREE.Vector4(1, 0.096, 0, 0) }, uBotA: { value: new THREE.Vector4(1, 0, 0, 0) }, uBotB: { value: new THREE.Vector4(0, 0, 0, 0) },
     uGearA: { value: new THREE.Vector4(0, 0, 0.28, 0) }, uGearB: { value: new THREE.Vector4(0.132, 0.48, 0.07, 0) },
-    uTopCol: { value: new THREE.Vector4(1, 1, 1, 0) }, uBotCol: { value: new THREE.Vector4(0.2, 0.2, 0.2, 0) }, uPadCol: { value: new THREE.Color(0x2b2d31) }, uGarOn: { value: 0 }
+    uTopCol: { value: new THREE.Vector4(1, 1, 1, 0) }, uBotCol: { value: new THREE.Vector4(0.2, 0.2, 0.2, 0) }, uPadCol: { value: new THREE.Color(0x2b2d31) }, uGarOn: { value: 0 }, uNetOn: { value: 0 }
   };
   const bodyMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0, sheen: 0.45, sheenRoughness: 0.55, sheenColor: new THREE.Color(0xffd2b8), clearcoat: 0.06, clearcoatRoughness: 0.45 });
   bodyMat.onBeforeCompile = (sh) => {
@@ -808,7 +808,7 @@ function init() {
       .replace("#include <common>", "#include <common>\nvarying vec3 vRN;\nattribute float aCls;\nattribute float aInk;\nattribute vec4 aR1;\nattribute vec4 aR2;\nvarying vec4 vR1;\nvarying vec4 vR2;\nvarying float vCls;\nvarying float vInk;\nvarying vec2 vUv2;\nvarying vec3 vRest;")
       .replace("#include <uv_vertex>", "#include <uv_vertex>\nvRN = normal; vCls = aCls; vInk = aInk; vUv2 = uv; vRest = position; vR1 = aR1; vR2 = aR2;");
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform vec3 uSkin, uBoot, uDark, uBlack;\nuniform sampler2D uCamo, uInk, uSkinTex;\nuniform float uHasSkin;\nvarying float vCls;\nvarying float vInk;\nvarying vec2 vUv2;\nvarying vec3 vRest;\nvarying vec3 vRN;\nvec3 camoTri(vec3 p) { vec3 n = abs(normalize(vRN)); n = n * n * n * n; n = n * n; n /= (n.x + n.y + n.z + 1e-5); vec3 q = p * 2.3; return texture2D(uCamo, q.zy).rgb * n.x + texture2D(uCamo, q.xz + 0.37).rgb * n.y + texture2D(uCamo, q.xy + 0.61).rgb * n.z; }\nuniform vec3 uEyeL, uEyeR, uMouth, uLip, uShadowC;\nuniform float uLipAmt, uLiner, uShadowAmt, uGarOn;\nfloat garK = 0.0;\n" + GAR_GLSL)
+      .replace("#include <common>", "#include <common>\nuniform vec3 uSkin, uBoot, uDark, uBlack;\nuniform sampler2D uCamo, uInk, uSkinTex;\nuniform float uHasSkin;\nvarying float vCls;\nvarying float vInk;\nvarying vec2 vUv2;\nvarying vec3 vRest;\nvarying vec3 vRN;\nvec3 camoTri(vec3 p) { vec3 n = abs(normalize(vRN)); n = n * n * n * n; n = n * n; n /= (n.x + n.y + n.z + 1e-5); vec3 q = p * 2.3; return texture2D(uCamo, q.zy).rgb * n.x + texture2D(uCamo, q.xz + 0.37).rgb * n.y + texture2D(uCamo, q.xy + 0.61).rgb * n.z; }\nuniform vec3 uEyeL, uEyeR, uMouth, uLip, uShadowC;\nuniform float uLipAmt, uLiner, uShadowAmt, uGarOn, uNetOn;\nfloat garK = 0.0;\n" + GAR_GLSL)
       .replace("#include <color_fragment>", `#include <color_fragment>
         float gB = garBot(vRest), gT = garTop(vRest), gG = garGlove(), gK = garBoot(vRest), gP = garPad(vRest);
         if (uGarOn > 0.5 && max(max(gB, gT), gG) > 0.5) {   // the fitted garment shell is drawn here instead (6 mm in from its edges)
@@ -818,13 +818,13 @@ function init() {
             vec3 q = vRest + o;
             deep = min(deep, gT > 0.5 ? garTop(q) : gB > 0.5 ? garBot(q) : 1.0);
           }
-          if (deep > 0.5) discard;
+          if (deep > 0.5 && !(uNetOn > 0.5 && gB > 0.5 && gT < 0.5)) discard;   // fishnets: her skin shows through the open mesh
         }
         vec3 camoC = camoTri(vRest);   // camo v4: projected in rest space, so no stretching down the legs and no UV seams
         vec3 col = uSkin;
-        if (gB > 0.5) { col = uBotCol.w > 0.5 ? camoC : uBotCol.rgb; garK = 1.0; }
+        if (gB > 0.5 && uNetOn < 0.5) { col = uBotCol.w > 0.5 ? camoC : uBotCol.rgb; garK = 1.0; }
         if (gT > 0.5) { col = uTopCol.w > 0.5 ? camoC : uTopCol.rgb; garK = 1.0; }
-        if (uGarOn > 0.5 && max(gB, gT) > 0.5) col *= 0.62;   // only the 6 mm rim under the shell's edge is painted here: give it the shell's darker edge binding, or it read as a pale ragged strip below every hem
+        if (uGarOn > 0.5 && (gT > 0.5 || (gB > 0.5 && uNetOn < 0.5))) col *= 0.62;   // only the 6 mm rim under the shell's edge is painted here: give it the shell's darker edge binding, or it read as a pale ragged strip below every hem
         if (gP > 0.5) { col = uPadCol; garK = 3.0; }
         if (gG > 0.5) { col = uBlack; garK = 4.0; }
         if (gK > 0.5) { col = uBoot; garK = 2.0; }
@@ -2024,7 +2024,7 @@ function init() {
     const key = o.name + "|" + o.which;
     let m = shellMats[key];
     if (m) {
-      const SU = m.userData.SU; SU.uWhich.value = o.which; SU.uBand.value = o.band || new THREE.Vector4(); SU.uShellCol.value = o.col; SU.uKnit.value = o.knit || 0; SU.uQuilt.value = o.quilt || 0;
+      const SU = m.userData.SU; SU.uWhich.value = o.which; SU.uBand.value = o.band || new THREE.Vector4(); SU.uShellCol.value = o.col; SU.uKnit.value = o.knit || 0; SU.uQuilt.value = o.quilt || 0; SU.uNet.value = o.net || 0;
       m.roughness = o.rough ?? 0.85; m.sheen = o.sheen ?? 0.6;
       const cc = o.clearcoat ?? 0; if ((cc > 0) !== (m.clearcoat > 0)) m.needsUpdate = true; m.clearcoat = cc;
       return m;
@@ -2032,12 +2032,12 @@ function init() {
     m = shellMats[key] = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: o.rough ?? 0.85, metalness: 0, side: THREE.DoubleSide,
       sheen: o.sheen ?? 0.6, sheenRoughness: 0.7, sheenColor: new THREE.Color(o.sheenColor ?? 0x8c8c8c), clearcoat: o.clearcoat ?? 0, clearcoatRoughness: 0.35 });
     m.userData.cloth = true; m.userData.keep = true;
-    const SU = m.userData.SU = { uWhich: { value: o.which }, uBand: { value: o.band || new THREE.Vector4() }, uShellCol: { value: o.col }, uKnit: { value: o.knit || 0 }, uQuilt: { value: o.quilt || 0 } };
+    const SU = m.userData.SU = { uWhich: { value: o.which }, uBand: { value: o.band || new THREE.Vector4() }, uShellCol: { value: o.col }, uKnit: { value: o.knit || 0 }, uQuilt: { value: o.quilt || 0 }, uNet: { value: o.net || 0 } };
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U, SU);
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + SHELL_GLSL_V)
         .replace("#include <uv_vertex>", "#include <uv_vertex>\nvRest = aRest; vR1 = aR1; vR2 = aR2; vGUv = uv; vRN = normal;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vRest;\nvarying vec2 vGUv;\nuniform sampler2D uCamo;\nuniform float uWhich, uKnit, uQuilt;\nvarying vec3 vRN;\nvec3 camoTri(vec3 p) { vec3 n = abs(normalize(vRN)); n = n * n * n * n; n = n * n; n /= (n.x + n.y + n.z + 1e-5); vec3 q = p * 2.3; return texture2D(uCamo, q.zy).rgb * n.x + texture2D(uCamo, q.xz + 0.37).rgb * n.y + texture2D(uCamo, q.xy + 0.61).rgb * n.z; }\nuniform vec4 uBand, uShellCol;\n" + GAR_GLSL + `
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vRest;\nvarying vec2 vGUv;\nuniform sampler2D uCamo;\nuniform float uWhich, uKnit, uQuilt, uNet;\nvarying vec3 vRN;\nvec3 camoTri(vec3 p) { vec3 n = abs(normalize(vRN)); n = n * n * n * n; n = n * n; n /= (n.x + n.y + n.z + 1e-5); vec3 q = p * 2.3; return texture2D(uCamo, q.zy).rgb * n.x + texture2D(uCamo, q.xz + 0.37).rgb * n.y + texture2D(uCamo, q.xy + 0.61).rgb * n.z; }\nuniform vec4 uBand, uShellCol;\n" + GAR_GLSL + `
           float garBand(vec3 p) {
             if (p.y < uBand.x || p.y > uBand.y || gArm() > 0.5 || vR1.x > 0.5) return 0.0;
             if (uBand.z != 0.0 && p.x * uBand.z < 0.0) return 0.0;
@@ -2047,7 +2047,11 @@ function init() {
           }`)
         .replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
           float gm = uWhich < 0.5 ? garTop(vRest) : uWhich < 1.5 ? garBot(vRest) : uWhich < 2.5 ? garGlove() : uWhich < 3.5 ? garPad(vRest) : garBand(vRest);
-          if (gm < 0.5) discard;`)
+          if (gm < 0.5) discard;
+          if (uNet > 0.0) {   // fishnet: a diamond mesh of thin strands, open between them
+            vec3 q = vRest * uNet; float na = abs(fract(q.y + 0.7 * (q.x + q.z)) - 0.5), nb = abs(fract(q.y - 0.7 * (q.x + q.z)) - 0.5);
+            if (max(na, nb) < 0.38) discard;
+          }`)
         .replace("#include <color_fragment>", `#include <color_fragment>
           vec3 gc = uShellCol.w > 0.5 ? camoTri(vRest) : uShellCol.rgb;
           if (uKnit > 0.0) gc *= 1.0 - uKnit * (0.5 + 0.5 * sin(atan(vRest.x, vRest.z + 0.02) * 260.0 + vRest.y * 6.0));
@@ -2558,6 +2562,7 @@ function init() {
     U.uGearB.value.copy(G.knee); U.uPadCol.value.set("#1e1f22");
     for (const k of ["cl_leggings", "cl_jeans", "cl_shorts"]) if (M[k]) M[k].visible = false;
     U.uGarOn.value = 1;
+    U.uNetOn.value = ((s.pick && s.pick.bottom || [])[0] === "fishnets") ? 1 : 0;
 
     const yOf = (i) => G.rest[i * 3 + 1], axOf = (i) => Math.abs(G.rest[i * 3]);
     const topT = (i) => {
@@ -2573,7 +2578,7 @@ function init() {
       return t;
     };
     const tc = colOf(T.col), bc = colOf(Bt.col);
-    if (Bt.kind) mk({ name: "bottom", which: 1, mask: botJ, thick: botT, col: bc, rough: Bt.rough, sheen: Bt.sheen ?? 0.4 });
+    if (Bt.kind) mk({ name: "bottom", which: 1, mask: botJ, thick: botT, col: bc, rough: Bt.rough, sheen: Bt.sheen ?? 0.4, net: ((s.pick && s.pick.bottom || [])[0] === "fishnets") ? 55 : 0 });
     if (Bt.skirt && SKIRTS[Bt.skirt]) { try { addSkirt(SKIRTS[Bt.skirt], CS, bc, SC[0]); } catch (e) { console.warn("skirt", e); } }
     if (!T.none) mk({ name: "top", which: 0, mask: topJ, thick: topT, col: tc, rough: T.rough, sheen: T.sheen, clearcoat: T.clearcoat, knit: T.knit, quilt: T.quilt, min: top === "puffer" ? 0.004 : -0.0012 });
     if (U.uGearA.value.x) mk({ name: "gloves", which: 2, mask: gloveJ, thick: () => 0.0016, col: new THREE.Vector4(0.028, 0.028, 0.031, 0), rough: 0.72, sheen: 0.08, min: 0.001 });   // deep black synthetic leather (the old sheen washed it to grey)
@@ -2786,6 +2791,37 @@ function init() {
         for (const by of [1.075, 1.12]) { const e = edgeAt(1, by); if (!e) continue; const b = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.003, 20), bm); b.rotation.x = Math.PI / 2; const bz = surfTop(e.x + 0.016, e.y, "front", 0.0025); b.position.set(e.x + 0.016, e.y, bz === null ? e.z + 0.004 : bz); dg.add(b); }
         const wz = surfBody(-0.075, 1.19, "front", T.thick + 0.003);
         if (wz !== null) { const w = rbox(0.055, 0.009, 0.003, 0.0015, lm); w.position.set(-0.075, 1.19, wz); w.rotation.z = 0.08; dg.add(w); }
+      }
+      const rawT = (s.pick && s.pick.top || [])[0] || "";
+      const topShellM = shells.find((m) => m.userData.garment === "top"), tv1 = new THREE.Vector3();
+      const posedTop = (i) => { if (!topShellM) return null; topShellM.getVertexPosition(i, tv1); tv1.applyMatrix4(topShellM.matrixWorld); holder.worldToLocal(tv1); return tv1.clone().applyMatrix4(invP); };
+      if (top === "cami") {   // lace edging along the cami's neckline: the top edge of the front panel, found on the garment
+        const N = 26, edge = [];
+        for (let k = 0; k <= N; k++) {
+          const x0 = -0.15 + 0.3 * k / N; let bi = -1, by = -9;
+          for (let i = 0; i < G.n; i++) { const rx = G.rest[i * 3], ry = G.rest[i * 3 + 1], rz = G.rest[i * 3 + 2]; if (Math.abs(rx - x0) > 0.008 || rz < 0.01 || ry < 1.1 || gArmJ(i) > 0.5 || !topJ(i)) continue; if (ry > by) { by = ry; bi = i; } }
+          const p = bi >= 0 ? posedTop(bi) : null; if (p) edge.push(p.add(v3(0, 0, 0.0025)));
+        }
+        if (edge.length > 6) {
+          for (let pass = 0; pass < 2; pass++) { const c0 = edge.map((q) => q.clone()); for (let k = 1; k < edge.length - 1; k++) edge[k].lerpVectors(c0[k - 1], c0[k + 1], 0.5).lerp(c0[k], 0.5); }
+          const lt = canvasTex("lacehem2", 256, 32, (c2, w, h) => { c2.clearRect(0, 0, w, h); c2.fillStyle = "#fff"; c2.fillRect(0, 0, w, 8);
+            for (let x = 0; x < w; x += 16) { c2.beginPath(); c2.arc(x + 8, 8, 8, 0, Math.PI); c2.fill(); c2.clearRect(x + 6, 9, 4, 4); } });
+          lt.wrapS = THREE.RepeatWrapping; lt.repeat.set(1, 1);
+          const lm2 = new THREE.MeshPhysicalMaterial({ color: topSolid.clone().multiplyScalar(0.7), alphaMap: lt, transparent: true, alphaTest: 0.4, roughness: 0.6, side: THREE.DoubleSide });
+          const lace = sweep(edge, 0, lm2, { flat: [0.016, 0.0008], side: v3(1, 0, 0), seg: 80 });
+          const uv = [], cnt = lace.geometry.attributes.position.count; for (let k = 0; k < cnt; k++) { const kk = Math.floor(k / 4), f = k % 4; uv.push(kk / 80 * 14, f === 0 || f === 3 ? 0 : 1); }
+          lace.geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); dg.add(lace);
+        }
+      }
+      if (rawT === "halter" || rawT === "halterbikini") {   // the halter's tie: a bow at the back of her neck with the ends hanging
+        const ring = neckRing(CS, 1.395, 1.39, T.thick + 0.004, 72).map(fixP);
+        let bk = ring[0]; for (const q of ring) if (q.z < bk.z) bk = q;
+        const bm2 = std({ color: topSolid, roughness: 0.7 }); bm2.userData.cloth = true;
+        const bow = new THREE.Group();
+        for (const sx of [1, -1]) { const lp = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0028, 8, 20), bm2); lp.scale.set(1, 0.55, 1); lp.rotation.z = sx * 0.35; lp.position.set(sx * 0.012, 0, 0); bow.add(lp); }
+        bow.add(new THREE.Mesh(new THREE.SphereGeometry(0.005, 10, 8), bm2));
+        for (const sx of [1, -1]) bow.add(sweep([v3(0, 0, 0), v3(sx * 0.006, -0.035, -0.004), v3(sx * 0.01, -0.075, -0.002)], 0.0022, bm2, { seg: 16, radial: 6 }));
+        bow.position.copy(bk).add(v3(0, 0, -0.006)); dg.add(bow);
       }
       if (top === "offshoulder") {   // a ruffle along the off-the-shoulder neckline
         const rm = std({ color: topSolid.clone().multiplyScalar(0.72), roughness: 0.85, side: THREE.DoubleSide }); rm.userData.cloth = true;
