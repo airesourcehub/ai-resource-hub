@@ -2520,13 +2520,13 @@ function init() {
       }
       if (K.knot) {   // the sarong's two corners knotted over the left hip, ends hanging down
         const r0 = ring(0), a0 = r0[0], a1 = r0[NC - 1], kp = a0.clone().add(a1).multiplyScalar(0.5), o = new THREE.Vector3(kp.x, 0, kp.z).normalize();
-        kp.addScaledVector(o, 0.012).add(new THREE.Vector3(0, -0.012, 0));
+        kp.addScaledVector(o, 0.007).add(new THREE.Vector3(0, -0.026, 0));
         const km = trimM.clone(); km.color = m.color.clone().multiplyScalar(0.9); patchLook(km);
         const knot = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), km); knot.scale.set(0.016, 0.02, 0.016); knot.position.copy(kp); grp.add(knot);
         const side = new THREE.Vector3(-o.z, 0, o.x);
         for (const sg of [-1, 1]) {
           const tail = [kp.clone(), kp.clone().addScaledVector(side, sg * 0.018).addScaledVector(o, 0.008).add(new THREE.Vector3(0, -0.05, 0)), kp.clone().addScaledVector(side, sg * 0.028).addScaledVector(o, 0.006).add(new THREE.Vector3(0, -0.12 - (sg > 0 ? 0.03 : 0), 0))];
-          const tm = sweep(tail, 0, m, { flat: [0.026, 0.0015], side: o, seg: 24 }); grp.add(tm);
+          const tm = sweep(tail, 0, m, { flat: [0.03, 0.0015], side, seg: 24 }); grp.add(tm);   // faces outward (side = along the hip), not edge-on
         }
       }
     } catch (e) { console.warn("skirt trims", e); }
@@ -2753,13 +2753,11 @@ function init() {
         const kc = tc.w > 0.5 ? new THREE.Color(SC[0]) : new THREE.Color(tc.x, tc.y, tc.z), km = std({ color: kc, roughness: 0.9 }); km.userData.cloth = true;
         const ky = T.hem + 0.012, kz = surfBody(0, ky, "front", T.thick + 0.012);
         if (kz !== null) {
-          const kp = v3(0, ky, kz), knot = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), km); knot.scale.set(0.024, 0.017, 0.014); knot.position.copy(kp); dg.add(knot);
+          const kp = v3(0, ky, kz), knot = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), km); knot.scale.set(0.022, 0.016, 0.013); knot.position.copy(kp); dg.add(knot);
           for (const sd of [1, -1]) {   // the two tied ends, flat and fanning out downward
             const t0 = kp.clone(), t1 = kp.clone().add(v3(sd * 0.022, -0.03, 0.004)), t2 = kp.clone().add(v3(sd * 0.034, -0.062, 0.002));
-            dg.add(sweep([t0, t1, t2], 0, km, { flat: [0.026, 0.003], side: v3(0, 0, 1), seg: 16 }));
+            const tl = sweep([t0, t1, t2], 0, km, { flat: [0.03, 0.003], side: v3(1, 0, 0), seg: 16 }); tl.geometry.computeVertexNormals(); dg.add(tl);
           }
-          // gathered folds running into the knot
-          for (const k of [-2, -1, 1, 2]) { const x0 = k * 0.045, z0 = surfBody(x0, ky + 0.02, "front", T.thick + 0.002); if (z0 === null) continue; dg.add(sweep([v3(x0, ky + 0.02, z0), v3(x0 * 0.5, ky + 0.01, (z0 + kz) / 2 + 0.002), kp.clone()], 0.0028, km, { seg: 16, radial: 6 })); }
         }
       }
       if (top === "sweater") band("sweaterRib", new THREE.Vector4(T.hem, T.hem + 0.05, 0, 0), (i) => topT(i) + 0.0025, tc, { rough: 0.97, sheen: 0.9, knit: 0.3, min: 0.002 });
