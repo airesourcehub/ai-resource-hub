@@ -2307,12 +2307,12 @@ function init() {
   // a skirt: rings from the waist down to the hem, each at least as wide as the body below it (so it drapes over the hips)
   const SKIRTS = {
     // cling: how far each ring may tuck back in under the hips (per ring; 0 = a stiff A-line)
-    mini:    { y0: 0.965, y1: 0.705, flare: 0.006, cling: 0.02, rough: 0.75 },
-    pleat:   { y0: 0.965, y1: 0.71, flare: 0.03, cling: 0.004, pleats: 22, rough: 0.8 },
-    leather: { y0: 0.965, y1: 0.705, flare: 0.004, cling: 0.03, rough: 0.32, clearcoat: 0.4 },
-    sarong:  { y0: 0.925, y1: 0.6, flare: 0.012, cling: 0.015, rough: 0.6, open: 0.8, slant: 0.1, sheer: 0.62 },
+    mini:    { y0: 0.965, y1: 0.705, flare: 0.006, cling: 0.02, rough: 0.75, band: 0.03 },
+    pleat:   { y0: 0.965, y1: 0.71, flare: 0.03, cling: 0.004, pleats: 22, rough: 0.8, band: 0.032 },
+    leather: { y0: 0.965, y1: 0.705, flare: 0.004, cling: 0.03, rough: 0.32, clearcoat: 0.4, band: 0.028, hemTrim: 1, zip: 1 },
+    sarong:  { y0: 0.925, y1: 0.6, flare: 0.012, cling: 0.015, rough: 0.6, open: 0.8, slant: 0.1, sheer: 0.62, knot: 1 },
     bodycon: { y0: 0.95, y1: 0.665, flare: 0, cling: 0.05, rough: 0.6 },
-    slip:    { y0: 0.95, y1: 0.645, flare: 0.012, cling: 0.02, rough: 0.3, clearcoat: 0.25 }
+    slip:    { y0: 0.95, y1: 0.645, flare: 0.012, cling: 0.02, rough: 0.3, clearcoat: 0.25, lace: 1 }
   };
   const LONGB = (b) => !!(BOTS[b] && BOTS[b].kind === 2 && BOTS[b].hem === 0);   // full-length trousers / leggings / tights
   const GEAR_BLACK = "#26272b";
@@ -2460,8 +2460,8 @@ function init() {
         // a sarong is a wrap: open over the left hip, and longer on the right
         const a = open ? (Math.PI / 2 + open / 2) + (TAU - open) * c / nc : -Math.PI + TAU * c / nc;
         const bi = ((Math.floor(((Math.atan2(Math.sin(a), Math.cos(a)) + Math.PI) / TAU) * cols) % cols) + cols) % cols;
-        let rad = R[r][bi] + 0.009 + 0.002 * t + (K.flare || 0) * Math.pow(t, 1.3);
-        if (K.pleats) rad *= 1 + 0.018 * t * (0.5 + 0.5 * Math.cos(a * K.pleats));
+        let rad = R[r][bi] + 0.009 + 0.006 * t + (K.flare || 0) * Math.pow(t, 1.3);
+        if (K.pleats) { const f = ((a * K.pleats) / TAU % 1 + 1) % 1; rad *= 1 + 0.026 * Math.pow(t, 0.7) * Math.abs(f * 2 - 1); }
         let y = rowY[r];
         if (K.slant) y -= K.slant * t * (0.5 - 0.5 * Math.sin(a));
         P.push(Math.sin(a) * rad, y, Math.cos(a) * rad + cz); UV.push(c / nc * 3, (K.y0 - y) * 4);
@@ -2479,7 +2479,48 @@ function init() {
     m.userData.cloth = true; patchLook(m);
     const mesh = new THREE.Mesh(g, m); mesh.castShadow = true;
     const grp = new THREE.Group(); grp.add(mesh); grp.userData.skirt = true; ride(grp, "pelvis");
-    // a darker binding along the hem and waist
+    // ---- trims: a waistband, a leather hem binding + front zip, a knot at the sarong's hip, a lace hem on the slip dress
+    try {
+      const PA = g.attributes.position, NC = 73, ROWS = 16, ring = (r) => { const out = []; for (let c = 0; c < NC; c++) out.push(new THREE.Vector3().fromBufferAttribute(PA, r * NC + c)); return out; };
+      const ctr = (pts) => pts.reduce((acc, q) => acc.add(q), new THREE.Vector3()).multiplyScalar(1 / pts.length);
+      const out = (pts, d, dy = 0) => { const c0 = ctr(pts); return pts.map((q) => { const o = new THREE.Vector3(q.x - c0.x, 0, q.z - c0.z).normalize(); return q.clone().addScaledVector(o, d).add(new THREE.Vector3(0, dy, 0)); }); };
+      const trimM = m.clone(); trimM.color = m.color.clone().multiplyScalar(col.w > 0.5 ? 0.62 : 0.72); trimM.sheen = 0.2; trimM.transparent = false; trimM.opacity = 1; trimM.depthWrite = true; patchLook(trimM);
+      const closed = !K.open, loop = (pts) => closed ? pts.slice(0, -1) : pts;
+      if (K.band) {
+        const wb = sweep(loop(out(ring(0), 0.0035, -K.band / 2 + 0.004)), 0, trimM, { flat: [K.band, 0.005], side: v3(0, 1, 0), seg: 144, closed });
+        wb.castShadow = true; grp.add(wb);
+        const st = std({ color: m.color.clone().multiplyScalar(1.35), roughness: 0.8 });
+        grp.add(sweep(loop(out(ring(0), 0.0062, -K.band + 0.008)), 0.0009, st, { closed, seg: 144, radial: 5 }));   // top-stitch along the band
+      }
+      if (K.hemTrim) grp.add(sweep(loop(out(ring(ROWS), 0.0015, 0.003)), 0.0028, trimM, { closed, seg: 144, radial: 8 }));
+      if (K.lace) {
+        const lt = canvasTex("lacehem", 256, 32, (c2, w, h) => { c2.clearRect(0, 0, w, h); c2.fillStyle = "#fff"; c2.fillRect(0, 0, w, 8);
+          for (let x = 0; x < w; x += 16) { c2.beginPath(); c2.arc(x + 8, 8, 8, 0, Math.PI); c2.fill(); c2.clearRect(x + 6, 9, 4, 4); } });
+        const lm = new THREE.MeshPhysicalMaterial({ color: m.color.clone().multiplyScalar(0.85), alphaMap: lt, transparent: true, alphaTest: 0.4, roughness: 0.6, side: THREE.DoubleSide });
+        lt.wrapS = THREE.RepeatWrapping; lt.repeat.set(36, 1); lt.needsUpdate = true;
+        const lace = sweep(loop(out(ring(ROWS), 0.001, -0.009)), 0, lm, { flat: [0.022, 0.0008], side: v3(0, 1, 0), seg: 144, closed });
+        const uv = []; const cnt = lace.geometry.attributes.position.count; for (let k = 0; k < cnt; k++) { const kk = Math.floor(k / 4), f = k % 4; uv.push(kk / 144, f === 0 || f === 3 ? 0 : 1); }
+        lace.geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); grp.add(lace);
+      }
+      if (K.zip) {   // centre-front zip: tape, teeth and a pull at the top
+        const c0 = 36, col0 = []; for (let r = 0; r <= ROWS; r += 2) col0.push(new THREE.Vector3().fromBufferAttribute(PA, r * NC + c0).add(new THREE.Vector3(0, 0, 0.0035)));
+        const metalZ = new THREE.MeshPhysicalMaterial({ color: 0x9a9da2, metalness: 1, roughness: 0.3, envMap: getEnv() });
+        grp.add(sweep(col0.slice(0, 6), 0, trimM, { flat: [0.012, 0.002], side: v3(1, 0, 0), seg: 30 }));
+        grp.add(sweep(col0.slice(0, 6).map((q) => q.clone().add(new THREE.Vector3(0, 0, 0.0015))), 0, metalZ, { flat: [0.004, 0.0015], side: v3(1, 0, 0), seg: 30 }));
+        const pull = rbox(0.009, 0.022, 0.003, 0.002, metalZ); pull.position.copy(col0[0]).add(new THREE.Vector3(0, -0.024, 0.004)); grp.add(pull);
+      }
+      if (K.knot) {   // the sarong's two corners knotted over the left hip, ends hanging down
+        const r0 = ring(0), a0 = r0[0], a1 = r0[NC - 1], kp = a0.clone().add(a1).multiplyScalar(0.5), o = new THREE.Vector3(kp.x, 0, kp.z).normalize();
+        kp.addScaledVector(o, 0.012).add(new THREE.Vector3(0, -0.012, 0));
+        const km = trimM.clone(); km.color = m.color.clone().multiplyScalar(0.9); patchLook(km);
+        const knot = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), km); knot.scale.set(0.016, 0.02, 0.016); knot.position.copy(kp); grp.add(knot);
+        const side = new THREE.Vector3(-o.z, 0, o.x);
+        for (const sg of [-1, 1]) {
+          const tail = [kp.clone(), kp.clone().addScaledVector(side, sg * 0.018).addScaledVector(o, 0.008).add(new THREE.Vector3(0, -0.05, 0)), kp.clone().addScaledVector(side, sg * 0.028).addScaledVector(o, 0.006).add(new THREE.Vector3(0, -0.12 - (sg > 0 ? 0.03 : 0), 0))];
+          const tm = sweep(tail, 0, m, { flat: [0.026, 0.0015], side: o, seg: 24 }); grp.add(tm);
+        }
+      }
+    } catch (e) { console.warn("skirt trims", e); }
     return grp;
   }
   function garments(s, one, has, H) {
@@ -2592,6 +2633,66 @@ function init() {
         rideSkin(g, sd > 0 ? "thigh_l" : "thigh_r", CS, v3(px - sd * 0.02, y0, zc));
       }
     }
+    // ---- denim / sweats details: waistband, top-stitching, button, rivets, back pockets, drawstrings, cuffs, side-tie bows
+    try {
+      const rawB = (s.pick && s.pick.bottom || [])[0] || "";
+      const denim = bottom === "jeans" || bottom === "flares", sweats = bottom === "joggers" || bottom === "sweatshorts";
+      const solidC = bc.w > 0.5 ? new THREE.Color(SC[0]) : new THREE.Color(bc.x, bc.y, bc.z);
+      const surf = (x, y, which, d) => { const e = extent(CS, [x - 0.014, x + 0.014, y - 0.012, y + 0.012], which, null); return Math.abs(e) > 5 ? null : e + (which === "front" ? d : -d); };
+      const stitchLine = (pts2, which, d, mat, r = 0.0011) => { const pts = []; for (const [x, y] of pts2) { const z = surf(x, y, which, d); if (z !== null) pts.push(v3(x, y, z)); } return pts.length > 1 ? sweep(pts, r, mat, { seg: pts.length * 6, radial: 5 }) : null; };
+      const dg = new THREE.Group();
+      if (denim || sweats) {
+        const wbH = sweats ? 0.045 : 0.036, w0 = Bt.waist;
+        band("waistband", new THREE.Vector4(w0 - wbH, w0, 0, 0), (i) => botT(i) + (sweats ? 0.003 : 0.0022), bc, { rough: Bt.rough, sheen: Bt.sheen, knit: sweats ? 0.12 : 0, min: 0.002 });
+        if (denim) {
+          const gold = std({ color: 0xc79a4a, roughness: 0.6 }), d = Bt.thick + 0.0028;
+          for (const yy of [w0 - 0.004, w0 - wbH + 0.003]) { const rp = neckRing(CS, yy, yy, Bt.thick + 0.003, 96); dg.add(sweep(rp, 0.0009, gold, { closed: true, seg: 192, radial: 5 })); }
+          const zb = surf(0, w0 - wbH / 2, "front", d + 0.002);
+          if (zb !== null) { const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.009, 0.004, 24), metal); btn.rotation.x = Math.PI / 2; btn.position.set(0, w0 - wbH / 2, zb + 0.002); dg.add(btn); }
+          // J-stitched fly
+          const fly = []; for (let k = 0; k <= 10; k++) { const t = k / 10, y = w0 - wbH - t * 0.1; fly.push([0.022 * (t < 0.75 ? 1 : 1 - (t - 0.75) / 0.25 * 0.85), y]); }
+          const fl = stitchLine(fly, "front", d, gold); if (fl) dg.add(fl);
+          for (const sd of [1, -1]) {
+            const fp = []; for (let k = 0; k <= 10; k++) { const t = k / 10; fp.push([sd * (0.07 + 0.075 * Math.sin(t * Math.PI / 2)), w0 - wbH - 0.075 * (1 - Math.cos(t * Math.PI / 2))]); }
+            const pl = stitchLine(fp, "front", d, gold); if (pl) dg.add(pl);
+            const rz = surf(sd * 0.072, w0 - wbH - 0.004, "front", d + 0.001);
+            if (rz !== null) { const rv = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 0.003, 12), metal); rv.rotation.x = Math.PI / 2; rv.position.set(sd * 0.072, w0 - wbH - 0.004, rz + 0.0012); dg.add(rv); }
+            // back patch pocket: a pentagon of double stitching over the glutes
+            const cx = sd * 0.088, top = w0 - wbH - 0.035, pw = 0.105, ph = 0.12, poly = [[cx - pw / 2, top], [cx + pw / 2, top], [cx + pw / 2, top - ph * 0.82], [cx, top - ph], [cx - pw / 2, top - ph * 0.82], [cx - pw / 2, top]];
+            for (const inset of [0, 0.006]) {
+              const pts2 = [];
+              for (let e = 0; e < poly.length - 1; e++) for (let k = 0; k < 6; k++) { const t = k / 6, x = poly[e][0] + (poly[e + 1][0] - poly[e][0]) * t, y = poly[e][1] + (poly[e + 1][1] - poly[e][1]) * t; pts2.push([cx + (x - cx) * (1 - inset * 9), y - inset]); }
+              pts2.push(pts2[0]);
+              const bp = stitchLine(pts2, "back", d, gold); if (bp) dg.add(bp);
+            }
+          }
+        }
+        if (sweats) {   // drawstrings with aglets, and ribbed cuffs on the joggers
+          const cord = std({ color: 0xece9e2, roughness: 0.85 }), tipM = std({ color: 0xd9d6cf, roughness: 0.4, metalness: 0.2 }), d = Bt.thick + 0.006;
+          for (const sd of [1, -1]) {
+            const y0 = w0 - 0.014, pts = [];
+            for (let k = 0; k <= 6; k++) { const t = k / 6, x = sd * (0.016 + 0.012 * t), y = y0 - t * 0.12, z = surf(x, y, "front", d + 0.003 * t); if (z !== null) pts.push(v3(x, y, z)); }
+            if (pts.length > 2) { dg.add(sweep(pts, 0.0022, cord, { seg: 40, radial: 8 })); const e = pts[pts.length - 1]; const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.0026, 0.0026, 0.016, 10), tipM); tip.position.copy(e).add(v3(0, -0.006, 0)); dg.add(tip); }
+            const ey = w0 - 0.014, ez = surf(sd * 0.016, ey, "front", Bt.thick + 0.004);
+            if (ez !== null) { const ey2 = new THREE.Mesh(new THREE.TorusGeometry(0.0034, 0.0011, 6, 16), metal); ey2.position.set(sd * 0.016, ey, ez); dg.add(ey2); }
+          }
+          if (bottom === "joggers") band("cuffs", new THREE.Vector4(0.055, 0.115, 0, 1), (i) => botT(i) + 0.0035, bc, { rough: 0.97, sheen: 0.8, knit: 0.2, min: 0.002 });
+        }
+      }
+      if (rawB === "stringbikini" || rawB === "thongbikini") {   // side-tie bows on both hips
+        const bm = std({ color: solidC, roughness: 0.6 }); bm.userData.cloth = true;
+        for (const sd of [1, -1]) {
+          const y = Bt.waist - 0.012, e = extent(CS, [sd > 0 ? 0.05 : -0.45, sd > 0 ? 0.45 : -0.05, y - 0.012, y + 0.012], sd > 0 ? "left" : "right", null);
+          if (Math.abs(e) > 5) continue;
+          const zc = centreZ(CS, [sd > 0 ? 0.05 : -0.45, sd > 0 ? 0.45 : -0.05, y - 0.03, y + 0.03]), c = v3(e + sd * 0.006, y, zc), bow = new THREE.Group();
+          for (const lz of [1, -1]) { const lp = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.0024, 8, 20), bm); lp.rotation.set(0, Math.PI / 2, lz * 0.5); lp.scale.set(1, 0.55, 1); lp.position.set(0, 0.002, lz * 0.011); bow.add(lp); }
+          const kn = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 10, 8), bm); bow.add(kn);
+          for (const lz of [1, -1]) bow.add(sweep([v3(0, 0, 0), v3(sd * 0.002, -0.03, lz * 0.007), v3(sd * 0.001, -0.065, lz * 0.011)], 0.0018, bm, { seg: 16, radial: 6 }));
+          bow.position.copy(c); dg.add(bow);
+        }
+      }
+      if (dg.children.length) ride(dg, "pelvis");
+    } catch (e) { console.warn("bottom details", e); }
     // ---- plate carrier
     if (has("gear", "vest")) {
       const g = new THREE.Group(), base = GEAR_BLACK, wt = webbingTex(base).clone(); wt.wrapS = wt.wrapT = THREE.RepeatWrapping; wt.repeat.set(5, 5); wt.needsUpdate = true;
