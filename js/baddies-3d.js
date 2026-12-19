@@ -2302,7 +2302,7 @@ function init() {
     jeans:    { kind: 2, waist: 0.93, hem: 0, dip: 0.01, col: "camo", thick: 0.0042, rough: 0.92, sheen: 0.3 },
     flares:   { kind: 2, waist: 0.99, hem: 0, dip: 0.005, col: "camo", thick: 0.0042, flare: 0.05, flareH: 0.4, rough: 0.92, sheen: 0.3 },
     joggers:  { kind: 2, waist: 0.975, hem: 0, dip: 0, col: "camo", thick: 0.008, loose: 0.009, rough: 0.97, sheen: 0.8 },
-    stockings: { kind: 2, waist: 0.93, hem: 0, dip: 0.02, col: "sheer", thick: 0.0011, rough: 0.5, sheen: 0.7 },
+    stockings: { kind: 2, waist: 0.93, hem: 0, dip: 0.02, col: "sheer", thick: 0.0011, rough: 0.55, sheen: 0.3 },
     swimsuit: { kind: 1, waist: 0, hem: 0, dip: 0, col: "camo", thick: 0.0014, rough: 0.6, sheen: 0.6, cut: 0.85 },
     // skirts and dresses: a fitted base layer (a brief / bodysuit) plus a draped skirt mesh (SKIRTS)
     skirt_mini:  { kind: 2, waist: 0.95, hem: 0.735, dip: 0.015, col: "camo", thick: 0.0016, rough: 0.7, sheen: 0.5, skirt: "mini" },
@@ -2588,7 +2588,7 @@ function init() {
     if (rawBot === "fishnets" || rawBot === "garter") {
       U.uUndA.value.set(2, 0.925, 9, 0.025); U.uUndB.value.set(0.9, 2, 0, 0);
       const undJ = (i) => { const a = U.uBotA.value.clone(), b = U.uBotB.value.clone(); U.uBotA.value.copy(U.uUndA.value); U.uBotB.value.copy(U.uUndB.value); const r = botJ(i); U.uBotA.value.copy(a); U.uBotB.value.copy(b); return r; };
-      mk({ name: "under", which: 5, mask: undJ, thick: () => 0.0028, col: new THREE.Vector4(0.02, 0.019, 0.021, 0), rough: 0.55, sheen: 0.35 });
+      mk({ name: "under", which: 5, mask: undJ, thick: () => 0.0028, col: new THREE.Vector4(0.012, 0.011, 0.013, 0), rough: 0.7, sheen: 0.06 });
     } else U.uUndA.value.set(0, 0, 0, 0);
     if (Bt.skirt && SKIRTS[Bt.skirt]) { try { addSkirt(SKIRTS[Bt.skirt], CS, bc, SC[0]); } catch (e) { console.warn("skirt", e); } }
     if (!T.none) mk({ name: "top", which: 0, mask: topJ, thick: topT, col: tc, rough: T.rough, sheen: T.sheen, clearcoat: T.clearcoat, knit: T.knit, quilt: T.quilt, min: top === "puffer" ? 0.004 : -0.0012 });
@@ -2766,9 +2766,9 @@ function init() {
         }
       }
       if (rawB === "garter") {   // garter belt, suspender straps front and back, and a lace band on the stocking tops
-        const blk = new THREE.Vector4(0.02, 0.019, 0.021, 0);
-        band("garterBelt", new THREE.Vector4(0.87, 0.915, 0, 0), () => 0.0045, blk, { rough: 0.5, sheen: 0.3, min: 0.003 });
-        band("stockTop", new THREE.Vector4(0.62, 0.665, 0, 1), () => 0.0032, blk, { rough: 0.6, sheen: 0.2, knit: 0.25, min: 0.002 });
+        const blk = new THREE.Vector4(0.012, 0.011, 0.013, 0);
+        band("garterBelt", new THREE.Vector4(0.87, 0.915, 0, 0), () => 0.0045, blk, { rough: 0.65, sheen: 0.05, min: 0.003 });
+        band("stockTop", new THREE.Vector4(0.62, 0.665, 0, 1), () => 0.0032, blk, { rough: 0.7, sheen: 0.05, knit: 0.25, min: 0.002 });
         const sm = std({ color: 0x141416, roughness: 0.45 }), clipM = new THREE.MeshPhysicalMaterial({ color: 0xb9bcc2, metalness: 1, roughness: 0.3, envMap: getEnv() });
         for (const sd of [1, -1]) for (const which of ["front", "back"]) {
           const x = sd * (which === "front" ? 0.1 : 0.11), pts = [];
