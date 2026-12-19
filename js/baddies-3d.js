@@ -2774,15 +2774,16 @@ function init() {
           topShell.getVertexPosition(bi, tv0); tv0.applyMatrix4(topShell.matrixWorld); holder.worldToLocal(tv0); return tv0.clone().applyMatrix4(invP);
         };
         const tv0 = new THREE.Vector3();
+        const surfTop = topShell ? mkSurf(topShell) : surfBody;
         for (const sd of [1, -1]) {
-          const pts = [];
-          for (let k = 0; k <= 12; k++) { const y = 1.1 + k * 0.017, e = edgeAt(sd, y); if (e) pts.push(e.add(v3(sd * (0.013 + 0.012 * k / 12), 0, 0.004))); }
-          for (let pass = 0; pass < 3; pass++) { const c0 = pts.map((q) => q.clone()); for (let k = 1; k < pts.length - 1; k++) { pts[k].x = (c0[k - 1].x + 2 * c0[k].x + c0[k + 1].x) / 4; pts[k].z = Math.max(c0[k].z, (c0[k - 1].z + 2 * c0[k].z + c0[k + 1].z) / 4); } }   // the mesh edge zigzags: a lapel is a smooth line
+          // a lapel is a straight line from the top button to the collar, lying on the jacket
+          const e0 = edgeAt(sd, 1.1), e1 = edgeAt(sd, 1.3), pts = [];
+          if (e0 && e1) for (let k = 0; k <= 14; k++) { const t = k / 14, x = e0.x + (e1.x - e0.x) * t + sd * (0.013 + 0.014 * t), y = e0.y + (e1.y - e0.y) * t, z = surfTop(x, y, "front", 0.003); if (z !== null) pts.push(v3(x, y, z)); }
           if (pts.length > 3) { const lp = sweep(pts, 0, lm, { flat: [0.03, 0.0025], side: v3(1, 0, 0), seg: 36 }); lp.castShadow = true; dg.add(lp);
             const top0 = pts[pts.length - 1], nb = rbox(0.024, 0.012, 0.003, 0.002, lm); nb.position.copy(top0).add(v3(sd * 0.022, 0.004, 0)); nb.rotation.z = sd * 0.45; dg.add(nb); }
         }
         const bm = std({ color: 0x1a1a1c, roughness: 0.35, metalness: 0.3 });
-        for (const by of [1.075, 1.12]) { const e = edgeAt(1, by); if (!e) continue; const b = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.003, 20), bm); b.rotation.x = Math.PI / 2; b.position.copy(e).add(v3(0.016, 0, 0.004)); dg.add(b); }
+        for (const by of [1.075, 1.12]) { const e = edgeAt(1, by); if (!e) continue; const b = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.003, 20), bm); b.rotation.x = Math.PI / 2; const bz = surfTop(e.x + 0.016, e.y, "front", 0.0025); b.position.set(e.x + 0.016, e.y, bz === null ? e.z + 0.004 : bz); dg.add(b); }
         const wz = surfBody(-0.075, 1.19, "front", T.thick + 0.003);
         if (wz !== null) { const w = rbox(0.055, 0.009, 0.003, 0.0015, lm); w.position.set(-0.075, 1.19, wz); w.rotation.z = 0.08; dg.add(w); }
       }
