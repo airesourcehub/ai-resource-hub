@@ -2420,18 +2420,35 @@ function init() {
     let zMin = 9, zMax = -9;
     for (let k = 0; k < pts.length; k += 3) if (Math.abs(pts[k + 1] - K.y0) < 0.015) { zMin = Math.min(zMin, pts[k + 2]); zMax = Math.max(zMax, pts[k + 2]); }
     const cz = zMin < zMax ? (zMin + zMax) / 2 : 0;
+    // each row's cross-section is the convex hull of the body there: fabric stretched across spread thighs
+    // spans them like a band (a stadium shape), it doesn't balloon out to a circle
     const R = rowY.map(() => new Float32Array(cols)), band = (K.y0 - K.y1) / rows * 0.75 + 0.008;
-    for (let k = 0; k < pts.length; k += 3) {
-      const x = pts[k], y = pts[k + 1], z = pts[k + 2] - cz;
-      if (y > K.y0 + band || y < K.y1 - band) continue;
-      const b = Math.floor(((Math.atan2(x, z) + Math.PI) / TAU) * cols) % cols, d = Math.hypot(x, z);
-      for (let r = 0; r <= rows; r++) if (Math.abs(y - rowY[r]) < band && d > R[r][b]) R[r][b] = d;
-    }
-    for (let r = 0; r <= rows; r++) {   // empty bins (between the legs) take their neighbours; smooth; never tuck in faster than the cling allows
+    const hull = (Q) => {
+      Q.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+      const cr = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]), lo = [], up = [];
+      for (const q of Q) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+      for (let k = Q.length - 1; k >= 0; k--) { const q = Q[k]; while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+      return lo.slice(0, -1).concat(up.slice(0, -1));
+    };
+    for (let r = 0; r <= rows; r++) {
+      const Q = [];
+      for (let k = 0; k < pts.length; k += 3) if (Math.abs(pts[k + 1] - rowY[r]) < band) Q.push([pts[k], pts[k + 2] - cz]);
       const A = R[r];
-      for (let pass = 0; pass < cols; pass++) { let any = false; for (let c = 0; c < cols; c++) if (!A[c]) { const w = Math.max(A[(c + 1) % cols], A[(c + cols - 1) % cols]); if (w) { A[c] = w; any = true; } } if (!any) break; }
-      const B = A.slice(); for (let c = 0; c < cols; c++) A[c] = Math.max(B[c], (B[(c + 1) % cols] + B[(c + cols - 1) % cols] + 2 * B[c]) / 4);
-      if (r > 0) for (let c = 0; c < cols; c++) A[c] = Math.max(A[c], R[r - 1][c] - (K.cling || 0));
+      if (Q.length >= 3) {
+        const H = hull(Q), m = H.length;
+        for (let c = 0; c < cols; c++) {
+          const a = -Math.PI + TAU * (c + 0.5) / cols, dx = Math.sin(a), dz = Math.cos(a);
+          let best = 0;
+          for (let e = 0; e < m; e++) {   // ray from the centre to the hull edge
+            const p = H[e], q = H[(e + 1) % m], ex = q[0] - p[0], ez = q[1] - p[1], den = dx * ez - dz * ex;
+            if (Math.abs(den) < 1e-9) continue;
+            const t = (p[0] * ez - p[1] * ex) / den, u = (p[0] * dz - p[1] * dx) / den;
+            if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6) best = Math.max(best, t);
+          }
+          A[c] = best;
+        }
+      }
+      if (r > 0) for (let c = 0; c < cols; c++) { if (!A[c]) A[c] = R[r - 1][c]; A[c] = Math.max(A[c], R[r - 1][c] - (K.cling || 0)); }
     }
     const P = [], UV = [], I = [], open = K.open || 0, nc = cols;
     for (let r = 0; r <= rows; r++) {
