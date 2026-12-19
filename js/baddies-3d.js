@@ -2578,7 +2578,7 @@ function init() {
       return t;
     };
     const tc = colOf(T.col), bc = colOf(Bt.col);
-    if (Bt.kind) mk({ name: "bottom", which: 1, mask: botJ, thick: botT, col: bc, rough: Bt.rough, sheen: Bt.sheen ?? 0.4, net: ((s.pick && s.pick.bottom || [])[0] === "fishnets") ? 55 : 0 });
+    if (Bt.kind) mk({ name: "bottom", which: 1, mask: botJ, thick: botT, col: bc, rough: Bt.rough, sheen: Bt.sheen ?? 0.4, net: ((s.pick && s.pick.bottom || [])[0] === "fishnets") ? 55 : 0, ...(((s.pick && s.pick.bottom || [])[0] === "fishnets") ? { sheen: 0.05, rough: 0.55 } : {}) });
     if (Bt.skirt && SKIRTS[Bt.skirt]) { try { addSkirt(SKIRTS[Bt.skirt], CS, bc, SC[0]); } catch (e) { console.warn("skirt", e); } }
     if (!T.none) mk({ name: "top", which: 0, mask: topJ, thick: topT, col: tc, rough: T.rough, sheen: T.sheen, clearcoat: T.clearcoat, knit: T.knit, quilt: T.quilt, min: top === "puffer" ? 0.004 : -0.0012 });
     if (U.uGearA.value.x) mk({ name: "gloves", which: 2, mask: gloveJ, thick: () => 0.0016, col: new THREE.Vector4(0.028, 0.028, 0.031, 0), rough: 0.72, sheen: 0.08, min: 0.001 });   // deep black synthetic leather (the old sheen washed it to grey)
@@ -2798,8 +2798,8 @@ function init() {
       if (top === "cami") {   // lace edging along the cami's neckline: the top edge of the front panel, found on the garment
         const N = 26, edge = [];
         for (let k = 0; k <= N; k++) {
-          const x0 = -0.15 + 0.3 * k / N; let bi = -1, by = -9;
-          for (let i = 0; i < G.n; i++) { const rx = G.rest[i * 3], ry = G.rest[i * 3 + 1], rz = G.rest[i * 3 + 2]; if (Math.abs(rx - x0) > 0.008 || rz < 0.01 || ry < 1.1 || gArmJ(i) > 0.5 || !topJ(i)) continue; if (ry > by) { by = ry; bi = i; } }
+          const x0 = -(T.strap - 0.012) + 2 * (T.strap - 0.012) * k / N; let bi = -1, by = -9;   // between the straps: the neckline, not up the straps
+          for (let i = 0; i < G.n; i++) { const rx = G.rest[i * 3], ry = G.rest[i * 3 + 1], rz = G.rest[i * 3 + 2]; if (Math.abs(rx - x0) > 0.008 || rz < 0.01 || ry < 1.1 || ry > 1.33 || gArmJ(i) > 0.5 || !topJ(i)) continue; if (ry > by) { by = ry; bi = i; } }
           const p = bi >= 0 ? posedTop(bi) : null; if (p) edge.push(p.add(v3(0, 0, 0.0025)));
         }
         if (edge.length > 6) {
@@ -2808,7 +2808,7 @@ function init() {
             for (let x = 0; x < w; x += 16) { c2.beginPath(); c2.arc(x + 8, 8, 8, 0, Math.PI); c2.fill(); c2.clearRect(x + 6, 9, 4, 4); } });
           lt.wrapS = THREE.RepeatWrapping; lt.repeat.set(1, 1);
           const lm2 = new THREE.MeshPhysicalMaterial({ color: topSolid.clone().multiplyScalar(0.7), alphaMap: lt, transparent: true, alphaTest: 0.4, roughness: 0.6, side: THREE.DoubleSide });
-          const lace = sweep(edge, 0, lm2, { flat: [0.016, 0.0008], side: v3(1, 0, 0), seg: 80 });
+          const lace = sweep(edge, 0, lm2, { flat: [0.016, 0.0008], side: v3(0, 1, 0), seg: 80 });   // side across the path (the path runs along x)
           const uv = [], cnt = lace.geometry.attributes.position.count; for (let k = 0; k < cnt; k++) { const kk = Math.floor(k / 4), f = k % 4; uv.push(kk / 80 * 14, f === 0 || f === 3 ? 0 : 1); }
           lace.geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); dg.add(lace);
         }
