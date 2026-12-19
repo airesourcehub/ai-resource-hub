@@ -2310,7 +2310,7 @@ function init() {
     mini:    { y0: 0.965, y1: 0.705, flare: 0.006, cling: 0.02, rough: 0.75, band: 0.03 },
     pleat:   { y0: 0.965, y1: 0.71, flare: 0.03, cling: 0.004, pleats: 22, rough: 0.8, band: 0.032 },
     leather: { y0: 0.965, y1: 0.705, flare: 0.004, cling: 0.03, rough: 0.32, clearcoat: 0.4, band: 0.028, hemTrim: 1, zip: 1 },
-    sarong:  { y0: 0.925, y1: 0.6, flare: 0.012, cling: 0.015, rough: 0.6, open: 0.8, slant: 0.1, sheer: 0.62, knot: 1 },
+    sarong:  { y0: 0.925, y1: 0.6, flare: 0.012, cling: 0.015, rough: 0.6, open: 0.8, slant: 0.1, sheer: 0.62, knot: 1, openAt: 1.05 },
     bodycon: { y0: 0.95, y1: 0.665, flare: 0, cling: 0.05, rough: 0.6 },
     slip:    { y0: 0.95, y1: 0.645, flare: 0.012, cling: 0.02, rough: 0.3, clearcoat: 0.25, lace: 1 }
   };
@@ -2458,7 +2458,7 @@ function init() {
       const t = r / rows;
       for (let c = 0; c <= nc; c++) {
         // a sarong is a wrap: open over the left hip, and longer on the right
-        const a = open ? (Math.PI / 2 + open / 2) + (TAU - open) * c / nc : -Math.PI + TAU * c / nc;
+        const a = open ? ((K.openAt ?? Math.PI / 2) + open / 2) + (TAU - open) * c / nc : -Math.PI + TAU * c / nc;
         const bi = ((Math.floor(((Math.atan2(Math.sin(a), Math.cos(a)) + Math.PI) / TAU) * cols) % cols) + cols) % cols;
         let rad = R[r][bi] + 0.009 + 0.006 * t + (K.flare || 0) * Math.pow(t, 1.3);
         if (K.pleats) { const f = ((a * K.pleats) / TAU % 1 + 1) % 1; rad *= 1 + 0.026 * Math.pow(t, 0.7) * Math.abs(f * 2 - 1); }
@@ -2487,10 +2487,19 @@ function init() {
       const trimM = m.clone(); trimM.color = m.color.clone().multiplyScalar(col.w > 0.5 ? 0.62 : 0.72); trimM.sheen = 0.2; trimM.transparent = false; trimM.opacity = 1; trimM.depthWrite = true; patchLook(trimM);
       const closed = !K.open, loop = (pts) => closed ? pts.slice(0, -1) : pts;
       if (K.band) {
-        const wb = sweep(loop(out(ring(0), 0.0035, -K.band / 2 + 0.004)), 0, trimM, { flat: [K.band, 0.005], side: v3(0, 1, 0), seg: 144, closed });
-        wb.castShadow = true; grp.add(wb);
+        // the band follows the skirt's own top rings, a few mm proud of it, so it sits on the fabric instead of standing off the waist
+        const nb = Math.max(1, Math.round(K.band / ((K.y0 - K.y1) / ROWS))), rs = [];
+        for (let r = 0; r <= nb; r++) rs.push(out(ring(r), 0.0032, 0));
+        const BP = [], BI = [], BN = [];
+        for (let r = 0; r <= nb; r++) for (let c = 0; c < NC; c++) { const q = rs[r][c]; BP.push(q.x, q.y + (r === 0 ? 0.003 : 0), q.z); }
+        for (let r = 0; r < nb; r++) for (let c = 0; c < NC - 1; c++) { const a = r * NC + c, b2 = a + NC; BI.push(a, b2, a + 1, a + 1, b2, b2 + 1); }
+        // a lip along the top edge, folded in toward the body
+        const top0 = BP.length / 3; for (let c = 0; c < NC; c++) { const q = rs[0][c], o = out([q], 0, 0)[0]; BP.push(q.x - (q.x - 0) * 0.025, q.y + 0.003, q.z - (q.z - ctr(rs[0]).z) * 0.025); }
+        for (let c = 0; c < NC - 1; c++) BI.push(top0 + c, c, top0 + c + 1, top0 + c + 1, c, c + 1);
+        const bg = new THREE.BufferGeometry(); bg.setAttribute("position", new THREE.Float32BufferAttribute(BP, 3)); bg.setIndex(BI); bg.computeVertexNormals();
+        const wb = new THREE.Mesh(bg, trimM); wb.castShadow = true; grp.add(wb);
         const st = std({ color: m.color.clone().multiplyScalar(1.35), roughness: 0.8 });
-        grp.add(sweep(loop(out(ring(0), 0.0062, -K.band + 0.008)), 0.0009, st, { closed, seg: 144, radial: 5 }));   // top-stitch along the band
+        grp.add(sweep(loop(out(ring(nb), 0.0045, 0.004)), 0.0009, st, { closed, seg: 144, radial: 5 }));   // top-stitch along the bottom of the band
       }
       if (K.hemTrim) grp.add(sweep(loop(out(ring(ROWS), 0.0015, 0.003)), 0.0028, trimM, { closed, seg: 144, radial: 8 }));
       if (K.lace) {
@@ -2503,10 +2512,10 @@ function init() {
         lace.geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); grp.add(lace);
       }
       if (K.zip) {   // centre-front zip: tape, teeth and a pull at the top
-        const c0 = 36, col0 = []; for (let r = 0; r <= ROWS; r += 2) col0.push(new THREE.Vector3().fromBufferAttribute(PA, r * NC + c0).add(new THREE.Vector3(0, 0, 0.0035)));
+        const c0 = 36, col0 = []; for (let r = 0; r <= 7; r++) col0.push(new THREE.Vector3().fromBufferAttribute(PA, r * NC + c0).add(new THREE.Vector3(0, 0, 0.0045)));
         const metalZ = new THREE.MeshPhysicalMaterial({ color: 0x9a9da2, metalness: 1, roughness: 0.3, envMap: getEnv() });
-        grp.add(sweep(col0.slice(0, 6), 0, trimM, { flat: [0.012, 0.002], side: v3(1, 0, 0), seg: 30 }));
-        grp.add(sweep(col0.slice(0, 6).map((q) => q.clone().add(new THREE.Vector3(0, 0, 0.0015))), 0, metalZ, { flat: [0.004, 0.0015], side: v3(1, 0, 0), seg: 30 }));
+        grp.add(sweep(col0, 0, trimM, { flat: [0.011, 0.002], side: v3(1, 0, 0), seg: 30 }));
+        grp.add(sweep(col0.map((q) => q.clone().add(new THREE.Vector3(0, 0, 0.0012))), 0, metalZ, { flat: [0.0035, 0.0012], side: v3(1, 0, 0), seg: 30 }));
         const pull = rbox(0.009, 0.022, 0.003, 0.002, metalZ); pull.position.copy(col0[0]).add(new THREE.Vector3(0, -0.024, 0.004)); grp.add(pull);
       }
       if (K.knot) {   // the sarong's two corners knotted over the left hip, ends hanging down
@@ -2638,7 +2647,15 @@ function init() {
       const rawB = (s.pick && s.pick.bottom || [])[0] || "";
       const denim = bottom === "jeans" || bottom === "flares", sweats = bottom === "joggers" || bottom === "sweatshorts";
       const solidC = bc.w > 0.5 ? new THREE.Color(SC[0]) : new THREE.Color(bc.x, bc.y, bc.z);
-      const surf = (x, y, which, d) => { const e = extent(CS, [x - 0.014, x + 0.014, y - 0.012, y + 0.012], which, null); return Math.abs(e) > 5 ? null : e + (which === "front" ? d : -d); };
+      // surface z at a point given in current-shape coordinates (extent() boxes are in rest space, and her hips are far wider than the rest mesh)
+      const surf = (x, y, which, d) => {
+        let best = null, fr = which === "front";
+        for (let i = 0; i < G.n; i++) {
+          const cx = CS.cur[i * 3], cy = CS.cur[i * 3 + 1]; if (Math.abs(cx - x) > 0.012 || Math.abs(cy - y) > 0.012 || gArmJ(i) > 0.5 || G.R1[i * 4] > 0.5) continue;
+          const z = CS.cur[i * 3 + 2]; if (best === null || (fr ? z > best : z < best)) best = z;
+        }
+        return best === null ? null : best + (fr ? d : -d);
+      };
       const stitchLine = (pts2, which, d, mat, r = 0.0011) => { const pts = []; for (const [x, y] of pts2) { const z = surf(x, y, which, d); if (z !== null) pts.push(v3(x, y, z)); } return pts.length > 1 ? sweep(pts, r, mat, { seg: pts.length * 6, radial: 5 }) : null; };
       const dg = new THREE.Group();
       if (denim || sweats) {
