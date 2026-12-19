@@ -2578,7 +2578,7 @@ function init() {
       return t;
     };
     const tc = colOf(T.col), bc = colOf(Bt.col);
-    if (Bt.kind) mk({ name: "bottom", which: 1, mask: botJ, thick: botT, col: bc, rough: Bt.rough, sheen: Bt.sheen ?? 0.4, net: ((s.pick && s.pick.bottom || [])[0] === "fishnets") ? 55 : 0, ...(((s.pick && s.pick.bottom || [])[0] === "fishnets") ? { sheen: 0.05, rough: 0.55 } : {}) });
+    if (Bt.kind) mk({ name: "bottom", which: 1, mask: botJ, thick: botT, col: bc, rough: Bt.rough, sheen: Bt.sheen ?? 0.4, net: ((s.pick && s.pick.bottom || [])[0] === "fishnets") ? 55 : 0, ...(((s.pick && s.pick.bottom || [])[0] === "fishnets") ? { sheen: 0, rough: 0.95 } : {}) });
     if (Bt.skirt && SKIRTS[Bt.skirt]) { try { addSkirt(SKIRTS[Bt.skirt], CS, bc, SC[0]); } catch (e) { console.warn("skirt", e); } }
     if (!T.none) mk({ name: "top", which: 0, mask: topJ, thick: topT, col: tc, rough: T.rough, sheen: T.sheen, clearcoat: T.clearcoat, knit: T.knit, quilt: T.quilt, min: top === "puffer" ? 0.004 : -0.0012 });
     if (U.uGearA.value.x) mk({ name: "gloves", which: 2, mask: gloveJ, thick: () => 0.0016, col: new THREE.Vector4(0.028, 0.028, 0.031, 0), rough: 0.72, sheen: 0.08, min: 0.001 });   // deep black synthetic leather (the old sheen washed it to grey)
