@@ -2764,19 +2764,26 @@ function init() {
       const topSolid = tc.w > 0.5 ? new THREE.Color(SC[0]) : new THREE.Color(tc.x, tc.y, tc.z);
       if (top === "blazer") {   // notched lapels along the open front, two buttons, a chest welt pocket
         const lm = std({ color: topSolid.clone().multiplyScalar(0.55), roughness: 0.8 }); lm.userData.cloth = true;
-        const half = (y) => T.open * (0.3 + 0.9 * sstep(1.05, 1.34, y));
+        const topShell = shells.find((m) => m.userData.garment === "top");
+        // the open edge of the jacket, found on the jacket itself: the most central front vertex of each panel at a given height
+        // (rest-space rules don't give it: her bust is far fuller than the rest mesh)
+        const edgeAt = (sd, y) => {
+          let bi = -1, bx = 9;
+          for (let i = 0; i < G.n; i++) { const ry = G.rest[i * 3 + 1], rz = G.rest[i * 3 + 2], rx = G.rest[i * 3]; if (Math.abs(ry - y) > 0.009 || rz < 0.02 || rx * sd <= 0 || gArmJ(i) > 0.5 || !topJ(i)) continue; if (rx * sd < bx) { bx = rx * sd; bi = i; } }
+          if (bi < 0 || !topShell) return null;
+          topShell.getVertexPosition(bi, tv0); tv0.applyMatrix4(topShell.matrixWorld); holder.worldToLocal(tv0); return tv0.clone().applyMatrix4(invP);
+        };
+        const tv0 = new THREE.Vector3();
         for (const sd of [1, -1]) {
           const pts = [];
-          for (let k = 0; k <= 10; k++) { const y = 1.12 + k * 0.019, x = sd * (half(y) + 0.008 + 0.01 * k / 10), z = surfBody(x + sd * 0.012, y, "front", T.thick + 0.0035); if (z !== null) pts.push(v3(x + sd * 0.014, y, z)); }   // surfBody is already the posed surface: no fixP
-          if (pts.length > 3) { const lp = sweep(pts, 0, lm, { flat: [0.03, 0.0025], side: v3(1, 0, 0), seg: 30 }); lp.castShadow = true; dg.add(lp); }
-          // the notch: a short step at the top of each lapel
-          const ny = 1.12 + 0.19, nz = surfBody(sd * (half(ny) + 0.04), ny, "front", T.thick + 0.004);
-          if (nz !== null) { const nb = rbox(0.022, 0.012, 0.003, 0.002, lm); nb.position.set(sd * (half(ny) + 0.045), ny + 0.008, nz); nb.rotation.z = sd * 0.5; dg.add(nb); }
+          for (let k = 0; k <= 12; k++) { const y = 1.1 + k * 0.017, e = edgeAt(sd, y); if (e) pts.push(e.add(v3(sd * (0.013 + 0.012 * k / 12), 0, 0.004))); }
+          if (pts.length > 3) { const lp = sweep(pts, 0, lm, { flat: [0.026 + 0.0, 0.0025], side: v3(1, 0, 0), seg: 36 }); lp.castShadow = true; dg.add(lp);
+            const top0 = pts[pts.length - 1], nb = rbox(0.024, 0.012, 0.003, 0.002, lm); nb.position.copy(top0).add(v3(sd * 0.022, 0.004, 0)); nb.rotation.z = sd * 0.45; dg.add(nb); }
         }
         const bm = std({ color: 0x1a1a1c, roughness: 0.35, metalness: 0.3 });
-        for (const by of [1.075, 1.125]) { const bx = 0.02 + half(by), bz = surfBody(bx, by, "front", T.thick + 0.003); if (bz === null) continue; const b = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.003, 20), bm); b.rotation.x = Math.PI / 2; b.position.set(bx, by, bz); dg.add(b); }
-        const wz = surfBody(-0.095, 1.21, "front", T.thick + 0.003);
-        if (wz !== null) { const w = rbox(0.06, 0.009, 0.003, 0.0015, lm); w.position.set(-0.095, 1.21, wz); w.rotation.z = 0.08; dg.add(w); }
+        for (const by of [1.075, 1.12]) { const e = edgeAt(1, by); if (!e) continue; const b = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.003, 20), bm); b.rotation.x = Math.PI / 2; b.position.copy(e).add(v3(0.016, 0, 0.004)); dg.add(b); }
+        const wz = surfBody(-0.075, 1.19, "front", T.thick + 0.003);
+        if (wz !== null) { const w = rbox(0.055, 0.009, 0.003, 0.0015, lm); w.position.set(-0.075, 1.19, wz); w.rotation.z = 0.08; dg.add(w); }
       }
       if (top === "offshoulder") {   // a ruffle along the off-the-shoulder neckline
         const rm = std({ color: topSolid.clone().multiplyScalar(0.72), roughness: 0.85, side: THREE.DoubleSide }); rm.userData.cloth = true;
