@@ -724,7 +724,7 @@ function init() {
   // necklines and cuffs are clean lines instead of the old triangle-stepped edges.
   //   vR1 = head, upper arm, forearm, hand      vR2 = thigh, calf, foot, torso (incl. neck)
   const GAR_GLSL = `
-    uniform vec4 uTopA, uTopB, uBotA, uBotB, uGearA, uGearB, uTopCol, uBotCol;
+    uniform vec4 uTopA, uTopB, uBotA, uBotB, uGearA, uGearB, uTopCol, uBotCol, uUndA, uUndB;
     uniform vec3 uPadCol;
     varying vec4 vR1, vR2;
     float gArm() { return vR1.y + vR1.z + vR1.w; }
@@ -752,33 +752,36 @@ function init() {
       if (uTopA.w > 0.0 && p.z > 0.02 && ax < uTopA.w * (0.3 + 0.9 * smoothstep(1.05, 1.34, p.y))) return 0.0;
       return 1.0;
     }
-    float garRear(vec3 p, float w) {   // cheeky / thong backs: how much of the seat is covered
-      if (uBotB.y < 0.5 || p.z > -0.004) return 1.0;
+    float garRearB(vec3 p, float w, vec4 B) {   // cheeky / thong backs: how much of the seat is covered
+      if (B.y < 0.5 || p.z > -0.004) return 1.0;
       float ax = abs(p.x);
-      if (uBotB.y < 1.5) return step(mix(0.815, 0.87, smoothstep(0.02, 0.13, ax)), p.y);           // cheeky: the lower cheeks show
+      if (B.y < 1.5) return step(mix(0.815, 0.87, smoothstep(0.02, 0.13, ax)), p.y);           // cheeky: the lower cheeks show
       float band = min(w, 1.0) - 0.028;                                                             // thong: waistband, then one narrow strip
       return max(step(band, p.y), step(ax, 0.009 + 0.035 * smoothstep(band - 0.06, band, p.y)));
     }
+    float garRear(vec3 p, float w) { return garRearB(p, w, uBotB); }
     // uBotA: kind (0 none, 1 bodysuit, 2 shorts / pants), waist y, leg hem y (0 = down to the ankle), front dip
-    float garBot(vec3 p) {
-      if (uBotA.x < 0.5 || vR1.x > 0.5 || gArm() > 0.5 || vR2.z > 0.5) return 0.0;
+    float garBotAB(vec3 p, vec4 A, vec4 B) {
+      if (A.x < 0.5 || vR1.x > 0.5 || gArm() > 0.5 || vR2.z > 0.5) return 0.0;
       float ax = abs(p.x);
-      if (uBotA.x < 1.5) {
+      if (A.x < 1.5) {
         float fr = smoothstep(-0.015, 0.03, p.z);
         float ny = mix(1.322 - 0.035 * (1.0 - smoothstep(0.0, 0.06, ax)), 1.335 - 0.115 * (1.0 - smoothstep(0.02, 0.08, ax)), fr);
         if (p.y > ny || ax > uTopB.y - 0.006 + 0.11 * smoothstep(1.285, 1.15, p.y)) return 0.0;
-        float cut = mix(0.752, uBotB.x > 0.0 ? uBotB.x : 0.9, smoothstep(0.028, 0.16, ax));
-        if (garRear(p, 1.25) < 0.5) return 0.0;
+        float cut = mix(0.752, B.x > 0.0 ? B.x : 0.9, smoothstep(0.028, 0.16, ax));
+        if (garRearB(p, 1.25, B) < 0.5) return 0.0;
         return step(cut, p.y) * step(gLeg(), 0.9);
       }
-      float w = uBotA.y - uBotA.w * smoothstep(-0.02, 0.07, p.z);
+      float w = A.y - A.w * smoothstep(-0.02, 0.07, p.z);
       if (p.y > w) return 0.0;
-      if (gLeg() > 0.5 && p.y < uBotA.z) return 0.0;
-      // uBotB.x: leg-opening height at the hip (bikini 0.84, high-cut 0.91; 0 = no cut)   uBotB.y: rear (0 full, 1 cheeky, 2 thong)
-      if (uBotB.x > 0.0 && p.y < mix(0.752, uBotB.x, smoothstep(0.028, 0.16, ax))) return 0.0;
-      if (garRear(p, w) < 0.5) return 0.0;
+      if (gLeg() > 0.5 && p.y < A.z) return 0.0;
+      // B.x: leg-opening height at the hip (bikini 0.84, high-cut 0.91; 0 = no cut)   B.y: rear (0 full, 1 cheeky, 2 thong)
+      if (B.x > 0.0 && p.y < mix(0.752, B.x, smoothstep(0.028, 0.16, ax))) return 0.0;
+      if (garRearB(p, w, B) < 0.5) return 0.0;
       return 1.0;
     }
+    float garBot(vec3 p) { return garBotAB(p, uBotA, uBotB); }
+    float garUnd(vec3 p) { return garBotAB(p, uUndA, uUndB); }   // a second bottom layer (the thong under fishnets / a garter belt)
     // uGearA: gloves, knee pads, boot top y   uGearB: knee centre (x, y, z)
     float garBoot(vec3 p) { return max(step(0.5, vR2.z), step(0.5, vR2.y) * step(p.y, uGearA.z)); }
     float garGlove() { return uGearA.x * step(0.5, vR1.w); }
@@ -797,7 +800,7 @@ function init() {
     // makeup, painted in rest (bind) space so it rides along with expressions
     uEyeL: { value: new THREE.Vector3(0.032, 1.5, 0.08) }, uEyeR: { value: new THREE.Vector3(-0.032, 1.5, 0.08) }, uMouth: { value: new THREE.Vector3(0, 1.44, 0.09) },
     uLip: { value: new THREE.Color("#a5555a") }, uLipAmt: { value: 0.3 }, uLiner: { value: 0 }, uShadowC: { value: new THREE.Color("#5a3a30") }, uShadowAmt: { value: 0 },
-    uTopA: { value: new THREE.Vector4(1.085, 2, 2, 0) }, uTopB: { value: new THREE.Vector4(1, 0.096, 0, 0) }, uBotA: { value: new THREE.Vector4(1, 0, 0, 0) }, uBotB: { value: new THREE.Vector4(0, 0, 0, 0) },
+    uTopA: { value: new THREE.Vector4(1.085, 2, 2, 0) }, uTopB: { value: new THREE.Vector4(1, 0.096, 0, 0) }, uBotA: { value: new THREE.Vector4(1, 0, 0, 0) }, uBotB: { value: new THREE.Vector4(0, 0, 0, 0) }, uUndA: { value: new THREE.Vector4(0, 0, 0, 0) }, uUndB: { value: new THREE.Vector4(0, 0, 0, 0) },
     uGearA: { value: new THREE.Vector4(0, 0, 0.28, 0) }, uGearB: { value: new THREE.Vector4(0.132, 0.48, 0.07, 0) },
     uTopCol: { value: new THREE.Vector4(1, 1, 1, 0) }, uBotCol: { value: new THREE.Vector4(0.2, 0.2, 0.2, 0) }, uPadCol: { value: new THREE.Color(0x2b2d31) }, uGarOn: { value: 0 }, uNetOn: { value: 0 }
   };
@@ -2046,7 +2049,7 @@ function init() {
             return step(gLeg(), 0.5);
           }`)
         .replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
-          float gm = uWhich < 0.5 ? garTop(vRest) : uWhich < 1.5 ? garBot(vRest) : uWhich < 2.5 ? garGlove() : uWhich < 3.5 ? garPad(vRest) : garBand(vRest);
+          float gm = uWhich < 0.5 ? garTop(vRest) : uWhich < 1.5 ? garBot(vRest) : uWhich < 2.5 ? garGlove() : uWhich < 3.5 ? garPad(vRest) : uWhich < 4.5 ? garBand(vRest) : garUnd(vRest);
           if (gm < 0.5) discard;
           if (uNet > 0.0) {   // fishnet: a diamond mesh of thin strands, open between them
             vec3 q = vRest * uNet; float na = abs(fract(q.y + 0.7 * (q.x + q.z)) - 0.5), nb = abs(fract(q.y - 0.7 * (q.x + q.z)) - 0.5);
@@ -2056,11 +2059,11 @@ function init() {
           vec3 gc = uShellCol.w > 0.5 ? camoTri(vRest) : uShellCol.rgb;
           if (uKnit > 0.0) gc *= 1.0 - uKnit * (0.5 + 0.5 * sin(atan(vRest.x, vRest.z + 0.02) * 260.0 + vRest.y * 6.0));
           if (uQuilt > 0.0) { float qq = abs(cos(((vRest.y - 1.0) / 0.058) * 3.14159)); gc *= 1.0 - uQuilt * (1.6 * smoothstep(0.82, 1.0, qq) + 0.35 * qq * qq); }   // puffer baffles: dark stitched seams, each tube shading toward its seams (sleeves too)
-          if (uWhich < 1.5) {   // hems, cuffs, necklines and waistbands: a darker binding along every edge of the garment
+          if (uWhich < 1.5 || uWhich > 4.5) {   // hems, cuffs, necklines and waistbands: a darker binding along every edge of the garment
             float edge = 0.0;
             for (int k = 0; k < 4; k++) {
               vec3 o = k == 0 ? vec3(0.0, 0.011, 0.0) : k == 1 ? vec3(0.0, -0.011, 0.0) : k == 2 ? vec3(0.011, 0.0, 0.0) : vec3(-0.011, 0.0, 0.0);
-              edge = max(edge, 1.0 - (uWhich < 0.5 ? garTop(vRest + o) : garBot(vRest + o)));
+              edge = max(edge, 1.0 - (uWhich < 0.5 ? garTop(vRest + o) : uWhich > 4.5 ? garUnd(vRest + o) : garBot(vRest + o)));
             }
             gc = mix(gc, gc * 0.62, edge * 0.8);   // darker only: the old +0.02 lifted dark fabrics (navy, black) into a pale grey stripe
           }
@@ -2552,7 +2555,9 @@ function init() {
     const mk = (o) => reuse ? null : makeShell(o, CS);
     PRINT = one("print") || "camo"; const camo = cwOf(s.pick), SC = solidOf(camo);
     const top = one("top") || "puffer", bottom = one("bottom") || "bodysuit";
-    const T = TOPS[top] || TOPS.puffer, Bt = BOTS[bottom] || BOTS.bodysuit;
+    const T = TOPS[top] || TOPS.puffer, rawBot = (s.pick && s.pick.bottom || [])[0] || "";
+    let Bt = BOTS[bottom] || BOTS.bodysuit;
+    if (rawBot === "garter") Bt = Object.assign({}, Bt, { waist: 0.665, dip: 0 });   // thigh-high stockings: the garter belt and thong are drawn separately
     const colOf = (k) => k === "camo" ? new THREE.Vector4(1, 1, 1, 1) : k === "sheer" ? new THREE.Vector4(0.035, 0.032, 0.034, 0) : (() => { const c = new THREE.Color(k === "main" ? SC[0] : SC[1]); return new THREE.Vector4(c.r, c.g, c.b, 0); })();
     // ---- the painted under-layer and the shells read the same uniforms
     U.uTopA.value.set(T.hem, T.sleeves, T.neck, T.open); U.uTopB.value.set(T.none ? 0 : 1, T.strap || 0.096, 0, 0); U.uTopCol.value.copy(colOf(T.col));
@@ -2579,6 +2584,12 @@ function init() {
     };
     const tc = colOf(T.col), bc = colOf(Bt.col);
     if (Bt.kind) mk({ name: "bottom", which: 1, mask: botJ, thick: botT, col: bc, rough: Bt.rough, sheen: Bt.sheen ?? 0.4, net: ((s.pick && s.pick.bottom || [])[0] === "fishnets") ? 55 : 0, ...(((s.pick && s.pick.bottom || [])[0] === "fishnets") ? { sheen: 0, rough: 0.95 } : {}) });
+    // a second bottom layer: the thong worn with fishnets, or with the garter belt and thigh-highs
+    if (rawBot === "fishnets" || rawBot === "garter") {
+      U.uUndA.value.set(2, 0.925, 9, 0.025); U.uUndB.value.set(0.9, 2, 0, 0);
+      const undJ = (i) => { const a = U.uBotA.value.clone(), b = U.uBotB.value.clone(); U.uBotA.value.copy(U.uUndA.value); U.uBotB.value.copy(U.uUndB.value); const r = botJ(i); U.uBotA.value.copy(a); U.uBotB.value.copy(b); return r; };
+      mk({ name: "under", which: 5, mask: undJ, thick: () => 0.0028, col: new THREE.Vector4(0.02, 0.019, 0.021, 0), rough: 0.55, sheen: 0.35 });
+    } else U.uUndA.value.set(0, 0, 0, 0);
     if (Bt.skirt && SKIRTS[Bt.skirt]) { try { addSkirt(SKIRTS[Bt.skirt], CS, bc, SC[0]); } catch (e) { console.warn("skirt", e); } }
     if (!T.none) mk({ name: "top", which: 0, mask: topJ, thick: topT, col: tc, rough: T.rough, sheen: T.sheen, clearcoat: T.clearcoat, knit: T.knit, quilt: T.quilt, min: top === "puffer" ? 0.004 : -0.0012 });
     if (U.uGearA.value.x) mk({ name: "gloves", which: 2, mask: gloveJ, thick: () => 0.0016, col: new THREE.Vector4(0.028, 0.028, 0.031, 0), rough: 0.72, sheen: 0.08, min: 0.001 });   // deep black synthetic leather (the old sheen washed it to grey)
@@ -2752,6 +2763,19 @@ function init() {
           const kn = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 10, 8), bm); bow.add(kn);
           for (const lz of [1, -1]) bow.add(sweep([v3(0, 0, 0), v3(sd * 0.002, -0.03, lz * 0.007), v3(sd * 0.001, -0.065, lz * 0.011)], 0.0018, bm, { seg: 16, radial: 6 }));
           bow.position.copy(fixP(c)); dg.add(bow);
+        }
+      }
+      if (rawB === "garter") {   // garter belt, suspender straps front and back, and a lace band on the stocking tops
+        const blk = new THREE.Vector4(0.02, 0.019, 0.021, 0);
+        band("garterBelt", new THREE.Vector4(0.87, 0.915, 0, 0), () => 0.0045, blk, { rough: 0.5, sheen: 0.3, min: 0.003 });
+        band("stockTop", new THREE.Vector4(0.62, 0.665, 0, 1), () => 0.0032, blk, { rough: 0.6, sheen: 0.2, knit: 0.25, min: 0.002 });
+        const sm = std({ color: 0x141416, roughness: 0.45 }), clipM = new THREE.MeshPhysicalMaterial({ color: 0xb9bcc2, metalness: 1, roughness: 0.3, envMap: getEnv() });
+        for (const sd of [1, -1]) for (const which of ["front", "back"]) {
+          const x = sd * (which === "front" ? 0.1 : 0.11), pts = [];
+          for (let k = 0; k <= 10; k++) { const y = 0.875 - k * (0.875 - 0.655) / 10, z = surfBody(x, y, which, 0.0045); if (z !== null) pts.push(v3(x, y, z)); }
+          if (pts.length < 4) continue;
+          dg.add(sweep(pts, 0, sm, { flat: [0.011, 0.0018], side: v3(1, 0, 0), seg: 30 }));
+          const cl = rbox(0.014, 0.01, 0.003, 0.002, clipM); cl.position.copy(pts[pts.length - 1]).add(v3(0, 0.004, which === "front" ? 0.0015 : -0.0015)); dg.add(cl);
         }
       }
       // ---- tops: the tie-front knot on the knot top, a ribbed hem on the sweater
