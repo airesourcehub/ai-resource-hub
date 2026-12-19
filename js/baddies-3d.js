@@ -824,6 +824,7 @@ function init() {
         vec3 col = uSkin;
         if (gB > 0.5) { col = uBotCol.w > 0.5 ? camoC : uBotCol.rgb; garK = 1.0; }
         if (gT > 0.5) { col = uTopCol.w > 0.5 ? camoC : uTopCol.rgb; garK = 1.0; }
+        if (uGarOn > 0.5 && max(gB, gT) > 0.5) col *= 0.62;   // only the 6 mm rim under the shell's edge is painted here: give it the shell's darker edge binding, or it read as a pale ragged strip below every hem
         if (gP > 0.5) { col = uPadCol; garK = 3.0; }
         if (gG > 0.5) { col = uBlack; garK = 4.0; }
         if (gK > 0.5) { col = uBoot; garK = 2.0; }
@@ -2665,7 +2666,7 @@ function init() {
       const PP = new Float32Array(G.n * 3).fill(NaN), tv = new THREE.Vector3();
       SRC.updateMatrixWorld(true);
       for (let i = 0; i < G.n; i++) {
-        const cy = CS.cur[i * 3 + 1]; if (cy < 0.45 || cy > 1.3 || gArmJ(i) > 0.5 || G.R1[i * 4] > 0.5) continue;
+        const cy = CS.cur[i * 3 + 1]; if (cy < 0.45 || cy > 1.45 || gArmJ(i) > 0.5 || G.R1[i * 4] > 0.5) continue;
         SRC.getVertexPosition(i, tv); tv.applyMatrix4(SRC.matrixWorld); holder.worldToLocal(tv); tv.applyMatrix4(invP); PP[i * 3] = tv.x; PP[i * 3 + 1] = tv.y; PP[i * 3 + 2] = tv.z;
       }
       // the surface's triangles, bucketed on a 2 cm x/y grid, so a point is looked up on the real (interpolated) surface: single vertices
@@ -2759,6 +2760,29 @@ function init() {
             const tl = sweep([t0, t1, t2], 0, km, { flat: [0.03, 0.003], side: v3(1, 0, 0), seg: 16 }); tl.geometry.computeVertexNormals(); dg.add(tl);
           }
         }
+      }
+      const topSolid = tc.w > 0.5 ? new THREE.Color(SC[0]) : new THREE.Color(tc.x, tc.y, tc.z);
+      if (top === "blazer") {   // notched lapels along the open front, two buttons, a chest welt pocket
+        const lm = std({ color: topSolid.clone().multiplyScalar(0.85), roughness: 0.75 }); lm.userData.cloth = true;
+        const half = (y) => T.open * (0.3 + 0.9 * sstep(1.05, 1.34, y));
+        for (const sd of [1, -1]) {
+          const pts = [];
+          for (let k = 0; k <= 10; k++) { const y = 1.12 + k * 0.019, x = sd * (half(y) + 0.008 + 0.01 * k / 10), z = surfBody(x + sd * 0.012, y, "front", T.thick + 0.0035); if (z !== null) pts.push(fixP(v3(x + sd * 0.014, y, z))); }
+          if (pts.length > 3) { const lp = sweep(pts, 0, lm, { flat: [0.03, 0.0025], side: v3(1, 0, 0), seg: 30 }); lp.castShadow = true; dg.add(lp); }
+          // the notch: a short step at the top of each lapel
+          const ny = 1.12 + 0.19, nz = surfBody(sd * (half(ny) + 0.04), ny, "front", T.thick + 0.004);
+          if (nz !== null) { const nb = rbox(0.022, 0.012, 0.003, 0.002, lm); nb.position.copy(fixP(v3(sd * (half(ny) + 0.045), ny + 0.008, nz))); nb.rotation.z = sd * 0.5; dg.add(nb); }
+        }
+        const bm = std({ color: 0x1a1a1c, roughness: 0.35, metalness: 0.3 });
+        for (const by of [1.075, 1.125]) { const bx = 0.02 + half(by), bz = surfBody(bx, by, "front", T.thick + 0.003); if (bz === null) continue; const b = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.003, 20), bm); b.rotation.x = Math.PI / 2; b.position.copy(fixP(v3(bx, by, bz))); dg.add(b); }
+        const wz = surfBody(-0.095, 1.21, "front", T.thick + 0.003);
+        if (wz !== null) { const w = rbox(0.06, 0.009, 0.003, 0.0015, lm); w.position.copy(fixP(v3(-0.095, 1.21, wz))); w.rotation.z = 0.08; dg.add(w); }
+      }
+      if (top === "offshoulder") {   // a ruffle along the off-the-shoulder neckline
+        const rm = std({ color: topSolid, roughness: 0.85, side: THREE.DoubleSide }); rm.userData.cloth = true;
+        const ring = neckRing(CS, 1.245, 1.25, T.thick + 0.006, 120);
+        const wav = ring.map((q, k) => { const c0 = v3(0, q.y, 0.012), o = v3(q.x - c0.x, 0, q.z - c0.z).normalize(); return fixP(q.clone().addScaledVector(o, 0.005 + 0.004 * Math.sin(k * 0.9)).add(v3(0, -0.012, 0))); });
+        const rf = sweep(wav, 0, rm, { flat: [0.032, 0.002], side: v3(0, 1, 0), seg: 360, closed: true }); rf.castShadow = true; dg.add(rf);
       }
       if (top === "sweater") band("sweaterRib", new THREE.Vector4(T.hem, T.hem + 0.05, 0, 0), (i) => topT(i) + 0.0025, tc, { rough: 0.97, sheen: 0.9, knit: 0.3, min: 0.002 });
       if (dg.children.length) ride(dg, "pelvis");
