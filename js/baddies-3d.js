@@ -2306,12 +2306,13 @@ function init() {
   };
   // a skirt: rings from the waist down to the hem, each at least as wide as the body below it (so it drapes over the hips)
   const SKIRTS = {
-    mini:    { y0: 0.965, y1: 0.705, flare: 0.014, rough: 0.75 },
-    pleat:   { y0: 0.965, y1: 0.71, flare: 0.05, pleats: 22, rough: 0.8 },
-    leather: { y0: 0.965, y1: 0.705, flare: 0.012, rough: 0.32, clearcoat: 0.4 },
-    sarong:  { y0: 0.925, y1: 0.6, flare: 0.04, rough: 0.6, open: 0.75, slant: 0.1, sheer: 0.62 },
-    bodycon: { y0: 0.95, y1: 0.665, flare: 0.006, rough: 0.6 },
-    slip:    { y0: 0.95, y1: 0.645, flare: 0.03, rough: 0.3, clearcoat: 0.25 }
+    // cling: how far each ring may tuck back in under the hips (per ring; 0 = a stiff A-line)
+    mini:    { y0: 0.965, y1: 0.705, flare: 0.006, cling: 0.009, rough: 0.75 },
+    pleat:   { y0: 0.965, y1: 0.71, flare: 0.03, cling: 0.004, pleats: 22, rough: 0.8 },
+    leather: { y0: 0.965, y1: 0.705, flare: 0.004, cling: 0.011, rough: 0.32, clearcoat: 0.4 },
+    sarong:  { y0: 0.925, y1: 0.6, flare: 0.012, cling: 0.008, rough: 0.6, open: 0.8, slant: 0.1, sheer: 0.62 },
+    bodycon: { y0: 0.95, y1: 0.665, flare: 0, cling: 0.016, rough: 0.6 },
+    slip:    { y0: 0.95, y1: 0.645, flare: 0.012, cling: 0.008, rough: 0.3, clearcoat: 0.25 }
   };
   const LONGB = (b) => !!(BOTS[b] && BOTS[b].kind === 2 && BOTS[b].hem === 0);   // full-length trousers / leggings / tights
   const GEAR_BLACK = "#26272b";
@@ -2404,48 +2405,51 @@ function init() {
     if (a > 0) { sub.matrixAutoUpdate = false; sub.matrix.multiply(P).multiply(new THREE.Matrix4().makeRotationX(-a)).multiply(Pi); }
     return a;
   }
-  const skirtCache = {};
+  // the skirt is built in the pelvis bone's rest frame from where her body is RIGHT NOW (posed), so thighs never poke through
   function skirtGeo(K, CS) {
-    const key = JSON.stringify(K) + "|" + garCSKey;
-    if (skirtCache[key]) return skirtCache[key];
     const cols = 72, rows = 16, TAU = Math.PI * 2, rowY = [];
     for (let r = 0; r <= rows; r++) rowY.push(K.y0 + (K.y1 - K.y0) * r / rows);
-    // hip centre (x 0, z = middle of the torso at the waist)
-    let zMin = 9, zMax = -9;
-    for (let i = 0; i < G.n; i++) { if (gArmJ(i) > 0.5 || G.R1[i * 4] > 0.5) continue; const y = CS.cur[i * 3 + 1]; if (Math.abs(y - K.y0) < 0.015) { const z = CS.cur[i * 3 + 2]; zMin = Math.min(zMin, z); zMax = Math.max(zMax, z); } }
-    const cz = zMin < zMax ? (zMin + zMax) / 2 : 0;
-    const R = rowY.map(() => new Float32Array(cols));
-    const band = (K.y0 - K.y1) / rows * 0.75 + 0.008;
+    holder.updateMatrixWorld(true); body.skeleton.update();
+    const inv = restToHolder("pelvis").invert(), v = new THREE.Vector3(), pts = [];
     for (let i = 0; i < G.n; i++) {
       if (gArmJ(i) > 0.5 || G.R1[i * 4] > 0.5 || G.R2[i * 4 + 2] > 0.5) continue;
-      const x = CS.cur[i * 3], y = CS.cur[i * 3 + 1], z = CS.cur[i * 3 + 2] - cz;
+      const y = CS.cur[i * 3 + 1]; if (y > K.y0 + 0.08 || y < K.y1 - 0.25) continue;
+      body.getVertexPosition(i, v); v.applyMatrix4(body.matrixWorld); holder.worldToLocal(v); v.applyMatrix4(inv);
+      pts.push(v.x, v.y, v.z);
+    }
+    let zMin = 9, zMax = -9;
+    for (let k = 0; k < pts.length; k += 3) if (Math.abs(pts[k + 1] - K.y0) < 0.015) { zMin = Math.min(zMin, pts[k + 2]); zMax = Math.max(zMax, pts[k + 2]); }
+    const cz = zMin < zMax ? (zMin + zMax) / 2 : 0;
+    const R = rowY.map(() => new Float32Array(cols)), band = (K.y0 - K.y1) / rows * 0.75 + 0.008;
+    for (let k = 0; k < pts.length; k += 3) {
+      const x = pts[k], y = pts[k + 1], z = pts[k + 2] - cz;
       if (y > K.y0 + band || y < K.y1 - band) continue;
       const b = Math.floor(((Math.atan2(x, z) + Math.PI) / TAU) * cols) % cols, d = Math.hypot(x, z);
       for (let r = 0; r <= rows; r++) if (Math.abs(y - rowY[r]) < band && d > R[r][b]) R[r][b] = d;
     }
-    for (let r = 0; r <= rows; r++) {   // empty bins (between the legs) take their neighbours; then smooth round the ring
+    for (let r = 0; r <= rows; r++) {   // empty bins (between the legs) take their neighbours; smooth; never tuck in faster than the cling allows
       const A = R[r];
-      for (let pass = 0; pass < cols; pass++) { let any = false; for (let c = 0; c < cols; c++) if (!A[c]) { const v = Math.max(A[(c + 1) % cols], A[(c + cols - 1) % cols]); if (v) { A[c] = v; any = true; } } if (!any) break; }
+      for (let pass = 0; pass < cols; pass++) { let any = false; for (let c = 0; c < cols; c++) if (!A[c]) { const w = Math.max(A[(c + 1) % cols], A[(c + cols - 1) % cols]); if (w) { A[c] = w; any = true; } } if (!any) break; }
       const B = A.slice(); for (let c = 0; c < cols; c++) A[c] = Math.max(B[c], (B[(c + 1) % cols] + B[(c + cols - 1) % cols] + 2 * B[c]) / 4);
-      if (r > 0) for (let c = 0; c < cols; c++) A[c] = Math.max(A[c], R[r - 1][c]);   // a skirt never tucks back in below the hips
+      if (r > 0) for (let c = 0; c < cols; c++) A[c] = Math.max(A[c], R[r - 1][c] - (K.cling || 0));
     }
-    const P = [], UV = [], I = [], open = K.open || 0, a0 = -Math.PI + open / 2, span = TAU - open, nc = open ? cols : cols;
+    const P = [], UV = [], I = [], open = K.open || 0, nc = cols;
     for (let r = 0; r <= rows; r++) {
       const t = r / rows;
       for (let c = 0; c <= nc; c++) {
-        const a = open ? a0 + span * c / nc : -Math.PI + TAU * c / nc;
-        const bi = Math.floor(((a + Math.PI) / TAU) * cols) % cols;
-        let rad = R[r][bi] + 0.004 + 0.002 * t + (K.flare || 0) * Math.pow(t, 1.3);
+        // a sarong is a wrap: open over the left hip, and longer on the right
+        const a = open ? (Math.PI / 2 + open / 2) + (TAU - open) * c / nc : -Math.PI + TAU * c / nc;
+        const bi = ((Math.floor(((Math.atan2(Math.sin(a), Math.cos(a)) + Math.PI) / TAU) * cols) % cols) + cols) % cols;
+        let rad = R[r][bi] + 0.006 + 0.002 * t + (K.flare || 0) * Math.pow(t, 1.3);
         if (K.pleats) rad *= 1 + 0.018 * t * (0.5 + 0.5 * Math.cos(a * K.pleats));
         let y = rowY[r];
-        if (K.slant) y -= K.slant * t * (0.5 + 0.5 * Math.sin(a));                     // sarong: longer on one side
+        if (K.slant) y -= K.slant * t * (0.5 - 0.5 * Math.sin(a));
         P.push(Math.sin(a) * rad, y, Math.cos(a) * rad + cz); UV.push(c / nc * 3, (K.y0 - y) * 4);
       }
     }
     for (let r = 0; r < rows; r++) for (let c = 0; c < nc; c++) { const a = r * (nc + 1) + c, b = a + nc + 1; I.push(a, b, a + 1, a + 1, b, b + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(I); g.computeVertexNormals();
-    for (const k in skirtCache) delete skirtCache[k];
-    return (skirtCache[key] = g);
+    return g;
   }
   function addSkirt(K, CS, col) {
     const g = skirtGeo(K, CS);
@@ -2453,7 +2457,7 @@ function init() {
       roughness: K.rough ?? 0.7, sheen: 0.5, sheenRoughness: 0.7, sheenColor: new THREE.Color(0x8c8c8c), clearcoat: K.clearcoat || 0, side: THREE.DoubleSide,
       transparent: !!K.sheer, opacity: K.sheer || 1, depthWrite: !K.sheer });
     m.userData.cloth = true; patchLook(m);
-    const mesh = new THREE.Mesh(g.clone(), m); mesh.castShadow = true;
+    const mesh = new THREE.Mesh(g, m); mesh.castShadow = true;
     const grp = new THREE.Group(); grp.add(mesh); grp.userData.skirt = true; ride(grp, "pelvis");
     // a darker binding along the hem and waist
     return grp;
