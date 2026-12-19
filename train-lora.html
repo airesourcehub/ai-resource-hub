@@ -21,7 +21,7 @@
 <meta name="description" content="Train your own custom LoRA from a handful of images with a trigger word, running on your own GPU — then use it in the Image Studio." />
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/sheet.css?v=20261022b" />
-<link rel="stylesheet" href="css/lora-center.css?v=20261217m" />
+<link rel="stylesheet" href="css/lora-center.css?v=20261218b" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
 <style>
@@ -83,8 +83,12 @@
         <p class="lc-note" style="margin-top:0">Builds about 30 training pictures (new angles, outfits and places) from your source, then trains. Each family takes a few hours on the GPU, and other jobs wait their turn while it runs.</p>
 
         <div class="lc-step">1 · Pictures</div>
-        <div class="lc-tabs" role="tablist"><button type="button" class="is-on" data-src="sheet" role="tab" aria-selected="true">From a character sheet</button><button type="button" data-src="photos" role="tab" aria-selected="false">Upload photos</button><button type="button" data-src="preset" role="tab" aria-selected="false" id="lcTabPreset" hidden>Hub influencer <em class="lc-tag lc-admin">Admin</em></button></div>
+        <div class="lc-tabs" role="tablist"><button type="button" class="is-on" data-src="sheet" role="tab" aria-selected="true">From a character sheet</button><button type="button" data-src="baddie" role="tab" aria-selected="false">From a baddie</button><button type="button" data-src="photos" role="tab" aria-selected="false">Upload photos</button><button type="button" data-src="preset" role="tab" aria-selected="false" id="lcTabPreset" hidden>Hub influencer <em class="lc-tag lc-admin">Admin</em></button></div>
         <div id="lcSheets"><div class="lc-sheetgrid" id="lcSheetGrid"><p class="as-empty">Loading your sheets…</p></div></div>
+        <div id="lcBaddies" hidden>
+          <p class="lc-note">Pick one of your baddies. Her turnaround is split into front, side and back, each one is upscaled and her face is sharpened, then the training pictures are made from exactly her. No character sheet needed.</p>
+          <div class="lc-sheetgrid lc-bdgrid" id="lcBaddieGrid"><p class="as-empty">Loading your baddies…</p></div>
+        </div>
         <div id="lcPresets" hidden>
           <p class="lc-note">Only you see this. Pick one of the hub's influencers: it trains from its card pictures, and when it's done its @handle works for every user (Scene mode, Create Video, Image Studio).</p>
           <input type="search" id="lcPresetFind" class="lc-find" placeholder="Search influencers…" aria-label="Search influencers" />
@@ -267,7 +271,7 @@
 <script src="js/auth-nav.js"></script>
 <script src="js/render-status.js"></script>
 <script src="js/influencer-presets.js?v=20261217p"></script>
-<script src="js/lora-center.js?v=20261217p"></script>
+<script src="js/lora-center.js?v=20261218b"></script>
 <script src="js/music-styles.js?v=20261217a"></script>
 <script src="js/train-lora.js"></script>
 <script src="js/voice-type.js?v=20261215a" defer></script>

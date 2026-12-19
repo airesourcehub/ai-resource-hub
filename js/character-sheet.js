@@ -45,7 +45,29 @@
     var s = await client.auth.getSession(); st.user = s.data.session ? s.data.session.user : null; gate();
     client.auth.onAuthStateChange(function (_e, sess) { st.user = sess ? sess.user : null; gate(); });
   })();
+  // ---- arriving from another page (Baddies "Create character sheet"): ?src=<image>[&split=3][&go=1]
+  //      loads that picture as the photo (a turnaround is cut into its front / side / back views) and, with go=1, starts the sheet
+  var incoming = (function () { try { var q = new URLSearchParams(location.search); return q.get("src") ? { src: q.get("src"), split: +q.get("split") || 1, go: q.get("go") === "1" } : null; } catch (e) { return null; } })();
+  async function takeIncoming() {
+    var inc = incoming; incoming = null; if (!inc) return;
+    try { history.replaceState(null, "", location.pathname); } catch (e) {}
+    status("Loading the picture…");
+    try {
+      var r = await fetch(inc.src); if (!r.ok) throw new Error("HTTP " + r.status);
+      var blob = await r.blob(), img = await createImageBitmap(blob), n = Math.max(1, Math.min(4, inc.split)), w = Math.floor(img.width / n), files = [];
+      for (var i = 0; i < n; i++) {
+        var cv = document.createElement("canvas"); cv.width = n > 1 ? w : img.width; cv.height = img.height;
+        cv.getContext("2d").drawImage(img, n > 1 ? i * w : 0, 0, cv.width, img.height, 0, 0, cv.width, img.height);
+        var b = await new Promise(function (ok) { cv.toBlob(ok, "image/png"); });
+        files.push(new File([b], "baddie-" + (["front", "side", "back", "extra"][i] || i) + ".png", { type: "image/png" }));
+      }
+      st.files = files.slice(0, 4); paintThumbs();
+      if (inc.go) { status("Starting your character sheet…"); $("csGo").click(); }
+      else status("Picture added. Press Make character sheet.", "success");
+    } catch (e) { status("Couldn\u2019t load that picture (" + e.message + "). Add it here yourself.", "error"); }
+  }
   function gate() {
+    if (st.user && incoming) setTimeout(takeIncoming, 0);
     if (!st.user) { $("csGate").innerHTML = 'Character sheets render on the hub’s GPU. <a href="auth.html">Log in</a> to make one.'; $("csGate").style.display = ""; $("csForm").style.display = "none"; return; }
     $("csGate").style.display = "none"; $("csForm").style.display = ""; loadList(); resumeJobs();
   }

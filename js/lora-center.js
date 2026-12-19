@@ -5,7 +5,8 @@
   var $ = function (id) { return document.getElementById(id); };
   if (!$("lcForm")) return;
   var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  var st = { user: null, sheet: null, files: [], timer: null, src: "sheet", admin: false, preset: null, hub: {} };
+  var st = { user: null, sheet: null, files: [], timer: null, src: "sheet", admin: false, preset: null, hub: {}, bd: null, bdList: [] };
+  var Q = new URLSearchParams(location.search);
   var FAM = {
     wan22: { label: "Video & scenes", model: "WAN 2.2", uses: ["@mentions in Scene mode", "Create Video"], hours: "3–5 h", state: "ready" },
     zimage: { label: "Images (Z-Image)", model: "Z-Image Turbo", uses: ["Image Studio (Z-Image Turbo)", "Baddies (Z-Image LoRA)"], hours: "1 h", state: "beta" },
@@ -44,14 +45,43 @@
   })();
 
   // ---- source tabs
-  document.querySelectorAll("[data-src]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      st.src = b.getAttribute("data-src");
-      document.querySelectorAll("[data-src]").forEach(function (x) { x.classList.toggle("is-on", x === b); x.setAttribute("aria-selected", x === b ? "true" : "false"); });
-      $("lcSheets").hidden = st.src !== "sheet"; $("lcPhotos").hidden = st.src !== "photos"; $("lcPresets").hidden = st.src !== "preset";
-      if (st.src === "preset") paintPresets();
-    });
-  });
+  function setSrc(v) {
+    st.src = v;
+    document.querySelectorAll("[data-src]").forEach(function (x) { var on = x.getAttribute("data-src") === v; x.classList.toggle("is-on", on); x.setAttribute("aria-selected", on ? "true" : "false"); });
+    $("lcSheets").hidden = v !== "sheet"; $("lcPhotos").hidden = v !== "photos"; $("lcPresets").hidden = v !== "preset"; $("lcBaddies").hidden = v !== "baddie";
+    if (v === "preset") paintPresets();
+    if (v === "baddie" && st.user && !st.bdLoaded) loadBaddies();
+  }
+  document.querySelectorAll("[data-src]").forEach(function (b) { b.addEventListener("click", function () { setSrc(b.getAttribute("data-src")); }); });
+
+  // ---- baddies: every picture of every baddie (a batch of 4 gives 4 choices)
+  async function loadBaddies() {
+    st.bdLoaded = true;
+    var r = await client.from("baddies").select("id, name, view, job_id, created_at").eq("user_id", st.user.id).order("created_at", { ascending: false }).limit(60);
+    var rows = (r.data || []).filter(function (x) { return x.job_id; }), jobs = {};
+    if (rows.length) {
+      var jr = await client.from("image_jobs").select("id, status, urls").in("id", rows.map(function (x) { return x.job_id; }));
+      (jr.data || []).forEach(function (j) { jobs[j.id] = j; });
+    }
+    st.bdList = [];
+    rows.forEach(function (x) { var j = jobs[x.job_id]; if (j && j.status === "done") (j.urls || []).forEach(function (u) { st.bdList.push({ url: u, view: x.view, name: x.name, when: x.created_at }); }); });
+    paintBaddies();
+  }
+  function paintBaddies() {
+    $("lcBaddieGrid").innerHTML = st.bdList.length ? st.bdList.map(function (b, i) {
+      var on = st.bd && st.bd.url === b.url;
+      return '<div class="lc-sheet' + (on ? " is-on" : "") + '" data-bi="' + i + '"><button type="button" class="lc-sheet-pick lc-bd-pick" aria-pressed="' + on + '"><img alt="" loading="lazy" src="' + esc(abs(b.url)) + '" /><span>' + esc(b.name || "Baddie") + " · " + new Date(b.when).toLocaleDateString() + "</span></button></div>";
+    }).join("") : '<p class="as-empty">No baddies yet. <a href="baddies.html">Make one</a> first.</p>';
+  }
+  function pickBaddie(b) {
+    st.bd = b; paintBaddies();
+    if (!$("lcName").value.trim() || $("lcName").dataset.auto) {
+      var n = b.name && b.name !== "Custom Baddie" ? b.name : "";
+      $("lcName").value = n; $("lcName").dataset.auto = "1";
+      if (!$("lcHandle").dataset.touched) $("lcHandle").value = n.replace(/[^A-Za-z0-9_]/g, "").slice(0, 24);
+    }
+  }
+  $("lcBaddieGrid").addEventListener("click", function (e) { var c = e.target.closest("[data-bi]"); if (c) pickBaddie(st.bdList[+c.getAttribute("data-bi")]); });
   $("lcFiles").addEventListener("change", function () {
     Array.prototype.forEach.call(this.files || [], function (f) { if (f.type.indexOf("image/") === 0 && st.files.length < 12) st.files.push(f); });
     this.value = ""; paintFiles();
@@ -64,6 +94,7 @@
   }
   $("lcThumbs").addEventListener("click", function (e) { var b = e.target.closest("[data-rm]"); if (b) { st.files.splice(+b.getAttribute("data-rm"), 1); paintFiles(); } });
   $("lcHandle").addEventListener("input", function () { this.value = this.value.replace(/[^A-Za-z0-9_]/g, "").slice(0, 24); });
+  $("lcName").addEventListener("input", function () { delete this.dataset.auto; });
   $("lcName").addEventListener("input", function () { if (!$("lcHandle").dataset.touched) $("lcHandle").value = this.value.replace(/[^A-Za-z0-9_]/g, "").slice(0, 24); });
   $("lcHandle").addEventListener("keydown", function () { this.dataset.touched = "1"; });
 
@@ -74,7 +105,7 @@
   })();
   function gate() {
     $("lcGate").hidden = !!st.user; $("lcForm").hidden = !st.user; $("lcMineWrap").hidden = !st.user;
-    if (st.user) { loadSheets(); loadMine(); checkAdmin(); }
+    if (st.user) { loadSheets(); loadMine(); checkAdmin(); fromLink(); }
   }
   // ---- admin: train the hub's own influencers (stock cards) straight into the shared @mention list
   async function checkAdmin() {
@@ -233,6 +264,22 @@
     status("Sheet deleted.", "success"); loadSheets();
   }
 
+  // ---- opened from Baddies ("Train her"): pick that picture, fill the name, tick the models, and start
+  async function fromLink() {
+    var u = Q.get("baddie"); if (!u || st.linked) return; st.linked = true;
+    setSrc("baddie");
+    if (!st.bdLoaded) await loadBaddies();
+    var b = st.bdList.filter(function (x) { return x.url === u; })[0] || { url: u, view: Q.get("view") || "sheet", name: Q.get("name") || "" };
+    pickBaddie(b);
+    if (Q.get("name")) { $("lcName").value = Q.get("name"); delete $("lcName").dataset.auto; }
+    if (Q.get("handle")) { $("lcHandle").value = Q.get("handle").replace(/[^A-Za-z0-9_]/g, "").slice(0, 24); $("lcHandle").dataset.touched = "1"; }
+    var f = (Q.get("fams") || "").split(",").filter(Boolean);
+    if (f.length) document.querySelectorAll('input[name="fam"]').forEach(function (x) { if (!x.disabled) x.checked = f.indexOf(x.value) >= 0; });
+    history.replaceState(null, "", location.pathname);
+    $("lcForm").scrollIntoView({ behavior: "smooth" });
+    if (Q.get("go") === "1") $("lcGo").click();
+  }
+
   // ---- start
   $("lcGo").addEventListener("click", async function () {
     var fams = Array.prototype.map.call(document.querySelectorAll('input[name="fam"]:checked'), function (x) { return x.value; });
@@ -243,16 +290,21 @@
     if (st.src === "sheet" && !st.sheet) return status("Pick one of your character sheets.", "error");
     if (st.src === "photos" && st.files.length < 3) return status("Add at least 3 photos of the same character.", "error");
     if (st.src === "preset" && !st.preset) return status("Pick one of the hub's influencers.", "error");
+    if (st.src === "baddie" && !st.bd) return status("Pick one of your baddies.", "error");
     var tok = await token(); if (!tok) return status("Your session expired. Please log in again.", "error");
     var fd = new FormData();
     fd.append("name", name); fd.append("handle", handle); fd.append("families", fams.join(","));
-    if (st.src === "sheet") fd.append("sheet_id", st.sheet); else if (st.src === "preset") fd.append("preset", st.preset); else st.files.forEach(function (f) { fd.append("images", f); });
+    if (st.src === "sheet") fd.append("sheet_id", st.sheet); else if (st.src === "preset") fd.append("preset", st.preset);
+    else if (st.src === "baddie") { fd.append("baddie", st.bd.url); fd.append("baddie_view", st.bd.view === "sheet" ? "sheet" : "single"); }
+    else st.files.forEach(function (f) { fd.append("images", f); });
     $("lcGo").disabled = true; status("Sending to the GPU…");
     try {
       var r = await fetch(RENDER() + "/train-character", { method: "POST", headers: { Authorization: "Bearer " + tok }, body: fd });
       var d = await r.json().catch(function () { return {}; });
       if (!r.ok) throw new Error(d.detail || "The GPU didn't accept the job.");
-      status("Started. First it builds a ~30-picture dataset, then trains. You can leave this page.", "success");
+      status(st.src === "baddie" ? "Started. First it sharpens her pictures and builds the training set (about 20 minutes), then trains. You can leave this page."
+        : "Started. First it builds a ~30-picture dataset, then trains. You can leave this page.", "success");
+      if (st.src === "baddie") { st.bd = null; paintBaddies(); setTimeout(function () { var m = $("lcMineWrap"); if (m) m.scrollIntoView({ behavior: "smooth" }); }, 400); }
       $("lcName").value = ""; $("lcHandle").value = ""; delete $("lcHandle").dataset.touched; st.files = []; paintFiles();
       loadMine();
     } catch (e) { status(e.message || "Couldn't reach the GPU.", "error"); }

@@ -141,3 +141,8 @@ html.lc-view-lock{overflow:hidden}
 .ms-row3{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:10px}
 .ms-edit-btns{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
 @media (max-width:640px){.ms-song{flex-wrap:wrap}.ms-row3{grid-template-columns:1fr 1fr}}
+.lc-bdgrid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.lc-bdgrid .lc-sheet{background:#d9d9db}
+.lc-bdgrid .lc-sheet img{aspect-ratio:auto;object-fit:contain}
+.lc-bdgrid .lc-sheet.is-on{border-color:var(--color-accent)}
+.lc-bdgrid .lc-bd-pick{cursor:pointer}

@@ -2303,8 +2303,11 @@
     $("bdViewerSpecs").innerHTML = specs(c.settings || {}).concat([["Model", modelsLabel(c)]]).map(function (s) { return "<li><span>" + esc(s[0]) + "</span><b>" + esc(s[1]) + "</b></li>"; }).join("");
     var q = encodeURIComponent(abs);
     document.querySelector('[data-va="spin"]').href = "spin-360.html?image=" + q;
+    // a turnaround holds front / side / back side by side: the sheet page splits it into those 3 photos
+    document.querySelector('[data-va="sheet"]').href = "character-sheet.html?src=" + q + (c.view === "sheet" ? "&split=3" : "") + "&go=1";
     document.querySelector('[data-va="motion"]').href = "motion-transfer.html?ref=" + q;
     document.querySelector('[data-va="edit"]').href = "image-studio.html?model=qwen_edit2509&ref=" + q;
+    var tb = document.querySelector('[data-va="train"]'); if (tb) tb.hidden = !state.user || !c.job_id;
     var sb = document.querySelector('[data-va="savechar"]'); if (sb) { sb.disabled = false; sb.textContent = "Save her as a character"; sb.hidden = !state.user || !c.job_id; }
     $("bdViewer").hidden = false; document.body.style.overflow = "hidden";
   }
@@ -2326,6 +2329,18 @@
       btn.textContent = "Saved: she's picked under Character";
     } catch (e) { btn.disabled = false; btn.textContent = "Couldn't save, try again"; }
   }
+  // "Train her": straight to the Train page with this picture picked, the name filled in, and the training started
+  // (no character sheet step: the server splits the turnaround, upscales each view and fixes her face first)
+  function trainHer(c, url) {
+    if (!state.user) { hint("Log in to train her.", true); return; }
+    if (!/^\/files\/[0-9a-f-]{36}\/img_\d+\.png$/.test(url || "")) { window.alert("This picture can't be trained from (it's no longer on the GPU)."); return; }
+    var name = window.prompt("Name for her trained character. Her @handle is made from it; you'll use it like @Name in your prompts.", c.name && c.name !== "Custom Baddie" ? c.name : "");
+    if (name === null) return;
+    name = String(name).trim().slice(0, 60);
+    if (name.replace(/[^A-Za-z0-9_]/g, "").length < 2) { window.alert("Give her a name with at least 2 letters or numbers."); return; }
+    location.href = "train-lora.html?baddie=" + encodeURIComponent(url) + "&view=" + encodeURIComponent(c.view || "full") +
+      "&name=" + encodeURIComponent(name) + "&handle=" + encodeURIComponent(name.replace(/[^A-Za-z0-9_]/g, "").slice(0, 24)) + "&fams=zimage,wan22&go=1";
+  }
   function closeViewer() { $("bdViewer").hidden = true; document.body.style.overflow = ""; vCard = null; }
   document.addEventListener("click", function (e) {
     var a = e.target.closest("#bdViewer [data-va]"); if (!a || !vCard) return;
@@ -2334,6 +2349,7 @@
     else if (act === "dl") downloadImg(absUrl(vUrl), vCard.name);
     else if (act === "del") delCard(vCard);
     else if (act === "savechar") saveAsChar(vCard, a);
+    else if (act === "train") trainHer(vCard, vUrl);
   });
   var MODEL_NAMES = { flux3: "FLUX 3 Klein", zimage: "Z-Image Turbo", flux2: "FLUX.2 Dev", klein9b_edit: "FLUX.2 Klein 9B (edit)", flux2_edit: "FLUX.2 Dev (edit)", qwen_edit2509: "Qwen Image Edit 2509" };
   function modelsLabel(c) {
