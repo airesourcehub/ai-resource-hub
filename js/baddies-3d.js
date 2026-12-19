@@ -2660,15 +2660,33 @@ function init() {
       };
       // the posed outer surface (the bottom shell where there is one, else the skin), in the pelvis frame the details ride in:
       // looking points up on it puts stitching exactly on the fabric as she stands now, curves and all
-      const botShell = shells.find((m) => m.userData.garment === "bottom"), SRC = botShell || body, PP = [], tv = new THREE.Vector3();
+      const botShell = shells.find((m) => m.userData.garment === "bottom"), SRC = botShell || body, PP = new Float32Array(G.n * 3).fill(NaN), tv = new THREE.Vector3();
       SRC.updateMatrixWorld(true);
       for (let i = 0; i < G.n; i++) {
-        const cy = CS.cur[i * 3 + 1]; if (cy < 0.5 || cy > 1.25 || gArmJ(i) > 0.5 || G.R1[i * 4] > 0.5) continue;
-        SRC.getVertexPosition(i, tv); tv.applyMatrix4(SRC.matrixWorld); holder.worldToLocal(tv); tv.applyMatrix4(invP); PP.push(tv.x, tv.y, tv.z);
+        const cy = CS.cur[i * 3 + 1]; if (cy < 0.45 || cy > 1.3 || gArmJ(i) > 0.5 || G.R1[i * 4] > 0.5) continue;
+        SRC.getVertexPosition(i, tv); tv.applyMatrix4(SRC.matrixWorld); holder.worldToLocal(tv); tv.applyMatrix4(invP); PP[i * 3] = tv.x; PP[i * 3 + 1] = tv.y; PP[i * 3 + 2] = tv.z;
+      }
+      // the surface's triangles, bucketed on a 2 cm x/y grid, so a point is looked up on the real (interpolated) surface: single vertices
+      // are too sparse, and a box of them can hold only a vertex from the other side of the body
+      const TI = SRC.geometry.index.array, CELL = 0.02, grid = new Map(), key = (gx, gy) => gx * 10007 + gy;
+      for (let t = 0; t < TI.length; t += 3) {
+        const a = TI[t] * 3, b = TI[t + 1] * 3, c = TI[t + 2] * 3; if (isNaN(PP[a]) || isNaN(PP[b]) || isNaN(PP[c])) continue;
+        const x0 = Math.floor(Math.min(PP[a], PP[b], PP[c]) / CELL), x1 = Math.floor(Math.max(PP[a], PP[b], PP[c]) / CELL), y0 = Math.floor(Math.min(PP[a + 1], PP[b + 1], PP[c + 1]) / CELL), y1 = Math.floor(Math.max(PP[a + 1], PP[b + 1], PP[c + 1]) / CELL);
+        if (x1 - x0 > 4 || y1 - y0 > 4) continue;
+        for (let gx = x0; gx <= x1; gx++) for (let gy = y0; gy <= y1; gy++) { const k = key(gx, gy); let L = grid.get(k); if (!L) grid.set(k, L = []); L.push(t); }
       }
       const surf = (x, y, which, d) => {
+        const L = grid.get(key(Math.floor(x / CELL), Math.floor(y / CELL))); if (!L) return null;
         let best = null; const fr = which === "front";
-        for (let k = 0; k < PP.length; k += 3) { if (Math.abs(PP[k] - x) > 0.011 || Math.abs(PP[k + 1] - y) > 0.011) continue; const z = PP[k + 2]; if (best === null || (fr ? z > best : z < best)) best = z; }
+        for (const t of L) {
+          const a = TI[t] * 3, b = TI[t + 1] * 3, c = TI[t + 2] * 3;
+          const ax = PP[a], ay = PP[a + 1], bx = PP[b], by = PP[b + 1], cx = PP[c], cy = PP[c + 1];
+          const den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy); if (Math.abs(den) < 1e-12) continue;
+          const u = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / den, v = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / den, w = 1 - u - v;
+          if (u < -1e-4 || v < -1e-4 || w < -1e-4) continue;
+          const z = u * PP[a + 2] + v * PP[b + 2] + w * PP[c + 2];
+          if (best === null || (fr ? z > best : z < best)) best = z;
+        }
         return best === null ? null : best + (fr ? d : -d);
       };
       const stitchLine = (pts2, which, d, mat, r = 0.0011) => { const pts = []; for (const [x, y] of pts2) { const z = surf(x, y, which, d); if (z !== null) pts.push(v3(x, y, z)); } return pts.length > 1 ? sweep(pts, r, mat, { seg: pts.length * 6, radial: 5 }) : null; };
@@ -2677,7 +2695,7 @@ function init() {
         const wbH = sweats ? 0.045 : 0.036, w0 = Bt.waist;
         band("waistband", new THREE.Vector4(w0 - wbH, w0, 0, 0), (i) => botT(i) + (sweats ? 0.003 : 0.0022), bc, { rough: Bt.rough, sheen: Bt.sheen, knit: sweats ? 0.12 : 0, min: 0.002 });
         if (denim) {
-          const gold = std({ color: 0xc79a4a, roughness: 0.6 }), d = botShell ? 0.0014 : Bt.thick + 0.0028;
+          const gold = std({ color: 0xc79a4a, roughness: 0.6 }), d = botShell ? 0.0019 : Bt.thick + 0.0028;
           for (const yy of [w0 - 0.004, w0 - wbH + 0.003]) { const rp = neckRing(CS, yy, yy, Bt.thick + 0.003, 96).map(fixP); dg.add(sweep(rp, 0.0009, gold, { closed: true, seg: 192, radial: 5 })); }
           const zb = surf(0, w0 - wbH / 2, "front", d + 0.002);
           if (zb !== null) { const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.009, 0.004, 24), metal); btn.rotation.x = Math.PI / 2; btn.position.set(0, w0 - wbH / 2, zb + 0.004); dg.add(btn); }
