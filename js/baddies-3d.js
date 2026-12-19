@@ -2292,7 +2292,7 @@ function init() {
     micro:    { kind: 2, waist: 0.925, hem: 0.735, dip: 0.02, col: "camo", thick: 0.0045, flare: 0.004, rough: 0.9, sheen: 0.3 },
     sweatshorts: { kind: 2, waist: 0.985, hem: 0.655, dip: 0.01, col: "camo", thick: 0.0062, flare: 0.012, rough: 0.97, sheen: 0.8 },
     jeans:    { kind: 2, waist: 0.93, hem: 0, dip: 0.01, col: "camo", thick: 0.0042, rough: 0.92, sheen: 0.3 },
-    flares:   { kind: 2, waist: 0.99, hem: 0, dip: 0.005, col: "camo", thick: 0.0042, flare: 0.032, rough: 0.92, sheen: 0.3 },
+    flares:   { kind: 2, waist: 0.99, hem: 0, dip: 0.005, col: "camo", thick: 0.0042, flare: 0.05, flareH: 0.4, rough: 0.92, sheen: 0.3 },
     joggers:  { kind: 2, waist: 0.975, hem: 0, dip: 0, col: "camo", thick: 0.008, loose: 0.009, rough: 0.97, sheen: 0.8 },
     stockings: { kind: 2, waist: 0.93, hem: 0, dip: 0.02, col: "sheer", thick: 0.0011, rough: 0.5, sheen: 0.7 },
     swimsuit: { kind: 1, waist: 0, hem: 0, dip: 0, col: "camo", thick: 0.0014, rough: 0.6, sheen: 0.6, cut: 0.85 },
@@ -2307,12 +2307,12 @@ function init() {
   // a skirt: rings from the waist down to the hem, each at least as wide as the body below it (so it drapes over the hips)
   const SKIRTS = {
     // cling: how far each ring may tuck back in under the hips (per ring; 0 = a stiff A-line)
-    mini:    { y0: 0.965, y1: 0.705, flare: 0.006, cling: 0.009, rough: 0.75 },
+    mini:    { y0: 0.965, y1: 0.705, flare: 0.006, cling: 0.02, rough: 0.75 },
     pleat:   { y0: 0.965, y1: 0.71, flare: 0.03, cling: 0.004, pleats: 22, rough: 0.8 },
-    leather: { y0: 0.965, y1: 0.705, flare: 0.004, cling: 0.011, rough: 0.32, clearcoat: 0.4 },
-    sarong:  { y0: 0.925, y1: 0.6, flare: 0.012, cling: 0.008, rough: 0.6, open: 0.8, slant: 0.1, sheer: 0.62 },
-    bodycon: { y0: 0.95, y1: 0.665, flare: 0, cling: 0.016, rough: 0.6 },
-    slip:    { y0: 0.95, y1: 0.645, flare: 0.012, cling: 0.008, rough: 0.3, clearcoat: 0.25 }
+    leather: { y0: 0.965, y1: 0.705, flare: 0.004, cling: 0.03, rough: 0.32, clearcoat: 0.4 },
+    sarong:  { y0: 0.925, y1: 0.6, flare: 0.012, cling: 0.015, rough: 0.6, open: 0.8, slant: 0.1, sheer: 0.62 },
+    bodycon: { y0: 0.95, y1: 0.665, flare: 0, cling: 0.05, rough: 0.6 },
+    slip:    { y0: 0.95, y1: 0.645, flare: 0.012, cling: 0.02, rough: 0.3, clearcoat: 0.25 }
   };
   const LONGB = (b) => !!(BOTS[b] && BOTS[b].kind === 2 && BOTS[b].hem === 0);   // full-length trousers / leggings / tights
   const GEAR_BLACK = "#26272b";
@@ -2422,7 +2422,7 @@ function init() {
     const cz = zMin < zMax ? (zMin + zMax) / 2 : 0;
     // each row's cross-section is the convex hull of the body there: fabric stretched across spread thighs
     // spans them like a band (a stadium shape), it doesn't balloon out to a circle
-    const R = rowY.map(() => new Float32Array(cols)), band = (K.y0 - K.y1) / rows * 0.75 + 0.008;
+    const R = rowY.map(() => new Float32Array(cols)), band = (K.y0 - K.y1) / rows * 0.5 + 0.003;
     const hull = (Q) => {
       Q.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
       const cr = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]), lo = [], up = [];
@@ -2450,6 +2450,9 @@ function init() {
       }
       if (r > 0) for (let c = 0; c < cols; c++) { if (!A[c]) A[c] = R[r - 1][c]; A[c] = Math.max(A[c], R[r - 1][c] - (K.cling || 0)); }
     }
+    for (let r = 1; r < rows; r++) for (let c = 0; c < cols; c++) {   // fill the small dents between rings (no creases down the front)
+      const m = (R[r - 1][c] + R[r + 1][c] + 2 * R[r][c]) / 4; if (m > R[r][c]) R[r][c] = m;
+    }
     const P = [], UV = [], I = [], open = K.open || 0, nc = cols;
     for (let r = 0; r <= rows; r++) {
       const t = r / rows;
@@ -2457,7 +2460,7 @@ function init() {
         // a sarong is a wrap: open over the left hip, and longer on the right
         const a = open ? (Math.PI / 2 + open / 2) + (TAU - open) * c / nc : -Math.PI + TAU * c / nc;
         const bi = ((Math.floor(((Math.atan2(Math.sin(a), Math.cos(a)) + Math.PI) / TAU) * cols) % cols) + cols) % cols;
-        let rad = R[r][bi] + 0.006 + 0.002 * t + (K.flare || 0) * Math.pow(t, 1.3);
+        let rad = R[r][bi] + 0.009 + 0.002 * t + (K.flare || 0) * Math.pow(t, 1.3);
         if (K.pleats) rad *= 1 + 0.018 * t * (0.5 + 0.5 * Math.cos(a * K.pleats));
         let y = rowY[r];
         if (K.slant) y -= K.slant * t * (0.5 - 0.5 * Math.sin(a));
@@ -2515,7 +2518,7 @@ function init() {
     };
     const botT = (i) => {
       let t = Bt.thick;
-      if (gLegJ(i) > 0.5) { const y = yOf(i); if (Bt.flare) t += Bt.flare * sstep(Bt.hem + 0.13, Bt.hem, y); if (Bt.loose) t += Bt.loose * sstep(0.82, 0.55, y) * sstep(0.1, 0.25, y); }
+      if (gLegJ(i) > 0.5) { const y = yOf(i); if (Bt.flare) t += Bt.flare * Math.pow(sstep(Bt.hem + (Bt.flareH || 0.13), Bt.hem + 0.04, y), 1.4); if (Bt.loose) t += Bt.loose * sstep(0.82, 0.55, y) * sstep(0.1, 0.25, y); }
       return t;
     };
     const tc = colOf(T.col), bc = colOf(Bt.col);
