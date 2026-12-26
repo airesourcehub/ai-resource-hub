@@ -64,3 +64,14 @@
 .as-mk-lbl { font-size: .78rem; color: var(--color-text-muted); margin-right: 4px; }
 .as-mk-st { font-size: .8rem; color: var(--color-text-muted); }
 .as-mk-st.is-error { color: #ff6b6b; } .as-mk-st.is-ok { color: var(--color-accent); }
+
+/* artists (saved singing voices) */
+.as-art-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.as-art-head h2 { margin: 0; }
+.as-art-new { display: grid; gap: 10px; margin: 12px 0; padding: 14px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); }
+.as-art-new input[type="text"] { width: 100%; }
+.as-art-new label { font-size: .86rem; display: flex; gap: 8px; align-items: center; }
+.as-art-new .output-actions { display: flex; align-items: center; gap: 10px; margin: 0; }
+.as-vcard small.as-art-meta { display: block; color: var(--color-text-muted); font-size: .76rem; margin-top: 2px; }
+.as-sung { font-size: .8rem; color: var(--color-text-muted); margin: 2px 0 0; }
+.as-sung a { color: var(--color-accent); }

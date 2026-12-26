@@ -169,6 +169,7 @@
     st.vcfg = await VO.freshCfg(); st.admin = await VO.isAdmin(client, st.user);
     st.voices = await VO.list(client, st.user).catch(function () { return []; });
     var on = st.vcfg.enabled !== false || st.admin;
+    paintArtists(on);
     var keep = selectId || $("asSaved").value || new URLSearchParams(location.search).get("voice") || "";
     $("asSaved").innerHTML = '<option value="">None: upload a clip below</option>' + st.voices.map(function (v) { return '<option value="' + esc(v.id) + '">' + esc(v.name) + "</option>"; }).join("");
     if (keep) { var hit = st.voices.filter(function (v) { return v.id === keep || VO.norm(v.name) === VO.norm(keep); })[0]; if (hit) $("asSaved").value = hit.id; }
@@ -176,8 +177,9 @@
     $("asPrVoice").innerHTML = '<option value="">All voices</option>' + st.voices.map(function (v) { return '<option value="' + esc(v.id) + '">' + esc(v.name) + "</option>"; }).join("");
     $("asPron").hidden = !on; loadPron();
     savedChanged();
-    var box = $("asVoices"); box.hidden = !on || !st.voices.length;
-    $("asVList").innerHTML = st.voices.map(function (v) {
+    var plain = st.voices.filter(function (v) { return !v.sings; });
+    var box = $("asVoices"); box.hidden = !on || !plain.length;
+    $("asVList").innerHTML = plain.map(function (v) {
       return '<div class="as-vcard" data-vid="' + esc(v.id) + '"><div class="as-vcard-head"><strong>' + esc(v.name) + "</strong>" + (v.handle ? "<small>@" + esc(v.handle) + "</small>" : "") + "</div>" +
         '<audio controls preload="none" src="' + esc(v.preview_url || v.sample_url) + '"></audio>' +
         '<div class="as-vcard-acts"><button type="button" class="btn btn-primary btn-sm" data-vuse="1">Use</button>' +
@@ -185,6 +187,86 @@
         '<button type="button" class="btn btn-secondary btn-sm" data-vren="1">Rename</button><button type="button" class="btn btn-secondary btn-sm" data-vdel="1">Delete</button></div></div>';
     }).join("");
   }
+  // ---------- artists: saved singing voices (render server: /artists, songs re-sung with Seed-VC)
+  function paintArtists(on) {
+    var arts = st.voices.filter(function (v) { return v.sings; });
+    st.artists = arts;
+    var keep = $("asArtist").value || new URLSearchParams(location.search).get("artist") || "";
+    $("asArtist").innerHTML = '<option value="">The model\u2019s own singer</option>' + arts.map(function (v) { return '<option value="' + esc(v.id) + '">' + esc(v.name) + "</option>"; }).join("");
+    if (keep) { var hit = arts.filter(function (v) { return v.id === keep || VO.norm(v.name) === VO.norm(keep); })[0]; if (hit) $("asArtist").value = hit.id; }
+    $("asArtistField").hidden = !arts.length;
+    $("asArtists").hidden = !on;
+    $("asArtList").innerHTML = arts.length ? arts.map(function (v) {
+      var g = v.f0_hz ? (v.f0_hz < 175 ? "Male voice" : "Female voice") : "";
+      return '<div class="as-vcard" data-aid="' + esc(v.id) + '"><div class="as-vcard-head"><strong>' + esc(v.name) + "</strong>" + (v.handle ? "<small>@" + esc(v.handle) + "</small>" : "") + "</div>" +
+        ((g || v.style) ? '<small class="as-art-meta">' + esc([g, v.style].filter(Boolean).join(" \u00b7 ")) + "</small>" : "") +
+        '<audio controls preload="none" src="' + esc(v.preview_url || v.vocal_url) + '"></audio>' +
+        '<div class="as-vcard-acts"><button type="button" class="btn btn-primary btn-sm" data-asing="1">Make a song</button>' +
+        '<button type="button" class="btn btn-secondary btn-sm" data-atalk="1">Make them talk</button>' +
+        '<button type="button" class="btn btn-secondary btn-sm" data-vren="1">Rename</button><button type="button" class="btn btn-secondary btn-sm" data-vdel="1">Delete</button></div></div>';
+    }).join("") : '<p class="as-empty">No artists yet. Make a song, then press <strong>Save voice as artist</strong> on it, or add a recording.</p>';
+  }
+  $("asArtList").addEventListener("click", async function (e) {
+    var card = e.target.closest("[data-aid]"); if (!card) return;
+    var v = (st.artists || []).filter(function (x) { return x.id === card.getAttribute("data-aid"); })[0]; if (!v) return;
+    if (e.target.closest("[data-asing]")) {
+      st.tool = "music"; paint(); $("asArtist").value = v.id;
+      if (v.style && !$("asPrompt").value.trim()) $("asPrompt").value = v.style;
+      $("asLyrics").focus(); window.scrollTo({ top: 0, behavior: "smooth" });
+      status(v.name + " will sing it. Add a style and lyrics, then hit Generate song.");
+    }
+    if (e.target.closest("[data-atalk]")) {
+      st.tool = "voice"; if (st.model.voice === "kokoro") st.model.voice = "chatterbox"; paint();
+      $("asSaved").value = v.id; savedChanged(); $("asPrompt").focus(); window.scrollTo({ top: 0, behavior: "smooth" });
+      status("Using " + v.name + "\u2019s voice. Type the script and hit Generate voice.");
+    }
+    if (e.target.closest("[data-vren]")) {
+      var n = window.prompt("New name for this artist.", v.name);
+      if (!n || !n.trim()) return;
+      try { await VO.rename(client, v.id, n); loadVoices(); } catch (er) { status(er.message, "error"); }
+    }
+    if (e.target.closest("[data-vdel]")) {
+      if (!window.confirm("Delete the artist " + v.name + "? Songs you already made stay.")) return;
+      try { await VO.remove(client, v.id); loadVoices(); } catch (er) { status(er.message, "error"); }
+    }
+  });
+  $("asArtNewBtn").addEventListener("click", function () { $("asArtNew").hidden = !$("asArtNew").hidden; if (!$("asArtNew").hidden) $("asArtName").focus(); });
+  $("asArtSave").addEventListener("click", async function () {
+    var f = $("asArtFile").files[0], n = ($("asArtName").value || "").trim(), say = function (t, k) { var el = $("asArtSt"); el.textContent = t || ""; el.className = "as-mk-st" + (k ? " is-" + k : ""); };
+    if (!f) return say("Add a vocal or a song first.", "error");
+    if (f.size > MAX_UP) return say("That file is too big (200 MB max).", "error");
+    if (!n) { $("asArtName").focus(); return say("Give the artist a name.", "error"); }
+    if (!$("asArtConsent").checked) return say("Tick the permission box first.", "error");
+    var fd = new FormData();
+    fd.append("file", f); fd.append("name", n); fd.append("style", ($("asArtStyle").value || "").trim());
+    fd.append("is_song", $("asArtIsSong").checked ? "1" : "0"); fd.append("consent", "1");
+    this.disabled = true; say("Uploading…");
+    try {
+      var r = await fetch(RENDER() + "/artists/from-upload", { method: "POST", headers: { Authorization: "Bearer " + (await token()) }, body: fd });
+      var d = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
+      await waitJob(d.job_id, say);
+      say(n + " is saved.", "ok"); $("asArtFile").value = ""; $("asArtName").value = ""; $("asArtStyle").value = ""; $("asArtConsent").checked = false;
+      $("asArtNew").hidden = true; await loadVoices(); loadLibrary(d.job_id);
+    } catch (er) { say(er.message || "Something went wrong.", "error"); }
+    this.disabled = false;
+  });
+  async function saveArtistFrom(row, art) {
+    var stEl = art.querySelector(".as-art-st"), say = function (t, k) { stEl.textContent = t || ""; stEl.className = "as-mk-st as-art-st" + (k ? " is-" + k : ""); };
+    var n = window.prompt("Name this artist. You'll pick them by this name under \u201cSung by\u201d.", "");
+    if (!n || !n.trim()) return;
+    var fd = new FormData(); fd.append("job_id", row.id); fd.append("name", n.trim());
+    var b = art.querySelector("[data-art]"); b.disabled = true; say("Pulling the voice out…");
+    try {
+      var r = await fetch(RENDER() + "/artists/from-job", { method: "POST", headers: { Authorization: "Bearer " + (await token()) }, body: fd });
+      var d = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
+      await waitJob(d.job_id, say);
+      say(n.trim() + " is saved as an artist.", "ok"); await loadVoices();
+    } catch (er) { say(er.message || "Something went wrong.", "error"); }
+    b.disabled = false;
+  }
+
   function savedChanged() {
     var picked = !!$("asSaved").value;
     $("asVoBox").hidden = !picked;
@@ -231,7 +313,11 @@
     var fd = new FormData();
     fd.append("tool", t); fd.append("model", m); fd.append("prompt", p); fd.append("title", ($("asTitle").value || "").trim());
     if (t === "music") { fd.append("lyrics", $("asLyrics").value || ""); fd.append("seconds", $("asSeconds").value); fd.append("bpm", $("asBpm").value); fd.append("keyscale", $("asKey").value); fd.append("timesig", $("asTime").value); fd.append("language", $("asLang").value);
-      if (m === "ace15" && $("asStyle").value) { fd.append("style", $("asStyle").value); fd.append("style_scale", $("asStyleStr").value); } }
+      if (m === "ace15" && $("asStyle").value) { fd.append("style", $("asStyle").value); fd.append("style_scale", $("asStyleStr").value); }
+      if ($("asArtist").value) {
+        if (!($("asLyrics").value || "").trim()) { status("Add lyrics: an artist can only sing a song that has words.", "error"); $("asLyrics").focus(); return; }
+        fd.append("artist", $("asArtist").value);
+      } }
     if (t === "sfx") { fd.append("seconds", $("asSeconds").value); fd.append("negative", $("asNegative").value || ""); }
     if (t === "voice") {
       fd.append("voice", $("asVoice").value); fd.append("speed", $("asSpeed").value); fd.append("exaggeration", $("asEmo").value); fd.append("language", $("asVLang").value);
@@ -268,7 +354,7 @@
       if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
       st.job = d.job_id; st.fails = 0;
       $("asCancel").style.display = ""; $("asCancel").disabled = false;
-      status({ music: "Making your song…", sfx: "Making your sound…", voice: "Recording the voice…", stems: "Splitting the song…" }[t]);
+      status({ music: fd.get("artist") ? "Making your song, then " + ($("asArtist").selectedOptions[0] || {}).textContent + " sings it…" : "Making your song…", sfx: "Making your sound…", voice: "Recording the voice…", stems: "Splitting the song…" }[t]);
       poll();
     } catch (e) {
       status(e.message && e.message.indexOf("HTTP") !== 0 ? e.message : "Couldn’t reach the render PC. It may be offline.", "error");
@@ -345,8 +431,8 @@
   });
 
   // ---------- library
-  var LABEL = { audio_music: "Song", audio_sfx: "Sound FX", audio_voice: "Voice", audio_voiceover: "Voice Over", audio_stems: "Stems" };
-  var MODEL_NAMES = { voice_pipeline: "Voice Over (HD)", ace15: "ACE-Step 1.5", minimax3: "MiniMax Music 3", aceflash: "ACE Music V1 Flash", stable_audio_open: "Stable Audio Open", chatterbox_turbo: "Chatterbox Turbo", chatterbox: "Chatterbox", chatterbox_mtl: "Chatterbox Multilingual", kokoro: "Kokoro", vocals: "RoFormer", "4stem": "Demucs 4-stem", "6stem": "Demucs 6-stem" };
+  var LABEL = { audio_music: "Song", audio_sfx: "Sound FX", audio_voice: "Voice", audio_voiceover: "Voice Over", audio_stems: "Stems", audio_artist: "Artist" };
+  var MODEL_NAMES = { voice_pipeline: "Voice Over (HD)", ace15: "ACE-Step 1.5", minimax3: "MiniMax Music 3", aceflash: "ACE Music V1 Flash", stable_audio_open: "Stable Audio Open", chatterbox_turbo: "Chatterbox Turbo", chatterbox: "Chatterbox", chatterbox_mtl: "Chatterbox Multilingual", kokoro: "Kokoro", vocals: "RoFormer", "4stem": "Demucs 4-stem", "6stem": "Demucs 6-stem", seedvc: "Seed-VC" };
   document.querySelector(".as-filter").addEventListener("click", function (e) {
     var b = e.target.closest("[data-f]"); if (!b) return; st.filter = b.getAttribute("data-f");
     Array.prototype.forEach.call(this.querySelectorAll("[data-f]"), function (x) { x.classList.toggle("is-on", x === b); });
@@ -363,11 +449,13 @@
       var m = x.meta || {}, url = absUrl(x.result_url), title = m.title || (x.prompt || "").slice(0, 70) || LABEL[x.mode];
       var stems = m.stems ? Object.keys(m.stems).map(function (k) { var u = absUrl(m.stems[k]); return '<div class="as-stem"><span>' + esc(k.replace(/_/g, " ")) + '</span><audio controls preload="none" src="' + esc(u) + '"></audio><a class="as-dl" href="' + esc(u) + '" download aria-label="Download ' + esc(k) + '">MP3</a></div>'; }).join("") : "";
       return '<article class="as-item' + (x.id === highlight ? " is-new" : "") + '" data-id="' + esc(x.id) + '"><div class="as-item-head"><span class="as-tag">' + esc(LABEL[x.mode] || "Audio") + "</span><span class=\"as-tl\"><strong class=\"as-title\">" + esc(title) + '</strong><button type="button" class="as-ren" data-ren="1" title="Rename" aria-label="Rename"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></span><small>' + esc(MODEL_NAMES[m.model] || m.model || "") + (m.style ? " · " + esc(m.style) + " v" + esc(m.style_version) : "") + (m.seconds ? " · " + fmt(m.seconds) : "") + " · " + new Date(x.created_at).toLocaleDateString() + "</small></div>" +
+        (m.artist && x.mode === "audio_music" ? '<p class="as-sung">Sung by <strong>' + esc(m.artist) + "</strong>" + (m.original ? ' \u00b7 <a href="' + esc(absUrl(m.original)) + '" target="_blank" rel="noopener">original singer</a>' : "") + (m.artist_vocal ? ' \u00b7 <a href="' + esc(absUrl(m.artist_vocal)) + '" target="_blank" rel="noopener">vocal only</a>' : "") + "</p>" : "") +
         (stems ? '<div class="as-stems">' + stems + "</div>" : '<audio controls preload="none" src="' + esc(url) + '"></audio>') +
         '<div class="as-acts">' + (m.wav_cd ? '<a class="btn btn-secondary btn-sm" href="' + esc(absUrl(m.wav)) + '" download title="Lossless master: 24-bit, 48 kHz">WAV 24-bit · 48 kHz</a><a class="btn btn-secondary btn-sm" href="' + esc(absUrl(m.wav_cd)) + '" download title="CD standard: 16-bit, 44.1 kHz">WAV 16-bit · 44.1 kHz</a>'
         : m.wav ? '<a class="btn btn-secondary btn-sm" href="' + esc(absUrl(m.wav)) + '" download>Mastered WAV</a>' : "") + (m.zip ? '<a class="btn btn-primary btn-sm" href="' + esc(absUrl(m.zip)) + '" download>All stems (WAV zip)</a>' : '<a class="btn btn-primary btn-sm" href="' + esc(url) + '" download>Download MP3</a>') +
-        (x.prompt && x.mode !== "audio_stems" && x.mode !== "audio_voiceover" ? '<button type="button" class="btn btn-secondary btn-sm" data-reuse="1">Use again</button>' : "") +
-        '<button type="button" class="btn btn-secondary btn-sm" data-del="1">Delete</button></div>' + videoBtns(x) + "</article>";
+        (x.prompt && x.mode !== "audio_stems" && x.mode !== "audio_voiceover" && x.mode !== "audio_artist" ? '<button type="button" class="btn btn-secondary btn-sm" data-reuse="1">Use again</button>' : "") +
+        (canArtist(x) ? '<button type="button" class="btn btn-secondary btn-sm" data-art="1" title="Keep this singer: use the voice again in new songs">Save voice as artist</button>' : "") +
+        '<button type="button" class="btn btn-secondary btn-sm" data-del="1">Delete</button><span class="as-mk-st as-art-st" aria-live="polite"></span></div>' + (x.mode === "audio_artist" ? "" : videoBtns(x)) + "</article>";
     }).join("");
     list._rows = rows;
   }
@@ -375,6 +463,13 @@
   // Music video: the vocals become a dry acapella track (+ the instrumental), then the Music Video Creator opens with it.
   // Narration video: the audio becomes a track and opens in the Music Video Creator with every scene as B-roll (no lip sync).
   // Lip sync video: short audio opens straight in Lip Sync; longer audio becomes a track you pick a piece of.
+  function canArtist(x) {
+    var m = x.meta || {};
+    if (x.mode === "audio_artist" || x.mode === "audio_sfx") return false;
+    if (x.mode === "audio_music") return !!(m.params && m.params.lyrics) || !!m.artist || !m.params;
+    if (x.mode === "audio_stems") return !!(m.stems && m.stems.vocals);
+    return true;
+  }
   function videoBtns(x) {
     var s = (x.meta || {}).stems || {}, out = [];
     if (x.mode === "audio_stems" && !s.vocals) return "";
@@ -475,6 +570,7 @@
           sv = alt ? alt.value : "";
         }
         $("asStyle").value = sv; styleUI();
+        $("asArtist").value = pr.artist && (st.artists || []).some(function (a) { return a.id === pr.artist; }) ? pr.artist : "";
         if (pr.style_scale != null) { $("asStyleStr").value = pr.style_scale; $("asStyleStrOut").textContent = (+pr.style_scale).toFixed(2); }
       }
     }
@@ -509,6 +605,7 @@
     var art = e.target.closest(".as-item"); if (!art) return;
     var row = (this._rows || []).filter(function (x) { return x.id === art.getAttribute("data-id"); })[0]; if (!row) return;
     if (e.target.closest("[data-ren]")) { startRename(row, art); return; }
+    if (e.target.closest("[data-art]")) { saveArtistFrom(row, art); return; }
     var mk = e.target.closest("[data-mk]"); if (mk) { makeVideo(row, mk.getAttribute("data-mk"), art); return; }
     if (e.target.closest("[data-reuse]")) {
       st.tool = row.mode.replace("audio_", ""); if (row.meta && row.meta.model && CAT[st.tool][row.meta.model]) st.model[st.tool] = row.meta.model;

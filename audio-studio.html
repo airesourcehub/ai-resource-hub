@@ -21,7 +21,7 @@
 <meta name="description" content="Make songs, sound effects, voiceovers and stems on your GPU: ACE-Step, MiniMax Music 3, Stable Audio, Chatterbox, Kokoro and RoFormer stem splitting." />
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/video.css" />
-<link rel="stylesheet" href="css/audio-studio.css?v=20261217b" />
+<link rel="stylesheet" href="css/audio-studio.css?v=20261226a" />
 <link rel="stylesheet" href="css/voice.css?v=20261206b" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
@@ -80,6 +80,9 @@
           <select id="asStyle"><option value="">None: the plain model</option></select>
           <div class="as-style-str" id="asStyleStrWrap" hidden><label for="asStyleStr">Style strength <output id="asStyleStrOut">1.00</output></label><input type="range" id="asStyleStr" min="0.3" max="1.3" step="0.05" value="1" /></div>
           <small class="as-hint">Make or update a style on the <a href="train-lora.html#music-styles">Train LoRA page</a>.</small></div>
+        <div data-for="music" class="field" id="asArtistField" hidden><label for="asArtist">Sung by</label>
+          <select id="asArtist"><option value="">The model's own singer</option></select>
+          <small class="as-hint" id="asArtistHint">Your saved artists. The song is made as usual, then the vocal is re-sung in this voice and mixed back over the beat (adds 1–2 minutes). Needs lyrics.</small></div>
         <div data-for="music" data-model="ace15 aceflash" class="field"><label for="asLang">Vocal language</label><select id="asLang"></select></div>
 
         <div data-for="sfx" class="field"><label for="asNegative">Avoid <small>(optional)</small></label>
@@ -123,6 +126,19 @@
   <section class="vs-stage">
     <header class="vs-stage-head"><div><h1 class="vs-title" id="asTitleH">AI Music</h1><p id="asLead"></p></div></header>
     <div class="blend-progress" id="asProgress" style="display:none;"><div class="blend-progress-bar"><span id="asProgressFill"></span></div><p class="blend-progress-label" id="asProgressLabel"></p></div>
+    <div class="as-voices as-artists" id="asArtists" hidden>
+      <div class="as-art-head"><h2>Your artists</h2><button type="button" class="btn btn-secondary btn-sm" id="asArtNewBtn">+ New artist from a recording</button></div>
+      <p class="as-hint">A saved singing voice you can use over and over: pick it under <strong>Sung by</strong> to make a song in that voice, or have the artist talk. Save one from any song below with <strong>Save voice as artist</strong>.</p>
+      <div class="as-art-new" id="asArtNew" hidden>
+        <label class="vs-drop" data-kind="audio"><input accept="audio/*,video/*" id="asArtFile" type="file"/><span class="vs-drop-ui"><span class="vs-drop-txt"><strong>Add a vocal or a song</strong><small>at least 10 seconds of clear singing; mp3, wav, m4a or a video</small></span></span><span class="vs-drop-file" aria-live="polite"></span></label>
+        <input type="text" id="asArtName" maxlength="60" placeholder="Artist name, e.g. Nova" />
+        <input type="text" id="asArtStyle" maxlength="200" placeholder="Their usual sound (optional), e.g. smooth R&amp;B, airy falsetto" />
+        <label><input type="checkbox" id="asArtIsSong" checked /> It has a beat under the vocal (pull the vocal out)</label>
+        <label><input type="checkbox" id="asArtConsent" /> This is my voice, or I have the singer's permission to clone and use it</label>
+        <div class="output-actions"><button type="button" class="btn btn-primary btn-sm" id="asArtSave">Save artist</button><span class="as-mk-st" id="asArtSt" aria-live="polite"></span></div>
+      </div>
+      <div class="as-vlist" id="asArtList"></div>
+    </div>
     <div class="as-voices" id="asVoices" hidden>
       <h2>Your voices</h2>
       <div class="as-vlist" id="asVList"></div>
@@ -139,7 +155,7 @@
       <div class="as-pron-list" id="asPrList"></div>
     </div>
     <div class="as-library">
-      <div class="as-lib-head"><h2>Your audio</h2><div class="as-filter" role="tablist" aria-label="Filter"><button type="button" data-f="" class="is-on">All</button><button type="button" data-f="audio_music">Music</button><button type="button" data-f="audio_sfx">Sound FX</button><button type="button" data-f="audio_voice">Voice</button><button type="button" data-f="audio_voiceover">Voice Over</button><button type="button" data-f="audio_stems">Stems</button></div></div>
+      <div class="as-lib-head"><h2>Your audio</h2><div class="as-filter" role="tablist" aria-label="Filter"><button type="button" data-f="" class="is-on">All</button><button type="button" data-f="audio_music">Music</button><button type="button" data-f="audio_sfx">Sound FX</button><button type="button" data-f="audio_voice">Voice</button><button type="button" data-f="audio_voiceover">Voice Over</button><button type="button" data-f="audio_stems">Stems</button><button type="button" data-f="audio_artist">Artists</button></div></div>
       <div class="as-list" id="asList"><p class="as-empty">Nothing here yet. Your songs, sounds, voiceovers and stems will show up here.</p></div>
     </div>
   </section>
@@ -171,8 +187,8 @@
 <script src="js/auth-nav.js"></script>
 <script src="js/render-status.js"></script>
 <script src="js/cloudinary-config.js"></script>
-<script src="js/voices.js?v=20261206a"></script>
-<script src="js/audio-studio.js?v=20261218b"></script>
+<script src="js/voices.js?v=20261226a"></script>
+<script src="js/audio-studio.js?v=20261226a"></script>
 <script src="js/file-thumb.js"></script>
 <script src="js/voice-type.js?v=20261215a" defer></script>
 <script src="js/page-jump.js?v=20261218c" defer></script>

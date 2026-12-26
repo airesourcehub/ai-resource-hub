@@ -32,7 +32,7 @@
 
   async function list(client, user) {
     if (!client || !user) return [];
-    var r = await client.from("voices").select("id,name,handle,sample_url,model,language,emotion,preview_url,created_at").eq("user_id", user.id).order("name");
+    var r = await client.from("voices").select("id,name,handle,sample_url,model,language,emotion,preview_url,created_at,sings,vocal_url,style,f0_hz").eq("user_id", user.id).order("name");
     return r.data || [];
   }
 
