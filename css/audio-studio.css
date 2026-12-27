@@ -123,3 +123,32 @@
 .as-meter i { display: block; height: 100%; width: 0; background: var(--color-accent); transition: width .08s linear; }
 .as-meter[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .as-meter i { transition: none; } }
+
+/* several models at once: check marks on the music model cards */
+.as-check { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 6px; border: 1.5px solid var(--color-border); border-radius: 4px; vertical-align: -2px; }
+.as-model.is-on .as-check { background: var(--mc, var(--color-accent)); border-color: var(--mc, var(--color-accent)); }
+.as-model.is-on .as-check::after { content: ""; width: 4px; height: 8px; border: solid #0b0b0b; border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+#asModelsHint { display: block; margin-top: 6px; }
+#asModelsHint[hidden] { display: none; }
+
+/* results: cover art on the left of every item */
+.as-item.has-cov { grid-template-columns: 84px minmax(0, 1fr); column-gap: 14px; align-items: start; }
+.as-item.has-cov > * { grid-column: 2; }
+.as-item.has-cov > .as-cov { grid-column: 1; grid-row: 1 / span 4; }
+.as-cov { width: 84px; height: 84px; border-radius: 10px; object-fit: cover; display: block; background: var(--color-bg); }
+.as-cov-plain { display: grid; place-items: center; color: var(--mc, var(--color-text-muted));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--mc, #888) 28%, transparent), color-mix(in srgb, var(--mc, #888) 6%, transparent)); }
+/* a song that's still being made: moving bars in its model's colour */
+.as-cov-live { display: grid; place-items: center; background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--mc, #888) 35%, transparent), color-mix(in srgb, var(--mc, #888) 8%, transparent)); }
+.as-viz { display: flex; align-items: flex-end; gap: 3px; height: 40px; }
+.as-viz i { width: 4px; height: 100%; border-radius: 2px; background: var(--mc, var(--color-accent)); transform-origin: bottom; animation: as-viz 1s ease-in-out infinite; }
+.as-viz i:nth-child(2) { animation-delay: -.7s; } .as-viz i:nth-child(3) { animation-delay: -.3s; } .as-viz i:nth-child(4) { animation-delay: -.9s; }
+.as-viz i:nth-child(5) { animation-delay: -.5s; } .as-viz i:nth-child(6) { animation-delay: -.1s; } .as-viz i:nth-child(7) { animation-delay: -.6s; } .as-viz i:nth-child(8) { animation-delay: -.4s; }
+@keyframes as-viz { 0%, 100% { transform: scaleY(.2); } 50% { transform: scaleY(1); } }
+.as-cov-x { font-size: 1.6rem; font-weight: 700; color: #f87171; }
+.as-pending .as-title { opacity: .9; }
+.as-pbar { height: 4px; border-radius: 999px; background: var(--color-border); overflow: hidden; }
+.as-pbar span { display: block; height: 100%; background: var(--mc, var(--color-accent)); transition: width .6s ease; }
+.as-pending.is-failed { border-color: #f8717155; }
+@media (max-width: 600px) { .as-item.has-cov { grid-template-columns: 56px minmax(0, 1fr); } .as-cov { width: 56px; height: 56px; } }
+@media (prefers-reduced-motion: reduce) { .as-viz i { animation: none; transform: scaleY(.6); } .as-pbar span { transition: none; } }

@@ -11,9 +11,9 @@
 
   // Fallback catalog (the server's /audio-models replaces it when reachable).
   var CAT = {
-    music: { ace15: { label: "ACE-Step 1.5 XL Turbo", max_seconds: 240, note: "Fast. Set BPM, key and time signature." },
-             minimax3: { label: "MiniMax Music 3", max_seconds: 240, note: "Rich, detailed songs. Length is a maximum: it may end sooner." },
-             aceflash: { label: "ACE Music V1 Flash", max_seconds: 600, note: "Best vocals. Aims for your length (up to 10 min); can end a bit early." } },
+    music: { aceflash: { label: "ACE Music V1 Flash", max_seconds: 600, note: "Best vocals. Aims for your length (up to 10 min); can end a bit early." },
+             ace15: { label: "ACE-Step 1.5 XL Turbo", max_seconds: 240, note: "Fast. Exact length; set BPM, key and time signature." },
+             minimax3: { label: "MiniMax Music 3", max_seconds: 240, note: "Rich, detailed songs. Length is a maximum: it may end sooner." } },
     sfx: { stable_audio_open: { label: "Stable Audio Open 1.0", max_seconds: 47, note: "Sound effects, foley, ambience, risers and loops up to 47 s." } },
     voice: { chatterbox_turbo: { label: "Chatterbox Turbo", note: "Fast, natural English. Clone any voice from a 10 s clip. Tags like [laugh] [sigh] work." },
              chatterbox: { label: "Chatterbox (emotion)", note: "English with an emotion slider for more dramatic reads. Clones voices." },
@@ -39,7 +39,7 @@
     stems: { h: "Stem Splitter", lead: "Pull any song apart into vocals, drums, bass and more. Download each stem or all of them as a zip." }
   };
 
-  var st = { tool: "music", model: { music: "ace15", sfx: "stable_audio_open", voice: "chatterbox_turbo", stems: "vocals" }, user: null, job: null, timer: null, fails: 0, filter: "" };
+  var st = { tool: "music", multi: ["aceflash"], pend: {}, model: { music: "aceflash", sfx: "stable_audio_open", voice: "chatterbox_turbo", stems: "vocals" }, user: null, job: null, timer: null, fails: 0, filter: "" };
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function absUrl(u) { if (!u) return u; return /^https?:\/\//i.test(u) ? u : RENDER() + (u.charAt(0) === "/" ? "" : "/") + u; }
@@ -65,15 +65,24 @@
   function mc(k) { return MODEL_COLORS[k] || ""; }
   function mcStyle(k) { return mc(k) ? ' style="--mc:' + mc(k) + '"' : ""; }
 
+  // Music: pick one or more models; each picked model makes its own version of the song.
+  function musicPicked() { var all = Object.keys(CAT.music || {}); var p = all.filter(function (k) { return st.multi.indexOf(k) >= 0; }); return p.length ? p : [all[0]]; }
+  function setMusic(list, keep) {
+    st.multi = list.slice(); st.model.music = musicPicked()[0];
+    if (!keep) try { localStorage.setItem("as.models", JSON.stringify(st.multi)); } catch (e) {}
+  }
+  try { var sm = JSON.parse(localStorage.getItem("as.models") || "null"); if (sm && sm.length) setMusic(sm, true); } catch (e) {}
   function paint() {
-    var t = st.tool, m = st.model[t], models = CAT[t] || {};
+    if (st.tool === "music") st.model.music = musicPicked()[0];
+    var t = st.tool, m = st.model[t], models = CAT[t] || {}, picked = t === "music" ? musicPicked() : [m];
     Array.prototype.forEach.call(document.querySelectorAll(".as-tabs [data-tool]"), function (b) { var on = b.getAttribute("data-tool") === t; b.classList.toggle("is-on", on); b.setAttribute("aria-selected", on ? "true" : "false"); });
     $("asModels").innerHTML = Object.keys(models).map(function (k) {
-      return '<button type="button" role="radio" class="as-model' + (k === m ? " is-on" : "") + '"' + mcStyle(k) + ' aria-checked="' + (k === m) + '" data-m="' + esc(k) + '"><strong><i class="as-dot" aria-hidden="true"></i>' + esc(models[k].label) + "</strong><span>" + esc(models[k].note || "") + "</span></button>";
+      var on = picked.indexOf(k) >= 0, multi = t === "music";
+      return '<button type="button" role="' + (multi ? "checkbox" : "radio") + '" class="as-model' + (on ? " is-on" : "") + (multi ? " as-model-multi" : "") + '"' + mcStyle(k) + ' aria-checked="' + on + '" data-m="' + esc(k) + '"><strong>' + (multi ? '<i class="as-check" aria-hidden="true"></i>' : "") + '<i class="as-dot" aria-hidden="true"></i>' + esc(models[k].label) + "</strong><span>" + esc(models[k].note || "") + "</span></button>";
     }).join("");
     Array.prototype.forEach.call(document.querySelectorAll("#asForm [data-for]"), function (el) {
       var okT = el.getAttribute("data-for").split(" ").indexOf(t) >= 0;
-      var dm = el.getAttribute("data-model"); var okM = !dm || dm.split(" ").indexOf(m) >= 0;
+      var dm = el.getAttribute("data-model"); var okM = !dm || picked.some(function (x) { return dm.split(" ").indexOf(x) >= 0; });
       el.style.display = okT && okM ? "" : "none";
     });
     var c = COPY[t];
@@ -85,15 +94,17 @@
       $("asPrompt").rows = t === "voice" ? 7 : 3;
       $("asPrompt").maxLength = t === "voice" ? 5000 : 1000;
     }
-    var sec = $("asSeconds"), max = t === "sfx" ? 47 : ((models[m] || {}).max_seconds || 240);
+    var sec = $("asSeconds"), max = t === "sfx" ? 47 : Math.max.apply(null, picked.map(function (x) { return (models[x] || {}).max_seconds || 240; }));
     sec.max = max; sec.min = t === "sfx" ? 1 : 10;
     if (+sec.value > max) sec.value = t === "sfx" ? 8 : 60;
     if (t === "sfx" && +sec.value > 47) sec.value = 8;
     $("asSecondsOut").textContent = fmt(+sec.value);
-    $("asLenHint").textContent = t !== "music" ? "" : m === "minimax3" ? "MiniMax decides where the song ends: this is the longest it can be, so it often comes out shorter."
+    $("asModelsHint").hidden = t !== "music";
+    $("asLenHint").textContent = t !== "music" ? "" : picked.length > 1 ? "Each model gets this length" + (picked.some(function (x) { return (models[x] || {}).max_seconds < +sec.value; }) ? " (up to its own limit: " + picked.filter(function (x) { return (models[x] || {}).max_seconds < +sec.value; }).map(function (x) { return models[x].label + " " + fmt(models[x].max_seconds); }).join(", ") + ")" : "") + ". MiniMax may end sooner; ACE Music can end a little early."
+      : m === "minimax3" ? "MiniMax decides where the song ends: this is the longest it can be, so it often comes out shorter."
       : m === "aceflash" ? "ACE Music aims for this length. It can end a little early, mostly when the lyrics are short for the time; ACE-Step 1.5 is exact."
       : "The song is made at exactly this length.";
-    $("asGo").textContent = { music: "Generate song", sfx: "Generate sound", voice: "Generate voice", stems: "Split song" }[t];
+    $("asGo").textContent = { music: picked.length > 1 ? "Generate " + picked.length + " songs" : "Generate song", sfx: "Generate sound", voice: "Generate voice", stems: "Split song" }[t];
     try { localStorage.setItem("airh-audio-tool", t); } catch (e) {}
   }
   document.querySelector(".as-tabs").addEventListener("click", function (e) {
@@ -102,7 +113,16 @@
     if (prev === "sfx" || st.tool === "sfx") $("asSeconds").value = st.tool === "sfx" ? 8 : 60;
     paint();
   });
-  $("asModels").addEventListener("click", function (e) { var b = e.target.closest("[data-m]"); if (!b) return; st.model[st.tool] = b.getAttribute("data-m"); paint(); });
+  $("asModels").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-m]"); if (!b) return; var k = b.getAttribute("data-m");
+    if (st.tool === "music") {
+      var cur = musicPicked(), i = cur.indexOf(k);
+      if (i >= 0) { if (cur.length === 1) return; cur.splice(i, 1); } else cur.push(k);
+      setMusic(cur);
+    } else st.model[st.tool] = k;
+    paint();
+  });
+  $("asSeconds").addEventListener("change", function () { if (st.tool === "music") paint(); });
   $("asSeconds").addEventListener("input", function () { $("asSecondsOut").textContent = fmt(+this.value); });
 
   // ---------- copy a Suno song's settings: style, lyrics, length, title (from Suno); BPM and key (from Suno's style text, or detected from the audio)
@@ -120,7 +140,7 @@
       var note = [];
       if (d.seconds) {
         var s = $("asSeconds"), max = +s.max;
-        if (d.seconds > max && st.model.music !== "aceflash" && d.seconds <= 600) { st.model.music = "aceflash"; paint(); max = +$("asSeconds").max; note.push("switched to ACE Music V1 Flash for the full " + fmt(d.seconds)); }
+        if (d.seconds > max && musicPicked().indexOf("aceflash") < 0 && d.seconds <= 600) { setMusic(musicPicked().concat(["aceflash"])); paint(); max = +$("asSeconds").max; note.push("switched to ACE Music V1 Flash for the full " + fmt(d.seconds)); }
         s.value = Math.max(+s.min, Math.min(max, d.seconds)); $("asSecondsOut").textContent = fmt(+s.value);
       }
       if (d.bpm || d.key) { musical(true); note.push("tempo/key switch turned on"); }
@@ -280,7 +300,7 @@
         if (newest) {
           var dn = newest.versions.filter(function (v) { return v.status === "done"; });
           $("asStyle").value = String(dn[dn.length - 1].v) === wv ? sid + ":latest" : want;
-          st.tool = "music"; st.model.music = "ace15"; paint();
+          st.tool = "music"; setMusic(["ace15"]); paint();
         }
       }
       styleUI();
@@ -293,7 +313,7 @@
   function gate() {
     var g = $("asGate"), f = $("asForm");
     if (!st.user) { g.innerHTML = 'Audio tools run on the hub’s GPU. <a href="auth.html">Log in</a> to use them.'; g.style.display = ""; f.style.display = "none"; return; }
-    g.style.display = "none"; f.style.display = ""; loadLibrary(); loadVoices();
+    g.style.display = "none"; f.style.display = ""; loadLibrary(); loadVoices(); pollPend();
   }
 
   // ---------- saved voices (js/voices.js)
@@ -441,6 +461,7 @@
   $("asGo").addEventListener("click", async function () {
     var t = st.tool, m = st.model[t];
     var p = ($("asPrompt").value || "").trim();
+    if (t === "music") return makeSongs(p);
     var svo = t === "voice" && m !== "kokoro" && VO ? st.voices.filter(function (x) { return x.id === $("asSaved").value; })[0] : null;
     if (svo) return voiceOver(svo, p);
     if (t !== "stems" && !p) { status(t === "voice" ? "Type what the voice should say." : "Describe what you want to hear.", "error"); $("asPrompt").focus(); return; }
@@ -495,6 +516,102 @@
       status(e.message && e.message.indexOf("HTTP") !== 0 ? e.message : "Couldn’t reach the render PC. It may be offline.", "error");
       done();
     }
+  });
+  // ---------- songs: one job per picked model; each shows up on the right at once as a live card
+  function musicForm(m, p) {
+    var fd = new FormData();
+    fd.append("tool", "music"); fd.append("model", m); fd.append("prompt", p); fd.append("title", ($("asTitle").value || "").trim());
+    fd.append("lyrics", $("asLyrics").value || ""); fd.append("seconds", Math.min(+$("asSeconds").value, ((CAT.music[m] || {}).max_seconds || 240)));
+    if ($("asMusicalOn").checked) { fd.append("musical", "1"); fd.append("bpm", $("asBpm").value); fd.append("keyscale", $("asKey").value); fd.append("timesig", $("asTime").value); } else fd.append("musical", "0");
+    fd.append("language", $("asLang").value);
+    if (m === "ace15" && $("asStyle").value) { fd.append("style", $("asStyle").value); fd.append("style_scale", $("asStyleStr").value); }
+    if ($("asArtist").value) fd.append("artist", $("asArtist").value);
+    return fd;
+  }
+  async function makeSongs(p) {
+    if (!p) { status("Describe what you want to hear.", "error"); $("asPrompt").focus(); return; }
+    if ($("asArtist").value && !($("asLyrics").value || "").trim()) { status("Add lyrics: an artist can only sing a song that has words.", "error"); $("asLyrics").focus(); return; }
+    var tok = await token();
+    if (!tok) { status("Your session expired. Please log in again.", "error"); return; }
+    var models = musicPicked(), started = 0, title = ($("asTitle").value || "").trim() || p.slice(0, 60);
+    $("asGo").disabled = true; status(models.length > 1 ? "Sending " + models.length + " songs to the GPU…" : "Sending to the GPU…");
+    for (var i = 0; i < models.length; i++) {
+      var m = models[i];
+      try {
+        var r = await fetch(RENDER() + "/audio-jobs", { method: "POST", headers: { Authorization: "Bearer " + tok }, body: musicForm(m, p) });
+        var d = await r.json().catch(function () { return {}; });
+        if (r.status === 423 || r.status === 403) throw new Error("The GPU is reserved for another user right now.");
+        if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
+        st.pend[d.job_id] = { model: m, title: title, t: Date.now(), stage: "Waiting for the GPU…", progress: 0 };
+        started++;
+      } catch (e) {
+        status((CAT.music[m] || {}).label + ": " + (e.message && e.message.indexOf("HTTP") !== 0 ? e.message : "couldn’t reach the render PC."), "error");
+      }
+    }
+    savePend(); paintPend(); pollPend();
+    $("asGo").disabled = false;
+    if (started) {
+      status(started > 1 ? started + " songs started. They're made one after another; watch them on the right." : "Song started. Watch it on the right.", "success");
+      if (window.matchMedia("(max-width: 900px)").matches) $("asList").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+  function savePend() { try { localStorage.setItem("as.pend", JSON.stringify(st.pend)); } catch (e) {} }
+  try { st.pend = JSON.parse(localStorage.getItem("as.pend") || "{}") || {}; } catch (e) { st.pend = {}; }
+  Object.keys(st.pend).forEach(function (id) { if (Date.now() - (st.pend[id].t || 0) > 6 * 3600e3) delete st.pend[id]; });
+  var BARS = '<span class="as-viz" aria-hidden="true">' + Array(9).join("<i></i>") + "</span>";
+  function pendCard(id) {
+    var x = st.pend[id], err = x.status === "error";
+    return '<article class="as-item has-cov as-pending' + (err ? " is-failed" : "") + '"' + mcStyle(x.model) + ' data-pid="' + esc(id) + '">' +
+      '<div class="as-cov as-cov-live">' + (err ? '<span class="as-cov-x" aria-hidden="true">!</span>' : BARS) + "</div>" +
+      '<div class="as-item-head"><span class="as-tag">Song</span><span class="as-tl"><strong class="as-title">' + esc(x.title) + "</strong></span><small>" +
+      '<i class="as-dot" aria-hidden="true"></i><span class="as-mname">' + esc(MODEL_NAMES[x.model] || (CAT.music[x.model] || {}).label || x.model) + "</span> · " +
+      (err ? "Failed: " + esc(x.error || "unknown error") : esc(x.stage || "Working…") + (x.progress ? " · " + Math.round(x.progress) + "%" : "")) + "</small></div>" +
+      (err ? "" : '<div class="as-pbar"><span style="width:' + Math.max(3, Math.min(100, x.progress || 0)) + '%"></span></div>') +
+      '<div class="as-acts"><button type="button" class="btn btn-secondary btn-sm" data-pcancel="1">' + (err ? "Dismiss" : "Cancel") + "</button></div></article>";
+  }
+  function paintPend() {
+    var list = $("asList"); if (!list) return;
+    Array.prototype.forEach.call(list.querySelectorAll(".as-pending"), function (el) { if (!st.pend[el.getAttribute("data-pid")]) el.remove(); });
+    var ids = Object.keys(st.pend).sort(function (a, b) { return st.pend[b].t - st.pend[a].t; });
+    if (ids.length) { var em = list.querySelector(".as-empty"); if (em) em.remove(); }
+    ids.slice().reverse().forEach(function (id) {
+      var html = pendCard(id), el = list.querySelector('[data-pid="' + id + '"]');
+      if (el) {   // update in place so the bars keep moving
+        var tmp = document.createElement("div"); tmp.innerHTML = html; var nu = tmp.firstChild;
+        el.className = nu.className; el.querySelector(".as-item-head small").innerHTML = nu.querySelector(".as-item-head small").innerHTML;
+        var pb = el.querySelector(".as-pbar span"), npb = nu.querySelector(".as-pbar span");
+        if (pb && npb) pb.style.width = npb.style.width; else if (!npb && pb) { el.innerHTML = nu.innerHTML; }
+      } else list.insertAdjacentHTML("afterbegin", html);
+    });
+  }
+  function pollPend() {
+    clearTimeout(st.ptimer);
+    if (!Object.keys(st.pend).some(function (id) { return st.pend[id].status !== "error"; })) return;
+    st.ptimer = setTimeout(async function () {
+      var tok = await token(), finished = null;
+      await Promise.all(Object.keys(st.pend).map(async function (id) {
+        var x = st.pend[id]; if (x.status === "error") return;
+        try {
+          var r = await fetch(RENDER() + "/jobs/" + id, { headers: { Authorization: "Bearer " + tok } });
+          if (r.status === 404) { x.status = "error"; x.error = "the render PC restarted and lost it. Try again."; return; }
+          var j = await r.json();
+          if (j.status === "done") { delete st.pend[id]; finished = id; return; }
+          if (j.status === "error") { x.status = "error"; x.error = j.error || "unknown error"; return; }
+          if (j.status === "cancelled") { delete st.pend[id]; return; }
+          x.stage = j.status === "queued" ? (j.queue_ahead ? "Waiting for the GPU · " + j.queue_ahead + " ahead" : "Up next") : (j.stage || "Working…");
+          x.progress = j.status === "queued" ? 0 : (j.progress || 0);
+        } catch (e) {}
+      }));
+      savePend();
+      if (finished) await loadLibrary(finished); else paintPend();
+      pollPend();
+    }, 2500);
+  }
+  $("asList").addEventListener("click", async function (e) {
+    var b = e.target.closest("[data-pcancel]"); if (!b) return;
+    var id = b.closest("[data-pid]").getAttribute("data-pid"), x = st.pend[id]; if (!x) return;
+    if (x.status !== "error") { b.disabled = true; try { await fetch(RENDER() + "/jobs/" + id + "/cancel", { method: "POST", headers: { Authorization: "Bearer " + (await token()) } }); } catch (er) {} }
+    delete st.pend[id]; savePend(); paintPend();
   });
   function poll() {
     clearTimeout(st.timer);
@@ -579,11 +696,12 @@
     if (st.filter) q = q.eq("mode", st.filter);
     var r = await q; var rows = r.data || [];
     var list = $("asList");
-    if (!rows.length) { list.innerHTML = '<p class="as-empty">Nothing here yet. Your songs, sounds, voiceovers and stems will show up here.</p>'; return; }
+    if (!rows.length) { list.innerHTML = '<p class="as-empty">Nothing here yet. Your songs, sounds, voiceovers and stems will show up here.</p>'; paintPend(); return; }
     list.innerHTML = rows.map(function (x) {
       var m = x.meta || {}, url = absUrl(x.result_url), title = m.title || (x.prompt || "").slice(0, 70) || LABEL[x.mode];
+      var cov = m.cover ? '<img class="as-cov" src="' + esc(absUrl(m.cover)) + '" alt="" loading="lazy" width="84" height="84">' : '<div class="as-cov as-cov-plain" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>';
       var stems = m.stems ? Object.keys(m.stems).map(function (k) { var u = absUrl(m.stems[k]); return '<div class="as-stem"><span>' + esc(k.replace(/_/g, " ")) + '</span><audio controls preload="none" src="' + esc(u) + '"></audio><a class="as-dl" href="' + esc(u) + '" download aria-label="Download ' + esc(k) + '">MP3</a></div>'; }).join("") : "";
-      return '<article class="as-item' + (x.id === highlight ? " is-new" : "") + '"' + mcStyle(m.model) + ' data-id="' + esc(x.id) + '"><div class="as-item-head"><span class="as-tag">' + esc(LABEL[x.mode] || "Audio") + "</span><span class=\"as-tl\"><strong class=\"as-title\">" + esc(title) + '</strong><button type="button" class="as-ren" data-ren="1" title="Rename" aria-label="Rename"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></span><small>' + (mc(m.model) ? '<i class="as-dot" aria-hidden="true"></i>' : "") + '<span class="as-mname">' + esc(MODEL_NAMES[m.model] || m.model || "") + "</span>" + (m.style ? " · " + esc(m.style) + " v" + esc(m.style_version) : "") + (m.seconds ? " · " + fmt(m.seconds) : "") + " · " + new Date(x.created_at).toLocaleDateString() + "</small></div>" +
+      return '<article class="as-item has-cov' + (x.id === highlight ? " is-new" : "") + '"' + mcStyle(m.model) + ' data-id="' + esc(x.id) + '">' + cov + '<div class="as-item-head"><span class="as-tag">' + esc(LABEL[x.mode] || "Audio") + "</span><span class=\"as-tl\"><strong class=\"as-title\">" + esc(title) + '</strong><button type="button" class="as-ren" data-ren="1" title="Rename" aria-label="Rename"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></span><small>' + (mc(m.model) ? '<i class="as-dot" aria-hidden="true"></i>' : "") + '<span class="as-mname">' + esc(MODEL_NAMES[m.model] || m.model || "") + "</span>" + (m.style ? " · " + esc(m.style) + " v" + esc(m.style_version) : "") + (m.seconds ? " · " + fmt(m.seconds) : "") + " · " + new Date(x.created_at).toLocaleDateString() + "</small></div>" +
         (m.artist && x.mode === "audio_music" ? '<p class="as-sung">Sung by <strong>' + esc(m.artist) + "</strong>" + (m.original ? ' \u00b7 <a href="' + esc(absUrl(m.original)) + '" target="_blank" rel="noopener">original singer</a>' : "") + (m.artist_vocal ? ' \u00b7 <a href="' + esc(absUrl(m.artist_vocal)) + '" target="_blank" rel="noopener">vocal only</a>' : "") + "</p>" : "") +
         (stems ? '<div class="as-stems">' + stems + "</div>" : '<audio controls preload="none" src="' + esc(url) + '"></audio>') +
         '<div class="as-acts">' + (m.wav_cd ? '<a class="btn btn-secondary btn-sm" href="' + esc(absUrl(m.wav)) + '" download title="Lossless master: 24-bit, 48 kHz">WAV 24-bit · 48 kHz</a><a class="btn btn-secondary btn-sm" href="' + esc(absUrl(m.wav_cd)) + '" download title="CD standard: 16-bit, 44.1 kHz">WAV 16-bit · 44.1 kHz</a>'
@@ -593,6 +711,7 @@
         '<button type="button" class="btn btn-secondary btn-sm" data-del="1">Delete</button><span class="as-mk-st as-art-st" aria-live="polite"></span></div>' + (x.mode === "audio_artist" ? "" : videoBtns(x)) + "</article>";
     }).join("");
     list._rows = rows;
+    paintPend();
   }
   // ------------------------------------------------------------- make a video from this audio
   // Music video: the vocals become a dry acapella track (+ the instrumental), then the Music Video Creator opens with it.
@@ -743,7 +862,7 @@
     if (e.target.closest("[data-art]")) { saveArtistFrom(row, art); return; }
     var mk = e.target.closest("[data-mk]"); if (mk) { makeVideo(row, mk.getAttribute("data-mk"), art); return; }
     if (e.target.closest("[data-reuse]")) {
-      st.tool = row.mode.replace("audio_", ""); if (row.meta && row.meta.model && CAT[st.tool][row.meta.model]) st.model[st.tool] = row.meta.model;
+      st.tool = row.mode.replace("audio_", ""); if (row.meta && row.meta.model && CAT[st.tool][row.meta.model]) { st.model[st.tool] = row.meta.model; if (st.tool === "music") setMusic([row.meta.model]); }
       paint(); $("asPrompt").value = row.prompt || "";
       reuseSettings(row);
       $("asPrompt").focus(); window.scrollTo({ top: 0, behavior: "smooth" });
