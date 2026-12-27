@@ -131,7 +131,7 @@
       if (d.bpm) bits.push(d.bpm + " BPM from the style");
       if (d.key) bits.push(esc(d.key) + " from the style");
       say("Copied: " + bits.join(" · ") + (note.length ? ". " + esc(note.join("; ")) : "") + "." +
-        (d.needs_file ? " Now drop the song's MP3 or WAV below to get its BPM and key." : ""), "ok");
+        (d.needs_file ? " For the BPM and key: press <strong>1. Open the song</strong>, play it, then <strong>2. Listen</strong>." : ""), "ok");
     } catch (er) { say(esc(er.message || "Couldn't read that song."), "error"); }
     b.disabled = false;
   }
@@ -166,6 +166,66 @@
     } catch (er) { say(esc(er.message || "Couldn't measure that song."), "error"); }
     drop.classList.remove("is-busy"); $("asSunoFile").value = "";
   }
+  // BPM + key by listening: the hub records ~30 s of the Suno tab's own playback (the user shares that tab's audio),
+  // then measures it like a dropped file. Suno's links can't be downloaded, but the tab can be heard.
+  function sunoSay(t, k) { var el = $("asSunoSt"); el.innerHTML = t || ""; el.className = "as-hint as-suno-st" + (k ? " is-" + k : ""); }
+  $("asSunoOpen").addEventListener("click", function () {
+    var url = ($("asSunoUrl").value || "").trim();
+    if (!/suno\.(com|ai)\//i.test(url)) { sunoSay("Paste the Suno song link above first.", "error"); $("asSunoUrl").focus(); return; }
+    var w = window.open(url, "airhSuno", "width=1000,height=760");
+    if (!w) { sunoSay("Your browser blocked the window. Allow pop-ups for airesourcehub.vip, or open the song in a new tab.", "error"); return; }
+    sunoSay("Press <strong>play</strong> on the Suno window, then come back and press <strong>2. Listen</strong>.", "ok");
+  });
+  var listening = null;
+  $("asSunoRec").addEventListener("click", async function () {
+    if (listening) { listening(); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || !window.MediaRecorder) { sunoSay("This browser can't share tab audio. Use Chrome or Edge on a computer, or drop the song file below.", "error"); return; }
+    var stream;
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+        preferCurrentTab: false, selfBrowserSurface: "exclude", surfaceSwitching: "include", systemAudio: "exclude", monitorTypeSurfaces: "exclude" });
+    } catch (e) { sunoSay("Listening was cancelled. Press <strong>2. Listen</strong> and pick the Suno tab.", "error"); return; }
+    var at = stream.getAudioTracks();
+    if (!at.length) { stream.getTracks().forEach(function (t) { t.stop(); }); sunoSay("No sound was shared. Press Listen again, pick the <strong>Suno tab</strong> and turn on <strong>Also share tab audio</strong>.", "error"); return; }
+    var btn = $("asSunoRec"), meter = $("asSunoMeter"), lvl = $("asSunoLvl");
+    var as = new MediaStream(at), ctx = new (window.AudioContext || window.webkitAudioContext)(), an = ctx.createAnalyser();
+    an.fftSize = 2048; ctx.createMediaStreamSource(as).connect(an);
+    var mt = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "";
+    var rec = new MediaRecorder(as, mt ? { mimeType: mt, audioBitsPerSecond: 192000 } : undefined), chunks = [];
+    rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+    var NEED = 30, WAIT = 60, buf = new Float32Array(an.fftSize), heard = 0, waited = 0, last = performance.now(), done = false, raf;
+    function finish(ok, msg) {
+      if (done) return; done = true; listening = null; cancelAnimationFrame(raf);
+      btn.textContent = "2. Listen"; meter.hidden = true;
+      var after = function () {
+        stream.getTracks().forEach(function (t) { t.stop(); }); try { ctx.close(); } catch (e) {}
+        if (!ok) { sunoSay(msg, "error"); return; }
+        var blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
+        sunoDetect(new File([blob], "suno-listen.webm", { type: "audio/webm" }));
+      };
+      if (rec.state !== "inactive") { rec.onstop = after; rec.stop(); } else after();
+    }
+    listening = function () { finish(heard >= 12, heard >= 12 ? "" : "Stopped before the hub heard enough of the song (it needs about 30 seconds)."); };
+    at[0].addEventListener("ended", function () { listening && listening(); });
+    btn.textContent = "Stop"; meter.hidden = false;
+    sunoSay("Waiting for sound… press <strong>play</strong> on Suno.");
+    (function tick() {
+      var now = performance.now(), dt = (now - last) / 1000; last = now;
+      an.getFloatTimeDomainData(buf); var s = 0; for (var i = 0; i < buf.length; i++) s += buf[i] * buf[i];
+      var rms = Math.sqrt(s / buf.length); lvl.style.width = Math.min(100, rms * 400) + "%";
+      if (rms > 0.01) {
+        if (rec.state === "inactive") rec.start(1000);
+        if (rec.state === "paused") rec.resume();
+        heard += dt;
+        sunoSay("Listening… " + Math.min(NEED, Math.round(heard)) + " of " + NEED + " seconds. Keep the song playing.");
+      } else if (rec.state === "inactive") {
+        waited += dt;
+        if (waited > WAIT) return finish(false, "No sound came from that tab. Press play on Suno, then press Listen again.");
+      }
+      if (heard >= NEED) return finish(true);
+      raf = requestAnimationFrame(tick);
+    })();
+  });
   $("asSunoFile").addEventListener("change", function () { sunoDetect(this.files[0]); });
   ["dragenter", "dragover"].forEach(function (ev) { $("asSunoDrop").addEventListener(ev, function (e) { e.preventDefault(); this.classList.add("is-over"); }); });
   ["dragleave", "drop"].forEach(function (ev) { $("asSunoDrop").addEventListener(ev, function (e) { e.preventDefault(); this.classList.remove("is-over"); }); });

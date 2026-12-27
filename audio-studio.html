@@ -21,7 +21,7 @@
 <meta name="description" content="Make songs, sound effects, voiceovers and stems on your GPU: ACE-Step, MiniMax Music 3, Stable Audio, Chatterbox, Kokoro and RoFormer stem splitting." />
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/video.css" />
-<link rel="stylesheet" href="css/audio-studio.css?v=20261227e" />
+<link rel="stylesheet" href="css/audio-studio.css?v=20261227f" />
 <link rel="stylesheet" href="css/voice.css?v=20261206b" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
@@ -63,8 +63,13 @@
 
         <div data-for="music" class="field as-suno"><label for="asSunoUrl">Copy a Suno song's settings <small>(optional)</small></label>
           <div class="as-suno-row"><input type="url" id="asSunoUrl" inputmode="url" placeholder="https://suno.com/song/…" /><button type="button" class="btn btn-secondary btn-sm" id="asSunoGo">Import</button></div>
-          <label class="as-suno-drop" id="asSunoDrop"><input type="file" id="asSunoFile" accept="audio/*,.mp3,.wav,.m4a,.flac" /><span><strong>BPM and key:</strong> drop the song's MP3 or WAV here, or click to pick it <small>(Download it from Suno first: ⋯ → Download)</small></span></label>
-          <small class="as-hint as-suno-st" id="asSunoSt" aria-live="polite">The link fills in the style, lyrics, length and name (the song has to be public). Suno locks its audio, so the BPM and key are measured from the file.</small></div>
+          <div class="as-suno-listen">
+            <p class="as-suno-listen-t"><strong>BPM and key:</strong> let the hub listen to the song</p>
+            <div class="as-suno-listen-b"><button type="button" class="btn btn-secondary btn-sm" id="asSunoOpen">1. Open the song</button><button type="button" class="btn btn-secondary btn-sm" id="asSunoRec">2. Listen</button></div>
+            <div class="as-meter" id="asSunoMeter" hidden><i id="asSunoLvl"></i></div>
+          </div>
+          <label class="as-suno-drop" id="asSunoDrop"><input type="file" id="asSunoFile" accept="audio/*,.mp3,.wav,.m4a,.flac" /><span><strong>Or</strong> drop the song's MP3 or WAV here, or click to pick it</span></label>
+          <small class="as-hint as-suno-st" id="asSunoSt" aria-live="polite">The link fills in the style, lyrics, length and name (the song has to be public). For the BPM and key, open the song, press play on Suno, then press Listen and pick the Suno tab with &ldquo;Also share tab audio&rdquo; on.</small></div>
 
         <div data-for="music sfx voice" class="field"><label for="asPrompt" id="asPromptLabel">Style</label>
           <textarea id="asPrompt" rows="3"></textarea><small class="as-hint" id="asPromptHint"></small></div>
@@ -196,7 +201,7 @@
 <script src="js/render-status.js"></script>
 <script src="js/cloudinary-config.js"></script>
 <script src="js/voices.js?v=20261226a"></script>
-<script src="js/audio-studio.js?v=20261227d"></script>
+<script src="js/audio-studio.js?v=20261227f"></script>
 <script src="js/file-thumb.js"></script>
 <script src="js/voice-type.js?v=20261215a" defer></script>
 <script src="js/page-jump.js?v=20261218c" defer></script>
