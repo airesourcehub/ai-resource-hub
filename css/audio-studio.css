@@ -154,3 +154,14 @@
 @media (prefers-reduced-motion: reduce) { .as-viz i { animation: none; transform: scaleY(.6); } .as-pbar span { transition: none; } }
 
 .as-lib-head { scroll-margin-top: 80px; }
+
+/* Delete is red so it never gets mistaken for Download */
+.as-item .btn.as-del { color: #fff; background: #dc2626; border-color: #dc2626; }
+.as-item .btn.as-del:hover { background: #b91c1c; border-color: #b91c1c; }
+.as-item .btn.as-del:focus-visible { outline: 2px solid #fca5a5; outline-offset: 2px; }
+
+/* Optimize prompt */
+.as-opt { margin-bottom: 10px; }
+.as-opt-used { font-size: 0.82rem; color: var(--color-text-muted); }
+.as-opt-used summary { cursor: pointer; color: var(--color-text); font-weight: 600; width: fit-content; }
+.as-opt-used p { margin: 6px 0 0; padding: 10px 12px; border-left: 3px solid var(--mc, var(--color-accent)); background: var(--color-bg); border-radius: 0 8px 8px 0; line-height: 1.5; max-height: 260px; overflow: auto; }

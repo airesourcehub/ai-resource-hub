@@ -67,11 +67,11 @@
 
   // Music: pick one or more models; each picked model makes its own version of the song.
   function musicPicked() { var all = Object.keys(CAT.music || {}); var p = all.filter(function (k) { return st.multi.indexOf(k) >= 0; }); return p.length ? p : [all[0]]; }
-  function setMusic(list, keep) {
+  function setMusic(list) {
     st.multi = list.slice(); st.model.music = musicPicked()[0];
-    if (!keep) try { localStorage.setItem("as.models", JSON.stringify(st.multi)); } catch (e) {}
   }
-  try { var sm = JSON.parse(localStorage.getItem("as.models") || "null"); if (sm && sm.length) setMusic(sm, true); } catch (e) {}
+  // Every visit starts with ACE Music V1 Flash alone; ticking more models lasts only until you leave the page.
+  try { localStorage.removeItem("as.models"); } catch (e) {}
   function paint() {
     if (st.tool === "music") st.model.music = musicPicked()[0];
     var t = st.tool, m = st.model[t], models = CAT[t] || {}, picked = t === "music" ? musicPicked() : [m];
@@ -163,6 +163,13 @@
     if (!keep) try { localStorage.setItem("as.musical", c.checked ? "1" : "0"); } catch (e) {}
   }
   $("asMusicalOn").addEventListener("change", function () { musical(); });
+  // Optimize prompt: off by default on every visit
+  function optHint() {
+    $("asOptHint").textContent = $("asOptOn").checked
+      ? "On: before each song, the hub rewrites your Style text into the format that model follows best (adds 10 to 35 seconds). The rewrite shows on the result."
+      : "Off: your Style text goes to each model exactly as written.";
+  }
+  $("asOptOn").addEventListener("change", optHint); optHint();
   try { musical(localStorage.getItem("as.musical") === "1", true); } catch (e) { musical(false, true); }
   // BPM + key from the song file (Suno locks its audio, so a link alone can't be measured)
   async function sunoDetect(file) {
@@ -524,6 +531,7 @@
     fd.append("lyrics", $("asLyrics").value || ""); fd.append("seconds", Math.min(+$("asSeconds").value, ((CAT.music[m] || {}).max_seconds || 240)));
     if ($("asMusicalOn").checked) { fd.append("musical", "1"); fd.append("bpm", $("asBpm").value); fd.append("keyscale", $("asKey").value); fd.append("timesig", $("asTime").value); } else fd.append("musical", "0");
     fd.append("language", $("asLang").value);
+    if ($("asOptOn").checked) fd.append("optimize", "1");
     if (m === "ace15" && $("asStyle").value) { fd.append("style", $("asStyle").value); fd.append("style_scale", $("asStyleStr").value); }
     if ($("asArtist").value) fd.append("artist", $("asArtist").value);
     return fd;
@@ -705,11 +713,13 @@
       return '<article class="as-item has-cov' + (x.id === highlight ? " is-new" : "") + '"' + mcStyle(m.model) + ' data-id="' + esc(x.id) + '">' + cov + '<div class="as-item-head"><span class="as-tag">' + esc(LABEL[x.mode] || "Audio") + "</span><span class=\"as-tl\"><strong class=\"as-title\">" + esc(title) + '</strong><button type="button" class="as-ren" data-ren="1" title="Rename" aria-label="Rename"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></span><small>' + (mc(m.model) ? '<i class="as-dot" aria-hidden="true"></i>' : "") + '<span class="as-mname">' + esc(MODEL_NAMES[m.model] || m.model || "") + "</span>" + (m.style ? " · " + esc(m.style) + " v" + esc(m.style_version) : "") + (m.seconds ? " · " + fmt(m.seconds) : "") + " · " + new Date(x.created_at).toLocaleDateString() + "</small></div>" +
         (m.artist && x.mode === "audio_music" ? '<p class="as-sung">Sung by <strong>' + esc(m.artist) + "</strong>" + (m.original ? ' \u00b7 <a href="' + esc(absUrl(m.original)) + '" target="_blank" rel="noopener">original singer</a>' : "") + (m.artist_vocal ? ' \u00b7 <a href="' + esc(absUrl(m.artist_vocal)) + '" target="_blank" rel="noopener">vocal only</a>' : "") + "</p>" : "") +
         (stems ? '<div class="as-stems">' + stems + "</div>" : '<audio controls preload="none" src="' + esc(url) + '"></audio>') +
+        (m.optimized_prompt ? '<details class="as-opt-used"><summary>Optimized prompt</summary><p>' + esc(m.optimized_prompt).replace(/\n/g, "<br>") + "</p></details>"
+          : (m.params && m.params.optimize && m.optimized_prompt === null ? '<p class="as-opt-used as-hint">Optimize was on, but the rewrite failed, so your Style text was used as written.</p>' : "")) +
         '<div class="as-acts">' + (m.wav_cd ? '<a class="btn btn-secondary btn-sm" href="' + esc(absUrl(m.wav)) + '" download title="Lossless master: 24-bit, 48 kHz">WAV 24-bit · 48 kHz</a><a class="btn btn-secondary btn-sm" href="' + esc(absUrl(m.wav_cd)) + '" download title="CD standard: 16-bit, 44.1 kHz">WAV 16-bit · 44.1 kHz</a>'
         : m.wav ? '<a class="btn btn-secondary btn-sm" href="' + esc(absUrl(m.wav)) + '" download>Mastered WAV</a>' : "") + (m.zip ? '<a class="btn btn-primary btn-sm" href="' + esc(absUrl(m.zip)) + '" download>All stems (WAV zip)</a>' : '<a class="btn btn-primary btn-sm" href="' + esc(url) + '" download>Download MP3</a>') +
         (x.prompt && x.mode !== "audio_stems" && x.mode !== "audio_voiceover" && x.mode !== "audio_artist" ? '<button type="button" class="btn btn-secondary btn-sm" data-reuse="1">Use again</button>' : "") +
         (canArtist(x) ? '<button type="button" class="btn btn-secondary btn-sm" data-art="1" title="Keep this singer: use the voice again in new songs">Save voice as artist</button>' : "") +
-        '<button type="button" class="btn btn-secondary btn-sm" data-del="1">Delete</button><span class="as-mk-st as-art-st" aria-live="polite"></span></div>' + (x.mode === "audio_artist" ? "" : videoBtns(x)) + "</article>";
+        '<button type="button" class="btn btn-secondary btn-sm as-del" data-del="1">Delete</button><span class="as-mk-st as-art-st" aria-live="polite"></span></div>' + (x.mode === "audio_artist" ? "" : videoBtns(x)) + "</article>";
     }).join("");
     list._rows = rows;
     paintPend();
@@ -817,7 +827,7 @@
     }
     if (t === "music" || t === "sfx") {
       if (pr.seconds) { var s = $("asSeconds"); if (+s.max < pr.seconds) s.max = pr.seconds; set("asSeconds", Math.round(pr.seconds)); }
-      if (t === "music") musical(pr.musical === false ? false : !!(pr.bpm || pr.keyscale)); set("asBpm", pr.bpm); set("asKey", pr.keyscale); set("asTime", pr.timesig); set("asLang", pr.language); set("asNegative", pr.negative);
+      if (t === "music") { musical(pr.musical === false ? false : !!(pr.bpm || pr.keyscale)); $("asOptOn").checked = !!pr.optimize; optHint(); } set("asBpm", pr.bpm); set("asKey", pr.keyscale); set("asTime", pr.timesig); set("asLang", pr.language); set("asNegative", pr.negative);
       if (t === "music" && $("asStyle")) {
         var sv = pr.style || "";
         if (sv && !Array.prototype.some.call($("asStyle").options, function (o) { return o.value === sv; })) {

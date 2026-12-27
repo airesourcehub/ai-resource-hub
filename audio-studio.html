@@ -21,7 +21,7 @@
 <meta name="description" content="Make songs, sound effects, voiceovers and stems on your GPU: ACE-Step, MiniMax Music 3, Stable Audio, Chatterbox, Kokoro and RoFormer stem splitting." />
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/video.css" />
-<link rel="stylesheet" href="css/audio-studio.css?v=20261227h" />
+<link rel="stylesheet" href="css/audio-studio.css?v=20261227i" />
 <link rel="stylesheet" href="css/voice.css?v=20261206b" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
@@ -71,6 +71,9 @@
           <label class="as-suno-drop" id="asSunoDrop"><input type="file" id="asSunoFile" accept="audio/*,.mp3,.wav,.m4a,.flac" /><span><strong>Or</strong> drop the song's MP3 or WAV here, or click to pick it</span></label>
           <small class="as-hint as-suno-st" id="asSunoSt" aria-live="polite">The link fills in the style, lyrics, length and name (the song has to be public). For the BPM and key, open the song, press play on Suno, then press Listen and pick the Suno tab with &ldquo;Also share tab audio&rdquo; on.</small></div>
 
+        <div data-for="music" class="as-musical as-opt">
+          <label class="as-switch"><input type="checkbox" id="asOptOn" role="switch" /> <span class="as-switch-ui" aria-hidden="true"></span> <span><strong>Optimize prompt</strong><small class="as-hint" id="asOptHint">Off: your Style text goes to each model exactly as written.</small></span></label>
+        </div>
         <div data-for="music sfx voice" class="field"><label for="asPrompt" id="asPromptLabel">Style</label>
           <textarea id="asPrompt" rows="3"></textarea><small class="as-hint" id="asPromptHint"></small></div>
 
@@ -201,7 +204,7 @@
 <script src="js/render-status.js"></script>
 <script src="js/cloudinary-config.js"></script>
 <script src="js/voices.js?v=20261226a"></script>
-<script src="js/audio-studio.js?v=20261227h"></script>
+<script src="js/audio-studio.js?v=20261227i"></script>
 <script src="js/file-thumb.js"></script>
 <script src="js/voice-type.js?v=20261215a" defer></script>
 <script src="js/page-jump.js?v=20261218c" defer></script>
