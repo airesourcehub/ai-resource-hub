@@ -732,8 +732,11 @@
     if (navigator.share && matchMedia("(pointer: coarse)").matches) {
       try { await navigator.share({ title: title, text: title + " — made on AI Resource Hub", url: link }); return; } catch (er) { if (er && er.name === "AbortError") return; }
     }
-    try { await navigator.clipboard.writeText(link); } catch (er) {}
-    st2.innerHTML = 'Link copied. <a href="' + esc(link) + '" target="_blank" rel="noopener">Open it</a> · <button type="button" class="as-unshare" data-unshare="1">Stop sharing</button>';
+    var tail = ' <a href="' + esc(link) + '" target="_blank" rel="noopener">Open it</a> · <button type="button" class="as-unshare" data-unshare="1">Stop sharing</button>';
+    st2.innerHTML = "Shared." + tail;
+    var copied = await Promise.race([navigator.clipboard ? navigator.clipboard.writeText(link).then(function () { return true; }, function () { return false; }) : Promise.resolve(false),
+                                     new Promise(function (r) { setTimeout(function () { r(false); }, 1500); })]);
+    st2.innerHTML = (copied ? "Link copied." : 'Shared. Copy this link: <input class="as-share-url" readonly value="' + esc(link) + '" onclick="this.select()">') + tail;
   });
   $("asList").addEventListener("click", async function (e) {
     var b = e.target.closest("[data-unshare]"); if (!b) return;
