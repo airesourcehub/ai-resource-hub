@@ -123,6 +123,7 @@
         if (d.seconds > max && st.model.music !== "aceflash" && d.seconds <= 600) { st.model.music = "aceflash"; paint(); max = +$("asSeconds").max; note.push("switched to ACE Music V1 Flash for the full " + fmt(d.seconds)); }
         s.value = Math.max(+s.min, Math.min(max, d.seconds)); $("asSecondsOut").textContent = fmt(+s.value);
       }
+      if (d.bpm || d.key) { musical(true); note.push("tempo/key switch turned on"); }
       if (d.bpm) $("asBpm").value = d.bpm;
       if (d.key && Array.prototype.some.call($("asKey").options, function (o) { return o.value === d.key; })) $("asKey").value = d.key;
       var bits = ["<strong>" + esc(d.title || "Song") + "</strong>" + (d.creator ? " by " + esc(d.creator) : ""),
@@ -134,6 +135,15 @@
     } catch (er) { say(esc(er.message || "Couldn't read that song."), "error"); }
     b.disabled = false;
   }
+  // ---------- tempo / key / time switch: off = none of them are sent, so they can't steer the song
+  function musical(on, keep) {
+    var c = $("asMusicalOn"); if (on != null) c.checked = !!on;
+    $("asMusicalRow").hidden = !c.checked;
+    $("asMusicalHint").textContent = c.checked ? "On: the song is made at this BPM, key and time." : "Off: nothing is sent, so the model picks them from your style and lyrics.";
+    if (!keep) try { localStorage.setItem("as.musical", c.checked ? "1" : "0"); } catch (e) {}
+  }
+  $("asMusicalOn").addEventListener("change", function () { musical(); });
+  try { musical(localStorage.getItem("as.musical") === "1", true); } catch (e) { musical(false, true); }
   $("asSunoGo").addEventListener("click", sunoImport);
   $("asSunoUrl").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); sunoImport(); } });
   $("asEmo").addEventListener("input", function () { $("asEmoOut").textContent = (+this.value).toFixed(2); }); $("asEmoOut").textContent = "0.50";
@@ -351,7 +361,7 @@
     if (st.ready && ((t === "voice" && !st.ready.voice) || (t === "stems" && !st.ready.stems))) { status("This tool is still being installed on the render PC. Try again in a few minutes.", "error"); return; }
     var fd = new FormData();
     fd.append("tool", t); fd.append("model", m); fd.append("prompt", p); fd.append("title", ($("asTitle").value || "").trim());
-    if (t === "music") { fd.append("lyrics", $("asLyrics").value || ""); fd.append("seconds", $("asSeconds").value); fd.append("bpm", $("asBpm").value); fd.append("keyscale", $("asKey").value); fd.append("timesig", $("asTime").value); fd.append("language", $("asLang").value);
+    if (t === "music") { fd.append("lyrics", $("asLyrics").value || ""); fd.append("seconds", $("asSeconds").value); if ($("asMusicalOn").checked) { fd.append("musical", "1"); fd.append("bpm", $("asBpm").value); fd.append("keyscale", $("asKey").value); fd.append("timesig", $("asTime").value); } else fd.append("musical", "0"); fd.append("language", $("asLang").value);
       if (m === "ace15" && $("asStyle").value) { fd.append("style", $("asStyle").value); fd.append("style_scale", $("asStyleStr").value); }
       if ($("asArtist").value) {
         if (!($("asLyrics").value || "").trim()) { status("Add lyrics: an artist can only sing a song that has words.", "error"); $("asLyrics").focus(); return; }
@@ -601,7 +611,7 @@
     }
     if (t === "music" || t === "sfx") {
       if (pr.seconds) { var s = $("asSeconds"); if (+s.max < pr.seconds) s.max = pr.seconds; set("asSeconds", Math.round(pr.seconds)); }
-      set("asBpm", pr.bpm); set("asKey", pr.keyscale); set("asTime", pr.timesig); set("asLang", pr.language); set("asNegative", pr.negative);
+      if (t === "music") musical(pr.musical === false ? false : !!(pr.bpm || pr.keyscale)); set("asBpm", pr.bpm); set("asKey", pr.keyscale); set("asTime", pr.timesig); set("asLang", pr.language); set("asNegative", pr.negative);
       if (t === "music" && $("asStyle")) {
         var sv = pr.style || "";
         if (sv && !Array.prototype.some.call($("asStyle").options, function (o) { return o.value === sv; })) {
