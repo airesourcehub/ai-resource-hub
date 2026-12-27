@@ -189,6 +189,7 @@
       var sure = d.margin != null && d.margin < 0.03 && d.alt_key;
       say("Measured <strong>" + d.bpm + " BPM</strong> and <strong>" + esc(d.key) + "</strong>" +
         (sure ? " (close call: it could also be " + esc(d.alt_key) + ")" : "") +
+        (d.alt_bpm ? ". The tempo could also be " + d.alt_bpm + " BPM" : "") +
         ". The tempo switch is on and both are filled in. If the song feels twice as fast or slow, halve or double the BPM.", "ok");
     } catch (er) { say(esc(er.message || "Couldn't measure that song."), "error"); }
     drop.classList.remove("is-busy"); $("asSunoFile").value = "";
