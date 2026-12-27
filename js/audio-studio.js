@@ -542,7 +542,7 @@
         var d = await r.json().catch(function () { return {}; });
         if (r.status === 423 || r.status === 403) throw new Error("The GPU is reserved for another user right now.");
         if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
-        st.pend[d.job_id] = { model: m, title: title, t: Date.now(), stage: "Waiting for the GPU…", progress: 0 };
+        st.pend[d.job_id] = { model: m, title: title, t: Date.now() - i * 10, stage: "Waiting for the GPU…", progress: 0 };   // first picked model on top
         started++;
       } catch (e) {
         status((CAT.music[m] || {}).label + ": " + (e.message && e.message.indexOf("HTTP") !== 0 ? e.message : "couldn’t reach the render PC."), "error");
@@ -552,7 +552,8 @@
     $("asGo").disabled = false;
     if (started) {
       status(started > 1 ? started + " songs started. They're made one after another; watch them on the right." : "Song started. Watch it on the right.", "success");
-      if (window.matchMedia("(max-width: 900px)").matches) $("asList").scrollIntoView({ behavior: "smooth", block: "start" });
+      var hd = $("asList").previousElementSibling || $("asList");
+      hd.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
     }
   }
   function savePend() { try { localStorage.setItem("as.pend", JSON.stringify(st.pend)); } catch (e) {} }

@@ -152,3 +152,5 @@
 .as-pending.is-failed { border-color: #f8717155; }
 @media (max-width: 600px) { .as-item.has-cov { grid-template-columns: 56px minmax(0, 1fr); } .as-cov { width: 56px; height: 56px; } }
 @media (prefers-reduced-motion: reduce) { .as-viz i { animation: none; transform: scaleY(.6); } .as-pbar span { transition: none; } }
+
+.as-lib-head { scroll-margin-top: 80px; }
