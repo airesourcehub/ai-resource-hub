@@ -700,9 +700,53 @@
     Array.prototype.forEach.call(this.querySelectorAll("[data-f]"), function (x) { x.classList.toggle("is-on", x === b); });
     loadLibrary();
   });
+  var PLAY_IC = '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>';
+  var SHARE_IC = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg>';
+  // Plays: one count each time a song starts from the beginning (pausing and resuming doesn't count again).
+  $("asList").addEventListener("play", function (e) {
+    var a = e.target; if (!a || a.tagName !== "AUDIO") return;
+    var art = a.closest(".as-item[data-id]"); if (!art || a._counted && a.currentTime > 1) return;
+    a._counted = true;
+    client.rpc("song_play", { p_id: art.getAttribute("data-id") }).then(function (r) {
+      var n = art.querySelector("[data-plays]"); if (n && typeof r.data === "number") n.textContent = r.data;
+    });
+  }, true);
+  $("asList").addEventListener("ended", function (e) { if (e.target && e.target.tagName === "AUDIO") e.target._counted = false; }, true);
+  $("asList").addEventListener("click", async function (e) {
+    var d = e.target.closest("[data-desc]");
+    if (d) { var open = d.classList.toggle("is-open"); d.setAttribute("aria-expanded", open); d.title = open ? "Show less" : "Show the whole style"; return; }
+    var b = e.target.closest("[data-share]"); if (!b) return;
+    var art = b.closest(".as-item"), id = art.getAttribute("data-id"), row = ($("asList")._rows || []).find(function (r) { return r.id === id; });
+    var st2 = art.querySelector(".as-art-st"); if (!row) return;
+    var link = location.origin + "/listen?id=" + id;
+    b.disabled = true;
+    if (!(row.meta || {}).shared) {
+      var meta = Object.assign({}, row.meta || {}, { shared: true });
+      var u = await client.from("render_jobs").update({ meta: meta }).eq("id", id);
+      if (u.error) { b.disabled = false; st2.textContent = "Couldn't share it: " + u.error.message; return; }
+      row.meta = meta;
+      var small = art.querySelector(".as-item-head small"); if (small && !small.querySelector(".as-shared")) small.insertAdjacentHTML("beforeend", ' · <span class="as-shared">Shared</span>');
+    }
+    b.disabled = false;
+    var title = (row.meta && row.meta.title) || "A song";
+    if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+      try { await navigator.share({ title: title, text: title + " — made on AI Resource Hub", url: link }); return; } catch (er) { if (er && er.name === "AbortError") return; }
+    }
+    try { await navigator.clipboard.writeText(link); } catch (er) {}
+    st2.innerHTML = 'Link copied. <a href="' + esc(link) + '" target="_blank" rel="noopener">Open it</a> · <button type="button" class="as-unshare" data-unshare="1">Stop sharing</button>';
+  });
+  $("asList").addEventListener("click", async function (e) {
+    var b = e.target.closest("[data-unshare]"); if (!b) return;
+    var art = b.closest(".as-item"), id = art.getAttribute("data-id"), row = ($("asList")._rows || []).find(function (r) { return r.id === id; });
+    var meta = Object.assign({}, row.meta || {}); delete meta.shared;
+    var u = await client.from("render_jobs").update({ meta: meta }).eq("id", id);
+    if (!u.error) { row.meta = meta; var s = art.querySelector(".as-shared");
+      if (s) { var prev = s.previousSibling; if (prev && prev.nodeType === 3) prev.textContent = prev.textContent.replace(/ · $/, ""); s.remove(); }
+      art.querySelector(".as-art-st").textContent = "Not shared any more: the link stops working."; }
+  });
   async function loadLibrary(highlight) {
     if (!st.user) return;
-    var q = client.from("render_jobs").select("id,mode,prompt,status,result_url,created_at,meta").eq("user_id", st.user.id).eq("render_type", "audio").eq("status", "done").order("created_at", { ascending: false }).limit(40);
+    var q = client.from("render_jobs").select("id,mode,prompt,status,result_url,created_at,meta,plays").eq("user_id", st.user.id).eq("render_type", "audio").eq("status", "done").order("created_at", { ascending: false }).limit(40);
     if (st.filter) q = q.eq("mode", st.filter);
     var r = await q; var rows = r.data || [];
     var list = $("asList");
@@ -711,13 +755,16 @@
       var m = x.meta || {}, url = absUrl(x.result_url), title = m.title || (x.prompt || "").slice(0, 70) || LABEL[x.mode];
       var cov = m.cover ? '<img class="as-cov" src="' + esc(absUrl(m.cover)) + '" alt="" loading="lazy" width="84" height="84">' : '<div class="as-cov as-cov-plain" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>';
       var stems = m.stems ? Object.keys(m.stems).map(function (k) { var u = absUrl(m.stems[k]); return '<div class="as-stem"><span>' + esc(k.replace(/_/g, " ")) + '</span><audio controls preload="none" src="' + esc(u) + '"></audio><a class="as-dl" href="' + esc(u) + '" download aria-label="Download ' + esc(k) + '">MP3</a></div>'; }).join("") : "";
-      return '<article class="as-item has-cov' + (x.id === highlight ? " is-new" : "") + '"' + mcStyle(m.model) + ' data-id="' + esc(x.id) + '">' + cov + '<div class="as-item-head"><span class="as-tag">' + esc(LABEL[x.mode] || "Audio") + "</span><span class=\"as-tl\"><strong class=\"as-title\">" + esc(title) + '</strong><button type="button" class="as-ren" data-ren="1" title="Rename" aria-label="Rename"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></span><small>' + (mc(m.model) ? '<i class="as-dot" aria-hidden="true"></i>' : "") + '<span class="as-mname">' + esc(MODEL_NAMES[m.model] || m.model || "") + "</span>" + (m.style ? " · " + esc(m.style) + " v" + esc(m.style_version) : "") + (m.seconds ? " · " + fmt(m.seconds) : "") + " · " + new Date(x.created_at).toLocaleDateString() + "</small></div>" +
+      return '<article class="as-item has-cov' + (x.id === highlight ? " is-new" : "") + '"' + mcStyle(m.model) + ' data-id="' + esc(x.id) + '">' + cov + '<div class="as-item-head"><span class="as-tag">' + esc(LABEL[x.mode] || "Audio") + "</span><span class=\"as-tl\"><strong class=\"as-title\">" + esc(title) + '</strong><button type="button" class="as-ren" data-ren="1" title="Rename" aria-label="Rename"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></span><small>' + (mc(m.model) ? '<i class="as-dot" aria-hidden="true"></i>' : "") + '<span class="as-mname">' + esc(MODEL_NAMES[m.model] || m.model || "") + "</span>" + (m.style ? " · " + esc(m.style) + " v" + esc(m.style_version) : "") + (m.seconds ? " · " + fmt(m.seconds) : "") + " · " + new Date(x.created_at).toLocaleDateString() +
+        ' · <span class="as-plays" title="Plays">' + PLAY_IC + '<span data-plays>' + (x.plays || 0) + "</span></span>" + (m.shared ? ' · <span class="as-shared">Shared</span>' : "") + "</small>" +
+        ((x.mode === "audio_music" || x.mode === "audio_sfx") && x.prompt ? '<button type="button" class="as-desc" data-desc="1" aria-expanded="false" title="Show the whole style">' + esc(x.prompt) + "</button>" : "") + "</div>" +
         (m.artist && x.mode === "audio_music" ? '<p class="as-sung">Sung by <strong>' + esc(m.artist) + "</strong>" + (m.original ? ' \u00b7 <a href="' + esc(absUrl(m.original)) + '" target="_blank" rel="noopener">original singer</a>' : "") + (m.artist_vocal ? ' \u00b7 <a href="' + esc(absUrl(m.artist_vocal)) + '" target="_blank" rel="noopener">vocal only</a>' : "") + "</p>" : "") +
         (stems ? '<div class="as-stems">' + stems + "</div>" : '<audio controls preload="none" src="' + esc(url) + '"></audio>') +
         (m.optimized_prompt ? '<details class="as-opt-used"><summary>Optimized prompt</summary><p>' + esc(m.optimized_prompt).replace(/\n/g, "<br>") + "</p></details>"
           : (m.params && m.params.optimize && m.optimized_prompt === null ? '<p class="as-opt-used as-hint">Optimize was on, but the rewrite failed, so your Style text was used as written.</p>' : "")) +
         '<div class="as-acts">' + (m.wav_cd ? '<a class="btn btn-secondary btn-sm" href="' + esc(absUrl(m.wav)) + '" download title="Lossless master: 24-bit, 48 kHz">WAV 24-bit · 48 kHz</a><a class="btn btn-secondary btn-sm" href="' + esc(absUrl(m.wav_cd)) + '" download title="CD standard: 16-bit, 44.1 kHz">WAV 16-bit · 44.1 kHz</a>'
         : m.wav ? '<a class="btn btn-secondary btn-sm" href="' + esc(absUrl(m.wav)) + '" download>Mastered WAV</a>' : "") + (m.zip ? '<a class="btn btn-primary btn-sm" href="' + esc(absUrl(m.zip)) + '" download>All stems (WAV zip)</a>' : '<a class="btn btn-primary btn-sm" href="' + esc(url) + '" download>Download MP3</a>') +
+        (x.mode === "audio_music" || x.mode === "audio_sfx" ? '<button type="button" class="btn btn-secondary btn-sm as-share" data-share="1">' + SHARE_IC + "Share</button>" : "") +
         (x.prompt && x.mode !== "audio_stems" && x.mode !== "audio_voiceover" && x.mode !== "audio_artist" ? '<button type="button" class="btn btn-secondary btn-sm" data-reuse="1">Use again</button>' : "") +
         (canArtist(x) ? '<button type="button" class="btn btn-secondary btn-sm" data-art="1" title="Keep this singer: use the voice again in new songs">Save voice as artist</button>' : "") +
         '<button type="button" class="btn btn-secondary btn-sm as-del" data-del="1">Delete</button><span class="as-mk-st as-art-st" aria-live="polite"></span></div>' + (x.mode === "audio_artist" ? "" : videoBtns(x)) + "</article>";
