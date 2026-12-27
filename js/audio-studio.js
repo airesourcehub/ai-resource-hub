@@ -109,7 +109,7 @@
   async function sunoImport() {
     var url = ($("asSunoUrl").value || "").trim(), say = function (t, k) { var el = $("asSunoSt"); el.innerHTML = t || ""; el.className = "as-hint as-suno-st" + (k ? " is-" + k : ""); };
     if (!/suno\.(com|ai)\//i.test(url)) { say("Paste a Suno song link, like https://suno.com/song/…", "error"); $("asSunoUrl").focus(); return; }
-    var b = $("asSunoGo"); b.disabled = true; say("Reading the song from Suno and listening for its tempo and key… (about 20 seconds)");
+    var b = $("asSunoGo"); b.disabled = true; say("Reading the song from Suno…");
     try {
       var r = await fetch(RENDER() + "/suno-import?url=" + encodeURIComponent(url), { headers: { Authorization: "Bearer " + (await token()) } });
       var d = await r.json().catch(function () { return {}; });
@@ -127,11 +127,11 @@
       if (d.bpm) $("asBpm").value = d.bpm;
       if (d.key && Array.prototype.some.call($("asKey").options, function (o) { return o.value === d.key; })) $("asKey").value = d.key;
       var bits = ["<strong>" + esc(d.title || "Song") + "</strong>" + (d.creator ? " by " + esc(d.creator) : ""),
-        "length " + fmt(d.seconds || 0),
-        d.bpm ? d.bpm + " BPM" + (d.bpm_from === "detected" ? " (detected)" : "") : "BPM not found",
-        d.key ? esc(d.key) + (d.key_from === "detected" ? " (detected)" : "") : "key not found",
-        d.instrumental ? "instrumental" : (d.lyrics ? "lyrics filled in" : "no lyrics")];
-      say("Copied: " + bits.join(" · ") + (note.length ? ". " + esc(note.join("; ")) : "") + ". Check the BPM and key by ear: they're measured from the audio.", "ok");
+        "length " + fmt(d.seconds || 0), d.instrumental ? "instrumental" : (d.lyrics ? "lyrics filled in" : "no lyrics")];
+      if (d.bpm) bits.push(d.bpm + " BPM from the style");
+      if (d.key) bits.push(esc(d.key) + " from the style");
+      say("Copied: " + bits.join(" · ") + (note.length ? ". " + esc(note.join("; ")) : "") + "." +
+        (d.needs_file ? " Now drop the song's MP3 or WAV below to get its BPM and key." : ""), "ok");
     } catch (er) { say(esc(er.message || "Couldn't read that song."), "error"); }
     b.disabled = false;
   }
@@ -144,6 +144,32 @@
   }
   $("asMusicalOn").addEventListener("change", function () { musical(); });
   try { musical(localStorage.getItem("as.musical") === "1", true); } catch (e) { musical(false, true); }
+  // BPM + key from the song file (Suno locks its audio, so a link alone can't be measured)
+  async function sunoDetect(file) {
+    var say = function (t, k) { var el = $("asSunoSt"); el.innerHTML = t || ""; el.className = "as-hint as-suno-st" + (k ? " is-" + k : ""); };
+    if (!file) return;
+    if (!/^audio\//.test(file.type) && !/\.(mp3|wav|m4a|flac|ogg|aac)$/i.test(file.name)) { say("That isn't an audio file. Use the MP3 or WAV from Suno.", "error"); return; }
+    var drop = $("asSunoDrop"); drop.classList.add("is-busy");
+    say("Measuring the tempo and key of " + esc(file.name) + "… (about 15 seconds)");
+    try {
+      var fd = new FormData(); fd.append("file", file);
+      var r = await fetch(RENDER() + "/song-detect", { method: "POST", headers: { Authorization: "Bearer " + (await token()) }, body: fd });
+      var d = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
+      musical(true);
+      $("asBpm").value = d.bpm;
+      if (d.key && Array.prototype.some.call($("asKey").options, function (o) { return o.value === d.key; })) $("asKey").value = d.key;
+      var sure = d.margin != null && d.margin < 0.03 && d.alt_key;
+      say("Measured <strong>" + d.bpm + " BPM</strong> and <strong>" + esc(d.key) + "</strong>" +
+        (sure ? " (close call: it could also be " + esc(d.alt_key) + ")" : "") +
+        ". The tempo switch is on and both are filled in. If the song feels twice as fast or slow, halve or double the BPM.", "ok");
+    } catch (er) { say(esc(er.message || "Couldn't measure that song."), "error"); }
+    drop.classList.remove("is-busy"); $("asSunoFile").value = "";
+  }
+  $("asSunoFile").addEventListener("change", function () { sunoDetect(this.files[0]); });
+  ["dragenter", "dragover"].forEach(function (ev) { $("asSunoDrop").addEventListener(ev, function (e) { e.preventDefault(); this.classList.add("is-over"); }); });
+  ["dragleave", "drop"].forEach(function (ev) { $("asSunoDrop").addEventListener(ev, function (e) { e.preventDefault(); this.classList.remove("is-over"); }); });
+  $("asSunoDrop").addEventListener("drop", function (e) { sunoDetect(e.dataTransfer.files[0]); });
   $("asSunoGo").addEventListener("click", sunoImport);
   $("asSunoUrl").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); sunoImport(); } });
   $("asEmo").addEventListener("input", function () { $("asEmoOut").textContent = (+this.value).toFixed(2); }); $("asEmoOut").textContent = "0.50";
