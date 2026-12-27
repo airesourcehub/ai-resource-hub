@@ -58,11 +58,18 @@
   fill("asVoice", Object.keys(KOKORO).map(function (k) { return [k, KOKORO[k]]; }), "af_heart");
   fill("asVLang", VLANGS.map(function (k) { return [k, LANG_NAMES[k] || k]; }), "en");
 
+  // one colour per model: the model card on the left and every result it made on the right share it
+  var MODEL_COLORS = { ace15: "#38bdf8", minimax3: "#d946ef", aceflash: "#f59e0b", stable_audio_open: "#84cc16",
+    chatterbox_turbo: "#fb7185", chatterbox: "#ef4444", chatterbox_mtl: "#f97316", kokoro: "#a78bfa", voice_pipeline: "#14b8a6",
+    vocals: "#94a3b8", "4stem": "#64748b", "6stem": "#78716c", seedvc: "#2dd4bf" };
+  function mc(k) { return MODEL_COLORS[k] || ""; }
+  function mcStyle(k) { return mc(k) ? ' style="--mc:' + mc(k) + '"' : ""; }
+
   function paint() {
     var t = st.tool, m = st.model[t], models = CAT[t] || {};
     Array.prototype.forEach.call(document.querySelectorAll(".as-tabs [data-tool]"), function (b) { var on = b.getAttribute("data-tool") === t; b.classList.toggle("is-on", on); b.setAttribute("aria-selected", on ? "true" : "false"); });
     $("asModels").innerHTML = Object.keys(models).map(function (k) {
-      return '<button type="button" role="radio" class="as-model' + (k === m ? " is-on" : "") + '" aria-checked="' + (k === m) + '" data-m="' + esc(k) + '"><strong>' + esc(models[k].label) + "</strong><span>" + esc(models[k].note || "") + "</span></button>";
+      return '<button type="button" role="radio" class="as-model' + (k === m ? " is-on" : "") + '"' + mcStyle(k) + ' aria-checked="' + (k === m) + '" data-m="' + esc(k) + '"><strong><i class="as-dot" aria-hidden="true"></i>' + esc(models[k].label) + "</strong><span>" + esc(models[k].note || "") + "</span></button>";
     }).join("");
     Array.prototype.forEach.call(document.querySelectorAll("#asForm [data-for]"), function (el) {
       var okT = el.getAttribute("data-for").split(" ").indexOf(t) >= 0;
@@ -97,6 +104,38 @@
   });
   $("asModels").addEventListener("click", function (e) { var b = e.target.closest("[data-m]"); if (!b) return; st.model[st.tool] = b.getAttribute("data-m"); paint(); });
   $("asSeconds").addEventListener("input", function () { $("asSecondsOut").textContent = fmt(+this.value); });
+
+  // ---------- copy a Suno song's settings: style, lyrics, length, title (from Suno); BPM and key (from Suno's style text, or detected from the audio)
+  async function sunoImport() {
+    var url = ($("asSunoUrl").value || "").trim(), say = function (t, k) { var el = $("asSunoSt"); el.innerHTML = t || ""; el.className = "as-hint as-suno-st" + (k ? " is-" + k : ""); };
+    if (!/suno\.(com|ai)\//i.test(url)) { say("Paste a Suno song link, like https://suno.com/song/…", "error"); $("asSunoUrl").focus(); return; }
+    var b = $("asSunoGo"); b.disabled = true; say("Reading the song from Suno and listening for its tempo and key… (about 20 seconds)");
+    try {
+      var r = await fetch(RENDER() + "/suno-import?url=" + encodeURIComponent(url), { headers: { Authorization: "Bearer " + (await token()) } });
+      var d = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
+      if (d.style) $("asPrompt").value = d.style;
+      $("asLyrics").value = d.lyrics || "";
+      if (d.title) $("asTitle").value = d.title.slice(0, 80);
+      var note = [];
+      if (d.seconds) {
+        var s = $("asSeconds"), max = +s.max;
+        if (d.seconds > max && st.model.music !== "aceflash" && d.seconds <= 600) { st.model.music = "aceflash"; paint(); max = +$("asSeconds").max; note.push("switched to ACE Music V1 Flash for the full " + fmt(d.seconds)); }
+        s.value = Math.max(+s.min, Math.min(max, d.seconds)); $("asSecondsOut").textContent = fmt(+s.value);
+      }
+      if (d.bpm) $("asBpm").value = d.bpm;
+      if (d.key && Array.prototype.some.call($("asKey").options, function (o) { return o.value === d.key; })) $("asKey").value = d.key;
+      var bits = ["<strong>" + esc(d.title || "Song") + "</strong>" + (d.creator ? " by " + esc(d.creator) : ""),
+        "length " + fmt(d.seconds || 0),
+        d.bpm ? d.bpm + " BPM" + (d.bpm_from === "detected" ? " (detected)" : "") : "BPM not found",
+        d.key ? esc(d.key) + (d.key_from === "detected" ? " (detected)" : "") : "key not found",
+        d.instrumental ? "instrumental" : (d.lyrics ? "lyrics filled in" : "no lyrics")];
+      say("Copied: " + bits.join(" · ") + (note.length ? ". " + esc(note.join("; ")) : "") + ". Check the BPM and key by ear: they're measured from the audio.", "ok");
+    } catch (er) { say(esc(er.message || "Couldn't read that song."), "error"); }
+    b.disabled = false;
+  }
+  $("asSunoGo").addEventListener("click", sunoImport);
+  $("asSunoUrl").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); sunoImport(); } });
   $("asEmo").addEventListener("input", function () { $("asEmoOut").textContent = (+this.value).toFixed(2); }); $("asEmoOut").textContent = "0.50";
   $("asSpeed").addEventListener("input", function () { $("asSpeedOut").textContent = (+this.value).toFixed(2) + "×"; }); $("asSpeedOut").textContent = "1.00×";
 
@@ -448,7 +487,7 @@
     list.innerHTML = rows.map(function (x) {
       var m = x.meta || {}, url = absUrl(x.result_url), title = m.title || (x.prompt || "").slice(0, 70) || LABEL[x.mode];
       var stems = m.stems ? Object.keys(m.stems).map(function (k) { var u = absUrl(m.stems[k]); return '<div class="as-stem"><span>' + esc(k.replace(/_/g, " ")) + '</span><audio controls preload="none" src="' + esc(u) + '"></audio><a class="as-dl" href="' + esc(u) + '" download aria-label="Download ' + esc(k) + '">MP3</a></div>'; }).join("") : "";
-      return '<article class="as-item' + (x.id === highlight ? " is-new" : "") + '" data-id="' + esc(x.id) + '"><div class="as-item-head"><span class="as-tag">' + esc(LABEL[x.mode] || "Audio") + "</span><span class=\"as-tl\"><strong class=\"as-title\">" + esc(title) + '</strong><button type="button" class="as-ren" data-ren="1" title="Rename" aria-label="Rename"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></span><small>' + esc(MODEL_NAMES[m.model] || m.model || "") + (m.style ? " · " + esc(m.style) + " v" + esc(m.style_version) : "") + (m.seconds ? " · " + fmt(m.seconds) : "") + " · " + new Date(x.created_at).toLocaleDateString() + "</small></div>" +
+      return '<article class="as-item' + (x.id === highlight ? " is-new" : "") + '"' + mcStyle(m.model) + ' data-id="' + esc(x.id) + '"><div class="as-item-head"><span class="as-tag">' + esc(LABEL[x.mode] || "Audio") + "</span><span class=\"as-tl\"><strong class=\"as-title\">" + esc(title) + '</strong><button type="button" class="as-ren" data-ren="1" title="Rename" aria-label="Rename"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></span><small>' + (mc(m.model) ? '<i class="as-dot" aria-hidden="true"></i>' : "") + '<span class="as-mname">' + esc(MODEL_NAMES[m.model] || m.model || "") + "</span>" + (m.style ? " · " + esc(m.style) + " v" + esc(m.style_version) : "") + (m.seconds ? " · " + fmt(m.seconds) : "") + " · " + new Date(x.created_at).toLocaleDateString() + "</small></div>" +
         (m.artist && x.mode === "audio_music" ? '<p class="as-sung">Sung by <strong>' + esc(m.artist) + "</strong>" + (m.original ? ' \u00b7 <a href="' + esc(absUrl(m.original)) + '" target="_blank" rel="noopener">original singer</a>' : "") + (m.artist_vocal ? ' \u00b7 <a href="' + esc(absUrl(m.artist_vocal)) + '" target="_blank" rel="noopener">vocal only</a>' : "") + "</p>" : "") +
         (stems ? '<div class="as-stems">' + stems + "</div>" : '<audio controls preload="none" src="' + esc(url) + '"></audio>') +
         '<div class="as-acts">' + (m.wav_cd ? '<a class="btn btn-secondary btn-sm" href="' + esc(absUrl(m.wav)) + '" download title="Lossless master: 24-bit, 48 kHz">WAV 24-bit · 48 kHz</a><a class="btn btn-secondary btn-sm" href="' + esc(absUrl(m.wav_cd)) + '" download title="CD standard: 16-bit, 44.1 kHz">WAV 16-bit · 44.1 kHz</a>'

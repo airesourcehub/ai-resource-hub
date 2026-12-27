@@ -66,6 +66,7 @@
 .as-mk-st.is-error { color: #ff6b6b; } .as-mk-st.is-ok { color: var(--color-accent); }
 
 /* artists (saved singing voices) */
+.as-art-new[hidden] { display: none !important; }
 .as-art-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .as-art-head h2 { margin: 0; }
 .as-art-new { display: grid; gap: 10px; margin: 12px 0; padding: 14px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); }
@@ -75,3 +76,18 @@
 .as-vcard small.as-art-meta { display: block; color: var(--color-text-muted); font-size: .76rem; margin-top: 2px; }
 .as-sung { font-size: .8rem; color: var(--color-text-muted); margin: 2px 0 0; }
 .as-sung a { color: var(--color-accent); }
+
+/* model colours: the model card and every result it made share one colour (--mc) */
+.as-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--mc, var(--color-text-muted)); margin-right: 7px; vertical-align: 1px; flex: none; }
+.as-model[style] { border-left: 5px solid var(--mc); }
+.as-model[style].is-on { border-color: var(--mc); box-shadow: 0 0 0 1px var(--mc) inset; background: color-mix(in srgb, var(--mc) 13%, transparent); }
+.as-item[style] { border-left: 5px solid var(--mc); }
+.as-item[style] .as-tag { background: color-mix(in srgb, var(--mc) 18%, transparent); color: var(--mc); }
+.as-item[style] .as-mname { color: var(--mc); font-weight: 600; }
+.as-item[style].is-new { border-color: var(--mc); }
+
+/* copy a Suno song's settings */
+.as-suno-row { display: flex; gap: 8px; }
+.as-suno-row input { flex: 1; min-width: 0; }
+.as-suno-st.is-ok { color: var(--color-text); }
+.as-suno-st.is-error { color: #f87171; }

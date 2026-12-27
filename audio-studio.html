@@ -21,7 +21,7 @@
 <meta name="description" content="Make songs, sound effects, voiceovers and stems on your GPU: ACE-Step, MiniMax Music 3, Stable Audio, Chatterbox, Kokoro and RoFormer stem splitting." />
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/video.css" />
-<link rel="stylesheet" href="css/audio-studio.css?v=20261226a" />
+<link rel="stylesheet" href="css/audio-studio.css?v=20261227a" />
 <link rel="stylesheet" href="css/voice.css?v=20261206b" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
@@ -60,6 +60,10 @@
       <div class="info-banner" id="asGate" style="display:none;"></div>
       <div id="asForm" style="display:none;">
         <div class="field" id="asModelField"><span class="vs-label">Model</span><div class="as-models" id="asModels" role="radiogroup" aria-label="Model"></div></div>
+
+        <div data-for="music" class="field as-suno"><label for="asSunoUrl">Copy a Suno song's settings <small>(optional)</small></label>
+          <div class="as-suno-row"><input type="url" id="asSunoUrl" inputmode="url" placeholder="https://suno.com/song/…" /><button type="button" class="btn btn-secondary btn-sm" id="asSunoGo">Import</button></div>
+          <small class="as-hint as-suno-st" id="asSunoSt" aria-live="polite">Fills in the style, lyrics, length and name, and detects the BPM and key from the audio. The song has to be public on Suno.</small></div>
 
         <div data-for="music sfx voice" class="field"><label for="asPrompt" id="asPromptLabel">Style</label>
           <textarea id="asPrompt" rows="3"></textarea><small class="as-hint" id="asPromptHint"></small></div>
@@ -129,7 +133,7 @@
     <div class="as-voices as-artists" id="asArtists" hidden>
       <div class="as-art-head"><h2>Your artists</h2><button type="button" class="btn btn-secondary btn-sm" id="asArtNewBtn">+ New artist from a recording</button></div>
       <p class="as-hint">A saved singing voice you can use over and over: pick it under <strong>Sung by</strong> to make a song in that voice, or have the artist talk. Save one from any song below with <strong>Save voice as artist</strong>.</p>
-      <div class="as-art-new" id="asArtNew" hidden>
+      <div class="as-art-new field" id="asArtNew" hidden>
         <label class="vs-drop" data-kind="audio"><input accept="audio/*,video/*" id="asArtFile" type="file"/><span class="vs-drop-ui"><span class="vs-drop-txt"><strong>Add a vocal or a song</strong><small>at least 10 seconds of clear singing; mp3, wav, m4a or a video</small></span></span><span class="vs-drop-file" aria-live="polite"></span></label>
         <input type="text" id="asArtName" maxlength="60" placeholder="Artist name, e.g. Nova" />
         <input type="text" id="asArtStyle" maxlength="200" placeholder="Their usual sound (optional), e.g. smooth R&amp;B, airy falsetto" />
@@ -188,7 +192,7 @@
 <script src="js/render-status.js"></script>
 <script src="js/cloudinary-config.js"></script>
 <script src="js/voices.js?v=20261226a"></script>
-<script src="js/audio-studio.js?v=20261226a"></script>
+<script src="js/audio-studio.js?v=20261227a"></script>
 <script src="js/file-thumb.js"></script>
 <script src="js/voice-type.js?v=20261215a" defer></script>
 <script src="js/page-jump.js?v=20261218c" defer></script>
