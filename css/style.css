@@ -2748,3 +2748,6 @@ html[data-theme="dark"]:not([data-nav-theme]) .site-header .nav-brand .logo-mark
 .nav-auth-av:hover { transform: translateY(-1px) scale(1.05); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--color-accent) 85%, #fff), 0 0 22px -2px color-mix(in srgb, var(--color-accent) 85%, transparent); }
 .nav-auth-av:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .nav-auth-slot { gap: 10px; }
+
+/* Room between System Status (and its hover plate) and the profile picture */
+@media (min-width: 861px) { .nav-links > li.nav-plain { margin-right: 18px; } }
