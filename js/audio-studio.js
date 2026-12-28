@@ -342,13 +342,13 @@
     savedChanged();
     var plain = st.voices.filter(function (v) { return !v.sings; });
     var box = $("asVoices"); box.hidden = !on || !plain.length;
+    $("asVCount").textContent = plain.length + (plain.length === 1 ? " voice" : " voices");
     $("asVList").innerHTML = plain.map(function (v) {
-      return '<div class="as-vcard" data-vid="' + esc(v.id) + '"><div class="as-vcard-head"><strong>' + esc(v.name) + "</strong>" + (v.handle ? "<small>@" + esc(v.handle) + "</small>" : "") + "</div>" +
-        '<audio controls preload="none" src="' + esc(v.preview_url || v.sample_url) + '"></audio>' +
-        '<div class="as-vcard-acts"><button type="button" class="btn btn-primary btn-sm" data-vuse="1">Use</button>' +
+      return pcard(v, "voice", '<button type="button" class="btn btn-primary btn-sm" data-vuse="1">Use</button>' +
         '<a class="btn btn-secondary btn-sm" href="influencer.html?tab=voice">Make them talk</a>' +
-        '<button type="button" class="btn btn-secondary btn-sm" data-vren="1">Rename</button><button type="button" class="btn btn-secondary btn-sm" data-vdel="1">Delete</button></div></div>';
+        '<button type="button" class="btn btn-secondary btn-sm" data-vren="1">Rename</button><button type="button" class="btn btn-secondary btn-sm" data-vdel="1">Delete</button>');
     }).join("");
+    carousel($("asVoices"));
   }
   // ---------- artists: saved singing voices (render server: /artists, songs re-sung with Seed-VC)
   function paintArtists(on) {
@@ -359,16 +359,157 @@
     if (keep) { var hit = arts.filter(function (v) { return v.id === keep || VO.norm(v.name) === VO.norm(keep); })[0]; if (hit) $("asArtist").value = hit.id; }
     $("asArtistField").hidden = !arts.length;
     $("asArtists").hidden = !on;
-    $("asArtList").innerHTML = arts.length ? arts.map(function (v) {
+    $("asArtCount").textContent = arts.length + (arts.length === 1 ? " artist" : " artists");
+    $("asArtList").innerHTML = arts.map(function (v) {
       var g = v.f0_hz ? (v.f0_hz < 175 ? "Male voice" : "Female voice") : "";
-      return '<div class="as-vcard" data-aid="' + esc(v.id) + '"><div class="as-vcard-head"><strong>' + esc(v.name) + "</strong>" + (v.handle ? "<small>@" + esc(v.handle) + "</small>" : "") + "</div>" +
-        ((g || v.style) ? '<small class="as-art-meta">' + esc([g, v.style].filter(Boolean).join(" \u00b7 ")) + "</small>" : "") +
-        '<audio controls preload="none" src="' + esc(v.preview_url || v.vocal_url) + '"></audio>' +
-        '<div class="as-vcard-acts"><button type="button" class="btn btn-primary btn-sm" data-asing="1">Make a song</button>' +
+      return pcard(v, "artist", '<button type="button" class="btn btn-primary btn-sm" data-asing="1">Make a song</button>' +
         '<button type="button" class="btn btn-secondary btn-sm" data-atalk="1">Make them talk</button>' +
-        '<button type="button" class="btn btn-secondary btn-sm" data-vren="1">Rename</button><button type="button" class="btn btn-secondary btn-sm" data-vdel="1">Delete</button></div></div>';
-    }).join("") : '<p class="as-empty">No artists yet. Make a song, then press <strong>Save voice as artist</strong> on it, or add a recording.</p>';
+        '<button type="button" class="btn btn-secondary btn-sm" data-vren="1">Rename</button><button type="button" class="btn btn-secondary btn-sm" data-vdel="1">Delete</button>', [g, v.style].filter(Boolean).join(" \u00b7 "));
+    }).join("") + '<button type="button" class="as-vcard as-pcard as-pcard-new" data-anew="1"><span class="as-av as-av-plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><strong>New artist</strong><small>From a recording or a song</small></button>';
+    carousel($("asArtists"));
   }
+
+  // ---------- avatars: a preset bubble, or the user's own photo (stored in the avatars bucket, saved on the voice row)
+  var AV_HUES = ["#22d3ee", "#a78bfa", "#f472b6", "#34d399", "#fbbf24", "#60a5fa", "#fb7185", "#c084fc"];
+  var AV_IC = { artist: "<svg viewBox=\"0 0 24 24\" fill=\"currentColor\"><circle cx=\"12\" cy=\"8.2\" r=\"4.2\"/><path d=\"M3.8 21c.6-4.6 4-7.4 8.2-7.4s7.6 2.8 8.2 7.4z\"/></svg>", voice: "<svg viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M2.5 11.2c2.3-2.6 4.6-3.6 6.4-3 .9.3 1.9.9 3.1.9s2.2-.6 3.1-.9c1.8-.6 4.1.4 6.4 3-1.8 4.2-5.2 6.4-9.5 6.4s-7.7-2.2-9.5-6.4z\"/><path d=\"M4.6 11.7c2.4 1 4.9 1.5 7.4 1.5s5-.5 7.4-1.5\" fill=\"none\" stroke=\"rgba(0,0,0,.42)\" stroke-width=\"1.3\" stroke-linecap=\"round\"/></svg>" };
+  function avIdx(v) {
+    var m = /^p:(\d+)$/.exec(v.avatar || ""); if (m) return +m[1] % AV_HUES.length;
+    var h = 0, s = String(v.id || v.name || ""); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return h % AV_HUES.length;
+  }
+  function avHue(v) { return AV_HUES[avIdx(v)]; }
+  function avatar(v, kind) {
+    var hue = avHue(v);
+    if (/^https:\/\//.test(v.avatar || "")) return '<span class="as-av is-photo" style="--av:' + hue + '"><img src="' + esc(v.avatar) + '" alt="" loading="lazy"></span>';
+    return '<span class="as-av" data-k="' + kind + '" style="--av:' + hue + '">' + AV_IC[kind] + "</span>";
+  }
+  function pcard(v, kind, acts, meta) {
+    return '<div class="as-vcard as-pcard" ' + (kind === "artist" ? "data-aid" : "data-vid") + '="' + esc(v.id) + '" data-kind="' + kind + '" style="--mc:' + avHue(v) + '">' +
+      '<div class="as-pcard-top"><button type="button" class="as-av-btn" data-avedit="1" title="Change picture" aria-label="Change ' + esc(v.name) + '\u2019s picture">' + avatar(v, kind) +
+      '<span class="as-av-pen" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span></button>' +
+      '<div class="as-pcard-id"><strong>' + esc(v.name) + "</strong>" + (v.handle ? "<small>@" + esc(v.handle) + "</small>" : "") + (meta ? '<small class="as-art-meta">' + esc(meta) + "</small>" : "") + "</div></div>" +
+      player(v.preview_url || v.vocal_url || v.sample_url, null) +
+      '<div class="as-vcard-acts">' + acts + "</div></div>";
+  }
+  // picker
+  var avPick = document.createElement("div");
+  avPick.className = "as-avpick"; avPick.hidden = true; avPick.setAttribute("role", "dialog"); avPick.setAttribute("aria-label", "Choose a picture");
+  document.body.appendChild(avPick);
+  function closePick() { if (!avPick.hidden) { avPick.hidden = true; if (avPick._btn) avPick._btn.focus(); } }
+  function openPick(btn) {
+    var card = btn.closest(".as-pcard"), id = card.getAttribute("data-aid") || card.getAttribute("data-vid"), kind = card.getAttribute("data-kind");
+    var v = st.voices.filter(function (x) { return x.id === id; })[0]; if (!v) return;
+    var cur = avIdx(v), photo = /^https:/.test(v.avatar || "");
+    avPick._v = v; avPick._kind = kind; avPick._btn = btn;
+    avPick.innerHTML = '<p class="as-avpick-t">Picture for ' + esc(v.name) + '</p><div class="as-avpick-grid">' + AV_HUES.map(function (h, i) {
+      return '<button type="button" data-avp="' + i + '" class="' + (!photo && i === cur ? "is-on" : "") + '" aria-label="Bubble ' + (i + 1) + '">' + avatar({ avatar: "p:" + i }, kind) + "</button>";
+    }).join("") + '</div><div class="as-avpick-acts"><label class="btn btn-secondary btn-sm">Upload a photo<input type="file" accept="image/png,image/jpeg,image/webp" data-avfile="1" hidden></label>' +
+      (photo ? '<button type="button" class="btn btn-secondary btn-sm" data-avp="' + cur + '">Remove photo</button>' : "") + '</div><small class="as-avpick-st" aria-live="polite"></small>';
+    avPick.hidden = false;
+    var r = btn.getBoundingClientRect(), w = avPick.offsetWidth, hgt = avPick.offsetHeight;
+    var left = Math.min(window.innerWidth - w - 12, Math.max(12, r.left)), top = r.bottom + 10;
+    if (top + hgt > window.innerHeight - 12) top = Math.max(12, r.top - hgt - 10);
+    avPick.style.left = left + "px"; avPick.style.top = top + "px";
+    var first = avPick.querySelector(".is-on, [data-avp]"); if (first) first.focus();
+  }
+  async function saveAvatar(val) {
+    var v = avPick._v, say = avPick.querySelector(".as-avpick-st");
+    var r = await client.from("voices").update({ avatar: val, updated_at: new Date().toISOString() }).eq("id", v.id);
+    if (r.error) { say.textContent = r.error.message; return false; }
+    v.avatar = val; closePick(); refreshPeople(); return true;
+  }
+  function refreshPeople() {
+    var on = !$("asArtists").hidden || !$("asVoices").hidden;
+    paintArtists(on || st.admin || (st.vcfg && st.vcfg.enabled !== false));
+    var plain = st.voices.filter(function (v) { return !v.sings; });
+    $("asVList").innerHTML = plain.map(function (v) {
+      return pcard(v, "voice", '<button type="button" class="btn btn-primary btn-sm" data-vuse="1">Use</button>' +
+        '<a class="btn btn-secondary btn-sm" href="influencer.html?tab=voice">Make them talk</a>' +
+        '<button type="button" class="btn btn-secondary btn-sm" data-vren="1">Rename</button><button type="button" class="btn btn-secondary btn-sm" data-vdel="1">Delete</button>');
+    }).join("");
+    carousel($("asVoices"));
+  }
+  async function squarePhoto(file) {
+    var bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+    var s = Math.min(bmp.width, bmp.height), c = document.createElement("canvas"); c.width = c.height = 512;
+    c.getContext("2d").drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, 512, 512);
+    return await new Promise(function (res) { c.toBlob(res, "image/jpeg", 0.88); });
+  }
+  document.querySelector(".as-people").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-avedit]"); if (!b) return;
+    e.stopPropagation(); if (!avPick.hidden && avPick._btn === b) return closePick(); openPick(b);
+  });
+  avPick.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-avp]"); if (b) saveAvatar("p:" + b.getAttribute("data-avp"));
+  });
+  avPick.addEventListener("change", async function (e) {
+    var inp = e.target.closest("[data-avfile]"); if (!inp || !inp.files[0]) return;
+    var f = inp.files[0], say = avPick.querySelector(".as-avpick-st");
+    if (f.size > 25 * 1024 * 1024) { say.textContent = "That picture is too big (25 MB max)."; return; }
+    say.textContent = "Uploading…";
+    try {
+      var blob = await squarePhoto(f), path = st.user.id + "/voice-" + avPick._v.id + "-" + Date.now() + ".jpg";
+      var up = await client.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", upsert: true });
+      if (up.error) throw new Error(up.error.message);
+      var url = client.storage.from("avatars").getPublicUrl(path).data.publicUrl;
+      await saveAvatar(url);
+    } catch (er) { say.textContent = (er && er.message) || "Couldn\u2019t use that picture. Try a JPG or PNG."; }
+  });
+  document.addEventListener("click", function (e) { if (!avPick.hidden && !avPick.contains(e.target)) closePick(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closePick(); });
+  window.addEventListener("scroll", function () { closePick(); }, { passive: true });
+
+  // ---------- the shelves: tap the bubble, the cards slide out to the right; arrows / dots / swipe move through them
+  st.carPage = {};
+  function carousel(shelf) {
+    var view = shelf.querySelector(".as-car-view"), track = shelf.querySelector(".as-car-track");
+    var cards = track.children, n = cards.length, dots = shelf.querySelector(".as-car-dots");
+    if (!n) { dots.innerHTML = ""; return; }
+    var gap = 14, cw = cards[0].offsetWidth || 270, vw = view.clientWidth || 600;
+    var per = Math.max(1, Math.floor((vw + gap) / (cw + gap))), pages = Math.max(1, Math.ceil(n / per));
+    var pg = Math.min(st.carPage[shelf.id] || 0, pages - 1); st.carPage[shelf.id] = pg;
+    var max = Math.max(0, track.scrollWidth - vw), x = Math.min(max, pg * per * (cw + gap));
+    track.style.transform = "translateX(" + (-x) + "px)";
+    Array.prototype.forEach.call(cards, function (c, i) { var vis = i >= pg * per && i < pg * per + per; c.inert = !vis; c.classList.toggle("is-off", !vis); });
+    shelf.querySelector('[data-dir="-1"]').disabled = pg <= 0;
+    shelf.querySelector('[data-dir="1"]').disabled = pg >= pages - 1;
+    shelf.classList.toggle("has-pages", pages > 1);
+    dots.innerHTML = pages > 1 ? Array.from({ length: pages }, function (_, i) { return '<button type="button" data-pg="' + i + '" class="' + (i === pg ? "is-on" : "") + '" aria-label="Page ' + (i + 1) + '"></button>'; }).join("") : "";
+  }
+  function carGo(shelf, d, abs) {
+    st.carPage[shelf.id] = abs != null ? abs : Math.max(0, (st.carPage[shelf.id] || 0) + d); carousel(shelf);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".as-shelf"), function (shelf) {
+    var orb = shelf.querySelector(".as-orb"), tray = shelf.querySelector(".as-tray");
+    orb.addEventListener("click", function () {
+      var open = !shelf.classList.contains("is-open");
+      shelf.classList.toggle("is-open", open); orb.setAttribute("aria-expanded", open); tray.inert = !open;
+      try { localStorage.setItem("as.shelf." + shelf.id, open ? "1" : "0"); } catch (er) {}
+      if (open) requestAnimationFrame(function () { carousel(shelf); });
+      if (!open && shelf.id === "asArtists") $("asArtNew").hidden = true;
+    });
+    try { if (localStorage.getItem("as.shelf." + shelf.id) === "1") { shelf.classList.add("is-open"); orb.setAttribute("aria-expanded", "true"); tray.inert = false; } } catch (er) {}
+    shelf.addEventListener("click", function (e) {
+      var nv = e.target.closest(".as-car-nav"); if (nv) return carGo(shelf, +nv.getAttribute("data-dir"));
+      var dt = e.target.closest("[data-pg]"); if (dt) return carGo(shelf, 0, +dt.getAttribute("data-pg"));
+    });
+    shelf.addEventListener("keydown", function (e) {
+      if (!e.target.closest(".as-car-view") || e.target.closest("[data-plbar], input, textarea")) return;
+      if (e.key === "ArrowRight") { e.preventDefault(); carGo(shelf, 1); } if (e.key === "ArrowLeft") { e.preventDefault(); carGo(shelf, -1); }
+    });
+    var sx = null;
+    shelf.querySelector(".as-car-view").addEventListener("pointerdown", function (e) { if (!e.target.closest("[data-plbar]")) sx = e.clientX; });
+    shelf.querySelector(".as-car-view").addEventListener("pointerup", function (e) { if (sx == null) return; var dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 50) carGo(shelf, dx < 0 ? 1 : -1); });
+    shelf.querySelector(".as-car-view").addEventListener("wheel", function (e) {
+      if (Math.abs(e.deltaX) < 30 || Math.abs(e.deltaX) < Math.abs(e.deltaY)) return; e.preventDefault();
+      if (shelf._wh) return; shelf._wh = setTimeout(function () { shelf._wh = null; }, 450); carGo(shelf, e.deltaX > 0 ? 1 : -1);
+    }, { passive: false });
+  });
+  window.addEventListener("resize", function () { Array.prototype.forEach.call(document.querySelectorAll(".as-shelf.is-open"), carousel); });
+  $("asArtList").addEventListener("click", function (e) {
+    if (!e.target.closest("[data-anew]")) return;
+    var f = $("asArtNew"); f.hidden = !f.hidden; if (!f.hidden) { $("asArtName").focus(); f.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+  });
   $("asArtList").addEventListener("click", async function (e) {
     var card = e.target.closest("[data-aid]"); if (!card) return;
     var v = (st.artists || []).filter(function (x) { return x.id === card.getAttribute("data-aid"); })[0]; if (!v) return;
@@ -393,7 +534,6 @@
       try { await VO.remove(client, v.id); loadVoices(); } catch (er) { status(er.message, "error"); }
     }
   });
-  $("asArtNewBtn").addEventListener("click", function () { $("asArtNew").hidden = !$("asArtNew").hidden; if (!$("asArtNew").hidden) $("asArtName").focus(); });
   $("asArtSave").addEventListener("click", async function () {
     var f = $("asArtFile").files[0], n = ($("asArtName").value || "").trim(), say = function (t, k) { var el = $("asArtSt"); el.textContent = t || ""; el.className = "as-mk-st" + (k ? " is-" + k : ""); };
     if (!f) return say("Add a vocal or a song first.", "error");
@@ -669,15 +809,34 @@
   }
 
   // ---------- pronunciations
+  var PR_PER = 10; st.prPage = 0; st.prRows = [];
   async function loadPron() {
     if (!st.user) return;
     var r = await client.from("voice_pronunciations").select("id,phrase,say_as,voice_id").eq("user_id", st.user.id).order("phrase");
-    var rows = r.data || [], names = {};
+    st.prRows = r.data || []; paintPron();
+  }
+  function paintPron() {
+    var rows = st.prRows, names = {}, pages = Math.max(1, Math.ceil(rows.length / PR_PER));
     st.voices.forEach(function (v) { names[v.id] = v.name; });
-    $("asPrList").innerHTML = rows.length ? rows.map(function (x) {
+    st.prPage = Math.min(st.prPage, pages - 1);
+    $("asPrCount").textContent = rows.length ? rows.length + (rows.length === 1 ? " fix" : " fixes") : "None yet";
+    $("asPrList").innerHTML = rows.length ? rows.slice(st.prPage * PR_PER, st.prPage * PR_PER + PR_PER).map(function (x) {
       return '<div class="as-pron-row" data-id="' + esc(x.id) + '"><strong>' + esc(x.phrase) + '</strong><span>&rarr; said like &ldquo;' + esc(x.say_as) + '&rdquo;</span><small>' + esc(x.voice_id ? (names[x.voice_id] || "one voice") : "All voices") + '</small><button type="button" class="btn btn-secondary btn-sm" data-prdel="1">Remove</button></div>';
     }).join("") : '<p class="as-empty">No fixes yet. If a voice says a name wrong, add how to spell it here.</p>';
+    var pg = $("asPrPager");
+    if (pages < 2) { pg.innerHTML = ""; return; }
+    var cur = st.prPage, nums = [];
+    for (var i = 0; i < pages; i++) if (pages <= 7 || i === 0 || i === pages - 1 || Math.abs(i - cur) <= 1) nums.push(i); else if (nums[nums.length - 1] !== "…") nums.push("…");
+    pg.innerHTML = '<button type="button" data-prp="' + (cur - 1) + '"' + (cur ? "" : " disabled") + ' aria-label="Previous page">‹</button>' +
+      nums.map(function (x) { return x === "…" ? '<span aria-hidden="true">…</span>' : '<button type="button" data-prp="' + x + '" class="' + (x === cur ? "is-on" : "") + '"' + (x === cur ? ' aria-current="page"' : "") + ">" + (x + 1) + "</button>"; }).join("") +
+      '<button type="button" data-prp="' + (cur + 1) + '"' + (cur < pages - 1 ? "" : " disabled") + ' aria-label="Next page">›</button>' +
+      '<small>' + (cur * PR_PER + 1) + "–" + Math.min(rows.length, cur * PR_PER + PR_PER) + " of " + rows.length + "</small>";
   }
+  $("asPrPager").addEventListener("click", function (e) { var b = e.target.closest("[data-prp]"); if (!b || b.disabled) return; st.prPage = +b.getAttribute("data-prp"); paintPron(); });
+  $("asPrBar").addEventListener("click", function () {
+    var open = this.getAttribute("aria-expanded") !== "true";
+    this.setAttribute("aria-expanded", open); $("asPrBody").hidden = !open; $("asPron").classList.toggle("is-open", open);
+  });
   $("asPrAdd").addEventListener("click", async function () {
     var ph = ($("asPrPhrase").value || "").trim(), sa = ($("asPrSay").value || "").trim();
     if (!ph || !sa) { status("Fill in both: the word as written, and how it should sound.", "error"); return; }
@@ -757,7 +916,8 @@
     p.querySelector(".as-pl-bar").setAttribute("aria-valuenow", Math.round(f));
     p.querySelector(".as-pl-t").textContent = fmt(t) + " / " + (d ? fmt(d) : p.querySelector(".as-pl-t").textContent.split(" / ")[1]);
   }
-  $("asList").addEventListener("click", function (e) {
+  var STAGE = document.querySelector(".vs-stage");
+  STAGE.addEventListener("click", function (e) {
     var b = e.target.closest("[data-pl]"); if (!b) return;
     var o = plOf(b); if (!o) return;
     if (o.a.paused) {
@@ -767,27 +927,27 @@
     } else o.a.pause();
   });
   ["play", "pause", "ended"].forEach(function (ev) {
-    $("asList").addEventListener(ev, function (e) {
+    STAGE.addEventListener(ev, function (e) {
       var a = e.target; if (!a || a.tagName !== "AUDIO") return; var p = a.closest(".as-pl"); if (!p) return;
-      var on = ev === "play"; p.classList.toggle("is-playing", on); p.closest(".as-item").classList.toggle("is-playing", on);
+      var on = ev === "play", card = p.closest(".as-item, .as-pcard"); p.classList.toggle("is-playing", on); if (card) card.classList.toggle("is-playing", on);
       p.querySelector(".as-pl-btn").setAttribute("aria-label", on ? "Pause" : "Play");
     }, true);
   });
   ["timeupdate", "loadedmetadata", "seeked"].forEach(function (ev) {
-    $("asList").addEventListener(ev, function (e) { var a = e.target; if (a && a.tagName === "AUDIO" && a.closest(".as-pl")) plPaint(a.closest(".as-pl"), a); }, true);
+    STAGE.addEventListener(ev, function (e) { var a = e.target; if (a && a.tagName === "AUDIO" && a.closest(".as-pl")) plPaint(a.closest(".as-pl"), a); }, true);
   });
   function plSeek(bar, clientX) {
     var o = plOf(bar), r = bar.getBoundingClientRect(), f = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
     var go = function () { if (o.a.duration) { o.a.currentTime = f * o.a.duration; plPaint(o.p, o.a); } };
     if (o.a.readyState < 1) { o.a.preload = "metadata"; o.a.addEventListener("loadedmetadata", go, { once: true }); o.a.load(); } else go();
   }
-  $("asList").addEventListener("pointerdown", function (e) {
+  STAGE.addEventListener("pointerdown", function (e) {
     var bar = e.target.closest("[data-plbar]"); if (!bar) return;
     plSeek(bar, e.clientX); bar.setPointerCapture(e.pointerId); bar.classList.add("is-drag");
     var mv = function (ev) { plSeek(bar, ev.clientX); }, up = function () { bar.classList.remove("is-drag"); bar.removeEventListener("pointermove", mv); bar.removeEventListener("pointerup", up); };
     bar.addEventListener("pointermove", mv); bar.addEventListener("pointerup", up);
   });
-  $("asList").addEventListener("keydown", function (e) {
+  STAGE.addEventListener("keydown", function (e) {
     var bar = e.target.closest("[data-plbar]"); if (!bar || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
     var o = plOf(bar); if (!o.a.duration) return; e.preventDefault();
     o.a.currentTime = Math.max(0, Math.min(o.a.duration, o.a.currentTime + (e.key === "ArrowRight" ? 5 : -5))); plPaint(o.p, o.a);

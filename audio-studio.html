@@ -21,7 +21,7 @@
 <meta name="description" content="Make songs, sound effects, voiceovers and stems on your GPU: ACE-Step, MiniMax Music 3, Stable Audio, Chatterbox, Kokoro and RoFormer stem splitting." />
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/video.css" />
-<link rel="stylesheet" href="css/audio-studio.css?v=20261228g" />
+<link rel="stylesheet" href="css/audio-studio.css?v=20261228h" />
 <link rel="stylesheet" href="css/voice.css?v=20261206b" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
@@ -142,10 +142,18 @@
   <section class="vs-stage">
     <header class="vs-stage-head"><div><h1 class="vs-title" id="asTitleH">AI Music</h1><p id="asLead"></p></div></header>
     <div class="blend-progress" id="asProgress" style="display:none;"><div class="blend-progress-bar"><span id="asProgressFill"></span></div><p class="blend-progress-label" id="asProgressLabel"></p></div>
-    <div class="as-voices as-artists" id="asArtists" hidden>
-      <div class="as-art-head"><h2>Your artists</h2><button type="button" class="btn btn-secondary btn-sm" id="asArtNewBtn">+ New artist from a recording</button></div>
-      <p class="as-hint">A saved singing voice you can use over and over: pick it under <strong>Sung by</strong> to make a song in that voice, or have the artist talk. Save one from any song below with <strong>Save voice as artist</strong>.</p>
+    <div class="as-people">
+      <div class="as-shelf" id="asArtists" data-kind="artist" hidden>
+        <button type="button" class="as-orb" aria-expanded="false" aria-controls="asArtTray"><span class="as-orb-ball" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8.2" r="4.2"/><path d="M3.8 21c.6-4.6 4-7.4 8.2-7.4s7.6 2.8 8.2 7.4z"/></svg></span><span class="as-orb-txt"><strong>Artists</strong><small id="asArtCount"></small></span></button>
+        <div class="as-tray" id="asArtTray" inert>
+          <button type="button" class="as-car-nav" data-dir="-1" aria-label="Previous"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+          <div class="as-car-view"><div class="as-car-track" id="asArtList"></div></div>
+          <button type="button" class="as-car-nav" data-dir="1" aria-label="Next"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+          <div class="as-car-dots" aria-hidden="true"></div>
+        </div>
+      </div>
       <div class="as-art-new field" id="asArtNew" hidden>
+        <p class="as-hint">A saved singing voice you can use over and over: pick it under <strong>Sung by</strong> to make a song in that voice, or have the artist talk. You can also save one from any song below with <strong>Save voice as artist</strong>.</p>
         <label class="vs-drop" data-kind="audio"><input accept="audio/*,video/*" id="asArtFile" type="file"/><span class="vs-drop-ui"><span class="vs-drop-txt"><strong>Add a vocal or a song</strong><small>at least 10 seconds of clear singing; mp3, wav, m4a or a video</small></span></span><span class="vs-drop-file" aria-live="polite"></span></label>
         <input type="text" id="asArtName" maxlength="60" placeholder="Artist name, e.g. Nova" />
         <input type="text" id="asArtStyle" maxlength="200" placeholder="Their usual sound (optional), e.g. smooth R&amp;B, airy falsetto" />
@@ -153,22 +161,29 @@
         <label><input type="checkbox" id="asArtConsent" /> This is my voice, or I have the singer's permission to clone and use it</label>
         <div class="output-actions"><button type="button" class="btn btn-primary btn-sm" id="asArtSave">Save artist</button><span class="as-mk-st" id="asArtSt" aria-live="polite"></span></div>
       </div>
-      <div class="as-vlist" id="asArtList"></div>
-    </div>
-    <div class="as-voices" id="asVoices" hidden>
-      <h2>Your voices</h2>
-      <div class="as-vlist" id="asVList"></div>
-    </div>
-    <div class="as-voices" id="asPron" hidden>
-      <h2>Pronunciations</h2>
-      <p class="as-hint">How to spell a word so your voices say it right. Scripts keep the real spelling; the fix is used only when speaking.</p>
-      <div class="as-pron-add">
-        <input type="text" id="asPrPhrase" maxlength="80" placeholder="As written, e.g. DJ Khaled" />
-        <input type="text" id="asPrSay" maxlength="80" placeholder="Say it like, e.g. DJ Caled" />
-        <select id="asPrVoice"><option value="">All voices</option></select>
-        <button type="button" class="btn btn-primary btn-sm" id="asPrAdd">Add</button>
+      <div class="as-shelf" id="asVoices" data-kind="voice" hidden>
+        <button type="button" class="as-orb" aria-expanded="false" aria-controls="asVTray"><span class="as-orb-ball" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.5 11.2c2.3-2.6 4.6-3.6 6.4-3 .9.3 1.9.9 3.1.9s2.2-.6 3.1-.9c1.8-.6 4.1.4 6.4 3-1.8 4.2-5.2 6.4-9.5 6.4s-7.7-2.2-9.5-6.4z"/><path d="M4.6 11.7c2.4 1 4.9 1.5 7.4 1.5s5-.5 7.4-1.5" fill="none" stroke="rgba(0,0,0,.42)" stroke-width="1.3" stroke-linecap="round"/></svg></span><span class="as-orb-txt"><strong>Voices</strong><small id="asVCount"></small></span></button>
+        <div class="as-tray" id="asVTray" inert>
+          <button type="button" class="as-car-nav" data-dir="-1" aria-label="Previous"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+          <div class="as-car-view"><div class="as-car-track" id="asVList"></div></div>
+          <button type="button" class="as-car-nav" data-dir="1" aria-label="Next"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+          <div class="as-car-dots" aria-hidden="true"></div>
+        </div>
       </div>
-      <div class="as-pron-list" id="asPrList"></div>
+    </div>
+    <div class="as-pronbox" id="asPron" hidden>
+      <button type="button" class="as-pronbar" id="asPrBar" aria-expanded="false" aria-controls="asPrBody"><span class="as-pron-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5h11v2M9.5 5v14M7 19h5"/><path d="M17 11.5c.9.7 1.4 1.6 1.4 2.6s-.5 1.9-1.4 2.6M19.5 9.5c1.6 1.2 2.5 2.8 2.5 4.6s-.9 3.4-2.5 4.6"/></svg></span><strong>Pronunciations</strong><small id="asPrCount"></small><svg class="as-pron-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="as-pron-body" id="asPrBody" hidden>
+        <p class="as-hint">How to spell a word so your voices say it right. Scripts keep the real spelling; the fix is used only when speaking.</p>
+        <div class="as-pron-add">
+          <input type="text" id="asPrPhrase" maxlength="80" placeholder="As written, e.g. DJ Khaled" />
+          <input type="text" id="asPrSay" maxlength="80" placeholder="Say it like, e.g. DJ Caled" />
+          <select id="asPrVoice"><option value="">All voices</option></select>
+          <button type="button" class="btn btn-primary btn-sm" id="asPrAdd">Add</button>
+        </div>
+        <div class="as-pron-list" id="asPrList"></div>
+        <nav class="as-pager" id="asPrPager" aria-label="Pronunciation pages"></nav>
+      </div>
     </div>
     <div class="as-library">
       <div class="as-lib-head"><h2>Your audio</h2><div class="as-filter" role="tablist" aria-label="Filter"><button type="button" data-f="" class="is-on">All</button><button type="button" data-f="audio_music">Music</button><button type="button" data-f="audio_sfx">Sound FX</button><button type="button" data-f="audio_voice">Voice</button><button type="button" data-f="audio_voiceover">Voice Over</button><button type="button" data-f="audio_stems">Stems</button><button type="button" data-f="audio_artist">Artists</button></div></div>
@@ -203,8 +218,8 @@
 <script src="js/auth-nav.js"></script>
 <script src="js/render-status.js"></script>
 <script src="js/cloudinary-config.js"></script>
-<script src="js/voices.js?v=20261226a"></script>
-<script src="js/audio-studio.js?v=20261228d"></script>
+<script src="js/voices.js?v=20261228a"></script>
+<script src="js/audio-studio.js?v=20261228h"></script>
 <script src="js/file-thumb.js"></script>
 <script src="js/voice-type.js?v=20261215a" defer></script>
 <script src="js/page-jump.js?v=20261218c" defer></script>
