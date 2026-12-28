@@ -414,17 +414,17 @@
 .as-item[style] .btn-secondary:hover, .as-item[style] .as-mk .btn:not(.btn-primary):hover { background: color-mix(in srgb, var(--mc) 34%, #15151c) !important; }
 .as-item[style] .as-tag { background: color-mix(in srgb, var(--mc) 45%, #15151c); backdrop-filter: none; }
 /* text: a soft halo in the card's own colour clears the pattern behind the letters */
-.as-item[style] .as-item-head, .as-item[style] .as-desc, .as-item[style] details > summary, .as-item[style] .as-mk-lbl, .as-item[style] .as-mk-st,
+.as-item[style] .as-item-head, .as-item[style] .as-desc, .as-item[style] details:not(.as-dlm) > summary, .as-item[style] .as-mk-lbl, .as-item[style] .as-mk-st,
 .as-model[style] strong, .as-model[style] span {
   text-shadow: 0 0 4px color-mix(in srgb, var(--mc) 12%, #0b0b11), 0 0 10px color-mix(in srgb, var(--mc) 12%, #0b0b11), 0 0 18px color-mix(in srgb, var(--mc) 10%, #0b0b11);
 }
-.as-model[style] .as-check { background: #0d0d13; }
+.as-model[style]:not(.is-on) .as-check { background: #0d0d13; }
 
 /* cover art fills the left side of the track */
 @media (min-width: 701px) {
   .as-item.has-cov { position: relative; grid-template-columns: minmax(0, 1fr); padding-left: 236px; min-height: 236px; }
   .as-item.has-cov > * { grid-column: 1; }
-  .as-item.has-cov > .as-cov { position: absolute; left: 12px; top: 12px; bottom: 12px; width: 210px; height: auto; grid-row: auto;
+  .as-item.has-cov > .as-cov { position: absolute; left: 12px; top: 12px; width: 210px; height: calc(100% - 24px); grid-column: auto; grid-row: auto;
     border-radius: 12px; object-fit: cover; z-index: 1; }
   .as-item.has-cov > .as-cov-plain svg, .as-item.has-cov > .as-cov-live svg { width: 54px; height: 54px; }
 }
