@@ -178,3 +178,34 @@
 .as-share svg { margin-right: 5px; vertical-align: -2px; }
 .as-unshare { background: none !important; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; box-shadow: none; width: auto; }
 .as-share-url { width: 22em; max-width: 100%; font: inherit; font-size: 0.78rem; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--color-border); background: var(--color-bg); color: var(--color-text); }
+
+/* Copy buttons, bottom-right inside the Style and Lyrics boxes */
+.as-ta { position: relative; }
+.as-ta textarea { padding-bottom: 38px; }
+.as-copy { position: absolute; right: 8px; bottom: 8px; z-index: 6; display: inline-flex; align-items: center; gap: 5px; width: auto;
+  padding: 4px 9px; border-radius: 999px; border: 1px solid var(--color-border); background: var(--color-surface) !important;
+  color: var(--color-text-muted); font: inherit; font-size: 0.74rem; line-height: 1.2; cursor: pointer; box-shadow: none; }
+.as-copy:hover { color: var(--color-text); border-color: var(--color-text-muted); }
+.as-copy.is-done { color: #22c55e; border-color: #22c55e; }
+.as-copy:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+/* Split track: acapella on top, instrumental below */
+.as-splitbtn svg { margin-right: 5px; vertical-align: -2px; }
+.as-split { margin-top: 4px; padding: 12px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-bg); }
+.as-split-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.as-sp-play { min-width: 76px; }
+.as-sp-time { font-variant-numeric: tabular-nums; font-size: 0.85rem; color: var(--color-text-muted); }
+.as-sp-dl { margin-left: auto; font-size: 0.8rem; }
+.as-lanes { position: relative; display: grid; gap: 8px; }
+.as-lane { display: grid; grid-template-columns: 128px minmax(0, 1fr); align-items: center; gap: 10px; }
+.as-lane-hd { display: flex; align-items: center; gap: 6px; }
+.as-lane-hd strong { flex: 1; font-size: 0.82rem; }
+.as-ms { width: 26px; height: 26px; padding: 0; border-radius: 6px; border: 1px solid var(--color-border); background: transparent !important;
+  color: var(--color-text-muted); font: inherit; font-size: 0.72rem; font-weight: 700; cursor: pointer; box-shadow: none; }
+.as-ms[data-ms=mute][aria-pressed=true] { background: #dc2626 !important; border-color: #dc2626; color: #fff; }
+.as-ms[data-ms=solo][aria-pressed=true] { background: #eab308 !important; border-color: #eab308; color: #111; }
+.as-ms:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.as-wave { width: 100%; height: 56px; display: block; border-radius: 8px; background: color-mix(in srgb, var(--color-border) 35%, transparent); cursor: pointer; }
+.as-headwrap { position: absolute; top: 0; bottom: 0; left: 138px; right: 0; pointer-events: none; }
+.as-head { position: absolute; top: 0; bottom: 0; width: 2px; left: 0; background: var(--color-text); opacity: .85; }
+@media (max-width: 600px) { .as-lane { grid-template-columns: 1fr; } .as-headwrap { display: none; } }
