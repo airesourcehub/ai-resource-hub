@@ -361,11 +361,11 @@
     $("asArtists").hidden = !on;
     $("asArtCount").textContent = arts.length + (arts.length === 1 ? " artist" : " artists");
     $("asArtList").innerHTML = arts.map(function (v) {
-      var g = v.f0_hz ? (v.f0_hz < 175 ? "Male voice" : "Female voice") : "";
+      var g = "";
       return pcard(v, "artist", '<button type="button" class="btn btn-primary btn-sm" data-asing="1">Make a song</button>' +
         '<button type="button" class="btn btn-secondary btn-sm" data-atalk="1">Make them talk</button>' +
         '<button type="button" class="btn btn-secondary btn-sm" data-aredo="1" title="Pick a different part of a song for this voice">Redo voice</button>' +
-        '<button type="button" class="btn btn-secondary btn-sm" data-vren="1">Rename</button><button type="button" class="btn btn-secondary btn-sm" data-vdel="1">Delete</button>', [g, v.style].filter(Boolean).join(" \u00b7 "));
+        '<button type="button" class="btn btn-secondary btn-sm" data-vren="1">Rename</button><button type="button" class="btn btn-secondary btn-sm" data-vdel="1">Delete</button>', [g, v.style].filter(Boolean).join(" \u00b7 "), genderOf(v));
     }).join("") + '<button type="button" class="as-vcard as-pcard as-pcard-new" data-anew="1"><span class="as-av as-av-plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><strong>New artist</strong><small>From a recording or a song</small></button>';
     carousel($("asArtists"));
   }
@@ -384,11 +384,17 @@
     if (/^https:\/\//.test(v.avatar || "")) return '<span class="as-av is-photo" style="--av:' + hue + '"><img src="' + esc(v.avatar) + '" alt="" loading="lazy"></span>';
     return '<span class="as-av" data-k="' + kind + '" style="--av:' + hue + '">' + AV_IC[kind] + "</span>";
   }
-  function pcard(v, kind, acts, meta) {
+  function genderOf(v) {
+    if (v.gender === "male" || v.gender === "female") return v.gender;
+    return v.f0_hz ? (v.f0_hz < 235 ? "male" : "female") : "";
+  }
+  function pcard(v, kind, acts, meta, gender) {
     return '<div class="as-vcard as-pcard" ' + (kind === "artist" ? "data-aid" : "data-vid") + '="' + esc(v.id) + '" data-kind="' + kind + '" style="--mc:' + avHue(v) + '">' +
       '<div class="as-pcard-top"><button type="button" class="as-av-btn" data-avedit="1" title="Change picture" aria-label="Change ' + esc(v.name) + '\u2019s picture">' + avatar(v, kind) +
       '<span class="as-av-pen" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span></button>' +
-      '<div class="as-pcard-id"><strong>' + esc(v.name) + "</strong>" + (v.handle ? "<small>@" + esc(v.handle) + "</small>" : "") + (meta ? '<small class="as-art-meta">' + esc(meta) + "</small>" : "") + "</div></div>" +
+      '<div class="as-pcard-id"><strong>' + esc(v.name) + "</strong>" + (v.handle ? "<small>@" + esc(v.handle) + "</small>" : "") + (gender !== undefined ? '<span class="as-gsw" role="group" aria-label="Voice type">' +
+        ["male", "female"].map(function (k) { return '<button type="button" data-agender="' + k + '" aria-pressed="' + (gender === k) + '" class="' + (gender === k ? "is-on" : "") + '">' + (k === "male" ? "Male" : "Female") + "</button>"; }).join("") + "</span>" : "") +
+      (meta ? '<small class="as-art-meta">' + esc(meta) + "</small>" : "") + "</div></div>" +
       player(v.preview_url || v.vocal_url || v.sample_url, null) +
       '<div class="as-vcard-acts">' + acts + "</div></div>";
   }
@@ -527,6 +533,15 @@
       status("Using " + v.name + "\u2019s voice. Type the script and hit Generate voice.");
     }
     if (e.target.closest("[data-aredo]")) { openArtForm({ redo: v }); return; }
+    var gb = e.target.closest("[data-agender]");
+    if (gb) {
+      var gv = gb.getAttribute("data-agender"); if (genderOf(v) === gv && v.gender) return;
+      var grp = gb.parentNode; Array.prototype.forEach.call(grp.children, function (b) { var on = b === gb; b.classList.toggle("is-on", on); b.setAttribute("aria-pressed", on); });
+      var rr = await client.from("voices").update({ gender: gv, updated_at: new Date().toISOString() }).eq("id", v.id);
+      if (rr.error) { status(rr.error.message, "error"); loadVoices(); return; }
+      v.gender = gv; status(v.name + " is set as a " + gv + " voice. New songs will ask for a " + gv + " singer.");
+      return;
+    }
     if (e.target.closest("[data-vren]")) {
       var n = window.prompt("New name for this artist.", v.name);
       if (!n || !n.trim()) return;
