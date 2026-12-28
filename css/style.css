@@ -2714,3 +2714,37 @@ html[data-theme="dark"]:not([data-nav-theme]) .site-header .nav-brand .logo-mark
   92% { opacity: 1; } 93.5% { opacity: .35; } 94.5% { opacity: .9; } 97% { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) { html[data-theme="dark"]:not([data-nav-theme]) .site-header .nav-brand .logo-mark::after { animation: none; } }
+
+
+/* Dark only: the Light / Dark switch is gone from the menu bar */
+.nav-links li.nav-tools:has(#themeToggle), #themeToggle { display: none !important; }
+
+/* System Status: a little graphics card with its status light, instead of a bare dot */
+.nav-status-dot, .nav-status-dot.is-off {
+  position: relative; display: inline-block; flex: none; width: 24px; height: 17px; border-radius: 0; background: none; box-shadow: none;
+}
+.nav-status-dot::before {
+  content: ""; position: absolute; inset: 0; background: currentColor; opacity: .9;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 18' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5v15'/%3E%3Crect x='4' y='2.5' width='20.5' height='11' rx='2'/%3E%3Ccircle cx='10.5' cy='8' r='3.2'/%3E%3Ccircle cx='10.5' cy='8' r='.6' fill='black'/%3E%3Cpath d='M10.5 4.8v1.6M13.7 8h-1.6M10.5 11.2V9.6M7.3 8h1.6'/%3E%3Cpath d='M16.5 6h5M16.5 8.5h5M16.5 11h3'/%3E%3Cpath d='M7 13.5v2.5M10 13.5v2.5M13 13.5v2.5M16 13.5v2.5'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 18' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5v15'/%3E%3Crect x='4' y='2.5' width='20.5' height='11' rx='2'/%3E%3Ccircle cx='10.5' cy='8' r='3.2'/%3E%3Ccircle cx='10.5' cy='8' r='.6' fill='black'/%3E%3Cpath d='M10.5 4.8v1.6M13.7 8h-1.6M10.5 11.2V9.6M7.3 8h1.6'/%3E%3Cpath d='M16.5 6h5M16.5 8.5h5M16.5 11h3'/%3E%3Cpath d='M7 13.5v2.5M10 13.5v2.5M13 13.5v2.5M16 13.5v2.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.nav-status-dot::after {
+  content: ""; position: absolute; right: 1px; top: 1px; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--color-success, #22c55e); box-shadow: 0 0 0 2px rgba(9,9,14,.9), 0 0 8px 1px rgba(34,197,94,.85);
+  animation: airh-led 2.4s ease-in-out infinite;
+}
+.nav-status-dot.is-off::after { background: var(--color-text-muted); box-shadow: 0 0 0 2px rgba(9,9,14,.9); animation: none; }
+@keyframes airh-led { 50% { box-shadow: 0 0 0 2px rgba(9,9,14,.9), 0 0 3px 0 rgba(34,197,94,.5); opacity: .75; } }
+@media (prefers-reduced-motion: reduce) { .nav-status-dot::after { animation: none; } }
+
+/* The signed-in member's picture in the menu bar */
+.nav-auth-av { position: relative; display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0 !important; border-radius: 50% !important; overflow: hidden;
+  color: #fff !important; font-weight: 700; font-size: .95rem; text-decoration: none;
+  background: radial-gradient(circle at 32% 24%, rgba(255,255,255,.55), transparent 32%), radial-gradient(circle at 50% 62%, color-mix(in srgb, var(--color-accent) 85%, #fff), color-mix(in srgb, var(--color-accent) 45%, #05050a) 82%);
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--color-accent) 60%, rgba(255,255,255,.3)), 0 0 16px -3px color-mix(in srgb, var(--color-accent) 70%, transparent);
+  transition: transform .2s, box-shadow .2s; }
+.nav-auth-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nav-auth-av::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 30% 18%, rgba(255,255,255,.35), transparent 38%); box-shadow: inset 0 -6px 10px rgba(0,0,0,.3); }
+.nav-auth-av:hover { transform: translateY(-1px) scale(1.05); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--color-accent) 85%, #fff), 0 0 22px -2px color-mix(in srgb, var(--color-accent) 85%, transparent); }
+.nav-auth-av:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.nav-auth-slot { gap: 10px; }
