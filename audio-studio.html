@@ -21,7 +21,7 @@
 <meta name="description" content="Make songs, sound effects, voiceovers and stems on your GPU: ACE-Step, MiniMax Music 3, Stable Audio, Chatterbox, Kokoro and RoFormer stem splitting." />
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/video.css" />
-<link rel="stylesheet" href="css/audio-studio.css?v=20261228k" />
+<link rel="stylesheet" href="css/audio-studio.css?v=20261228m" />
 <link rel="stylesheet" href="css/voice.css?v=20261206b" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
@@ -155,6 +155,19 @@
       <div class="as-art-new field" id="asArtNew" hidden>
         <p class="as-hint">A saved singing voice you can use over and over: pick it under <strong>Sung by</strong> to make a song in that voice, or have the artist talk. You can also save one from any song below with <strong>Save voice as artist</strong>.</p>
         <label class="vs-drop" data-kind="audio"><input accept="audio/*,video/*" id="asArtFile" type="file"/><span class="vs-drop-ui"><span class="vs-drop-txt"><strong>Add a vocal or a song</strong><small>at least 10 seconds of clear singing; mp3, wav, m4a or a video</small></span></span><span class="vs-drop-file" aria-live="polite"></span></label>
+        <p class="as-art-mode" id="asArtMode" hidden></p>
+        <div class="as-pick" id="asPick" hidden>
+          <div class="as-pick-top"><strong>Pick where the artist sings or raps alone</strong><small id="asPickSum" aria-live="polite"></small></div>
+          <div class="as-pick-wave" id="asPickWave"><canvas id="asPickCv" aria-label="Song waveform. Drag across it to pick a part."></canvas><div class="as-pick-line" id="asPickLine"></div><div class="as-pick-load" id="asPickLoad">Reading the song…</div></div>
+          <div class="as-pick-bar">
+            <button type="button" class="as-pick-play" id="asPickPlay" aria-label="Play the song"><svg class="as-pl-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg><svg class="as-pl-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg></button>
+            <span class="as-pick-t" id="asPickT">0:00 / 0:00</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="asPickHear" disabled>Hear the picked parts</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="asPickClear" disabled>Clear</button>
+          </div>
+          <div class="as-pick-parts" id="asPickParts"></div>
+          <p class="as-hint">Drag across the wave to pick a part; drag its edges to fine-tune it. Leave out hooks sung by someone else, ad-libs and producer tags. Up to 4 parts, 15–25 seconds in total works best (8 seconds minimum). Pick nothing and the hub chooses the 20 busiest seconds for you.</p>
+        </div>
         <input type="text" id="asArtName" maxlength="60" placeholder="Artist name, e.g. Nova" />
         <input type="text" id="asArtStyle" maxlength="200" placeholder="Their usual sound (optional), e.g. smooth R&amp;B, airy falsetto" />
         <label><input type="checkbox" id="asArtIsSong" checked /> It has a beat under the vocal (pull the vocal out)</label>
@@ -219,7 +232,7 @@
 <script src="js/render-status.js"></script>
 <script src="js/cloudinary-config.js"></script>
 <script src="js/voices.js?v=20261228a"></script>
-<script src="js/audio-studio.js?v=20261228j"></script>
+<script src="js/audio-studio.js?v=20261228m"></script>
 <script src="js/file-thumb.js"></script>
 <script src="js/voice-type.js?v=20261215a" defer></script>
 <script src="js/page-jump.js?v=20261218c" defer></script>

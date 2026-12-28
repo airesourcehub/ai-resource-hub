@@ -364,6 +364,7 @@
       var g = v.f0_hz ? (v.f0_hz < 175 ? "Male voice" : "Female voice") : "";
       return pcard(v, "artist", '<button type="button" class="btn btn-primary btn-sm" data-asing="1">Make a song</button>' +
         '<button type="button" class="btn btn-secondary btn-sm" data-atalk="1">Make them talk</button>' +
+        '<button type="button" class="btn btn-secondary btn-sm" data-aredo="1" title="Pick a different part of a song for this voice">Redo voice</button>' +
         '<button type="button" class="btn btn-secondary btn-sm" data-vren="1">Rename</button><button type="button" class="btn btn-secondary btn-sm" data-vdel="1">Delete</button>', [g, v.style].filter(Boolean).join(" \u00b7 "));
     }).join("") + '<button type="button" class="as-vcard as-pcard as-pcard-new" data-anew="1"><span class="as-av as-av-plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><strong>New artist</strong><small>From a recording or a song</small></button>';
     carousel($("asArtists"));
@@ -508,7 +509,8 @@
   window.addEventListener("resize", function () { Array.prototype.forEach.call(document.querySelectorAll(".as-shelf.is-open"), carousel); });
   $("asArtList").addEventListener("click", function (e) {
     if (!e.target.closest("[data-anew]")) return;
-    var f = $("asArtNew"); f.hidden = !f.hidden; if (!f.hidden) { $("asArtName").focus(); f.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+    if (!$("asArtNew").hidden && !ART.redo && !ART.srcJob) { $("asArtNew").hidden = true; return; }
+    openArtForm({});
   });
   $("asArtList").addEventListener("click", async function (e) {
     var card = e.target.closest("[data-aid]"); if (!card) return;
@@ -524,6 +526,7 @@
       $("asSaved").value = v.id; savedChanged(); $("asPrompt").focus(); window.scrollTo({ top: 0, behavior: "smooth" });
       status("Using " + v.name + "\u2019s voice. Type the script and hit Generate voice.");
     }
+    if (e.target.closest("[data-aredo]")) { openArtForm({ redo: v }); return; }
     if (e.target.closest("[data-vren]")) {
       var n = window.prompt("New name for this artist.", v.name);
       if (!n || !n.trim()) return;
@@ -536,24 +539,187 @@
   });
   $("asArtSave").addEventListener("click", async function () {
     var f = $("asArtFile").files[0], n = ($("asArtName").value || "").trim(), say = function (t, k) { var el = $("asArtSt"); el.textContent = t || ""; el.className = "as-mk-st" + (k ? " is-" + k : ""); };
-    if (!f) return say("Add a vocal or a song first.", "error");
-    if (f.size > MAX_UP) return say("That file is too big (200 MB max).", "error");
+    if (!f && !ART.srcJob) return say("Add a vocal or a song first.", "error");
+    if (f && f.size > MAX_UP) return say("That file is too big (200 MB max).", "error");
+    if (ART.redo) n = ART.redo.name;
     if (!n) { $("asArtName").focus(); return say("Give the artist a name.", "error"); }
-    if (!$("asArtConsent").checked) return say("Tick the permission box first.", "error");
+    if (!ART.srcJob && !$("asArtConsent").checked) return say("Tick the permission box first.", "error");
+    var picked = pickTotal();
+    if (PK.ranges.length && picked < 8) return say("Pick at least 8 seconds in total (you have " + picked.toFixed(1) + ").", "error");
     var fd = new FormData();
-    fd.append("file", f); fd.append("name", n); fd.append("style", ($("asArtStyle").value || "").trim());
-    fd.append("is_song", $("asArtIsSong").checked ? "1" : "0"); fd.append("consent", "1");
-    this.disabled = true; say("Uploading…");
+    fd.append("name", n); fd.append("style", ($("asArtStyle").value || "").trim());
+    if (PK.ranges.length) fd.append("ranges", JSON.stringify(PK.ranges.map(function (r) { return [+r[0].toFixed(2), +r[1].toFixed(2)]; })));
+    if (ART.redo) fd.append("replace_id", ART.redo.id);
+    var url;
+    if (ART.srcJob) { fd.append("job_id", ART.srcJob); url = "/artists/from-job"; }
+    else { fd.append("file", f); fd.append("is_song", $("asArtIsSong").checked ? "1" : "0"); fd.append("consent", "1"); url = "/artists/from-upload"; }
+    this.disabled = true; say(ART.srcJob ? "Starting…" : "Uploading…");
     try {
-      var r = await fetch(RENDER() + "/artists/from-upload", { method: "POST", headers: { Authorization: "Bearer " + (await token()) }, body: fd });
+      var r = await fetch(RENDER() + url, { method: "POST", headers: { Authorization: "Bearer " + (await token()) }, body: fd });
       var d = await r.json().catch(function () { return {}; });
       if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
       await waitJob(d.job_id, say);
-      say(n + " is saved.", "ok"); $("asArtFile").value = ""; $("asArtName").value = ""; $("asArtStyle").value = ""; $("asArtConsent").checked = false;
+      say(n + (ART.redo ? "\u2019s voice is updated." : " is saved."), "ok");
+      $("asArtFile").value = ""; $("asArtName").value = ""; $("asArtStyle").value = ""; $("asArtConsent").checked = false;
+      pickReset(); ART.redo = null; ART.srcJob = null;
       $("asArtNew").hidden = true; await loadVoices(); loadLibrary(d.job_id);
     } catch (er) { say(er.message || "Something went wrong.", "error"); }
     this.disabled = false;
   });
+  // ---------- New artist / Redo voice form, and the part picker
+  var ART = { redo: null, srcJob: null };
+  function openArtForm(o) {
+    var f = $("asArtNew"), shelf = $("asArtists");
+    ART.redo = o.redo || null; ART.srcJob = o.song ? o.song.id : null;
+    pickReset();
+    $("asArtFile").value = ""; var df = f.querySelector(".vs-drop-file"); if (df) df.textContent = "";
+    f.querySelector(".vs-drop").hidden = !!ART.srcJob;
+    $("asArtIsSong").closest("label").hidden = !!ART.srcJob;
+    $("asArtConsent").closest("label").hidden = !!ART.srcJob;
+    $("asArtName").hidden = !!ART.redo; $("asArtName").value = "";
+    var mode = $("asArtMode");
+    if (ART.redo) { mode.hidden = false; mode.textContent = "Redo " + ART.redo.name + "\u2019s voice: add the song again and pick the part where they sing or rap alone. Their name, picture and style stay."; }
+    else if (o.song) { mode.hidden = false; mode.textContent = "Saving a voice from \u201c" + (o.song.title || "this song") + "\u201d. Pick the part where the singer you want sings alone."; }
+    else mode.hidden = true;
+    $("asArtSave").textContent = ART.redo ? "Update voice" : "Save artist";
+    $("asArtSt").textContent = "";
+    if (shelf && !shelf.classList.contains("is-open")) shelf.querySelector(".as-orb").click();
+    f.hidden = false;
+    if (o.song) {
+      pickLoad(fetch(absUrl(o.song.result_url)).then(function (r) { if (!r.ok) throw new Error("couldn't load the song"); return r.arrayBuffer(); }), absUrl(o.song.result_url));
+      $("asArtName").focus();
+    }
+    f.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+  $("asArtFile").addEventListener("change", function () {
+    var file = this.files[0]; if (!file) return;
+    pickLoad(file.arrayBuffer(), URL.createObjectURL(file));
+  });
+
+  var PK = { buf: null, dur: 0, ranges: [], audio: null, peaks: null, drag: null, hear: null, raf: 0 };
+  function pickReset() {
+    if (PK.audio) { PK.audio.pause(); if (/^blob:/.test(PK.audio.src)) URL.revokeObjectURL(PK.audio.src); }
+    PK = { buf: null, dur: 0, ranges: [], audio: null, peaks: null, drag: null, hear: null, raf: 0 };
+    $("asPick").hidden = true; $("asPickParts").innerHTML = ""; $("asPickSum").textContent = "";
+  }
+  async function pickLoad(abP, src) {
+    pickReset();
+    $("asPick").hidden = false; $("asPickLoad").hidden = false; $("asPickLoad").textContent = "Reading the song…";
+    try {
+      var ab = await abP, ac = new (window.AudioContext || window.webkitAudioContext)();
+      PK.buf = await ac.decodeAudioData(ab); ac.close && ac.close();
+      PK.dur = PK.buf.duration; PK.peaks = null;
+      PK.audio = new Audio(src); PK.audio.preload = "auto";
+      PK.audio.addEventListener("play", pickUi); PK.audio.addEventListener("pause", pickUi); PK.audio.addEventListener("ended", pickUi);
+      $("asPickLoad").hidden = true; pickDraw(); pickUi();
+    } catch (er) {
+      $("asPickLoad").textContent = "Couldn\u2019t read this file in the browser, so the hub will pick the part for you.";
+    }
+  }
+  function pickTotal() { return PK.ranges.reduce(function (s, r) { return s + (r[1] - r[0]); }, 0); }
+  function pickX(t, w) { return t / (PK.dur || 1) * w; }
+  function pickT(clientX) { var r = $("asPickCv").getBoundingClientRect(); return Math.max(0, Math.min(PK.dur, (clientX - r.left) / r.width * PK.dur)); }
+  function pickDraw() {
+    var cv = $("asPickCv"); if (!PK.buf || !cv.isConnected) return;
+    var dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    if (!w) return;
+    if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); PK.peaks = null; }
+    var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    if (!PK.peaks) {
+      var ch = PK.buf.getChannelData(0), ch2 = PK.buf.numberOfChannels > 1 ? PK.buf.getChannelData(1) : null, n = Math.floor(w), step = Math.floor(ch.length / n) || 1, pk = new Float32Array(n);
+      for (var i = 0; i < n; i++) { var m = 0, s0 = i * step; for (var k = 0; k < step; k += 4) { var v = Math.abs(ch[s0 + k] || 0); if (ch2) v = (v + Math.abs(ch2[s0 + k] || 0)) / 2; if (v > m) m = v; } pk[i] = m; }
+      var mx = 0; for (i = 0; i < n; i++) if (pk[i] > mx) mx = pk[i]; for (i = 0; i < n; i++) pk[i] = pk[i] / (mx || 1);
+      PK.peaks = pk;
+    }
+    var mid = h / 2, inR = function (x) { var t = x / w * PK.dur; return PK.ranges.some(function (r) { return t >= r[0] && t <= r[1]; }); };
+    PK.ranges.forEach(function (r) {
+      var a = pickX(r[0], w), b = pickX(r[1], w);
+      g.fillStyle = "rgba(16,185,129,.18)"; g.fillRect(a, 0, b - a, h);
+      g.fillStyle = "rgba(110,231,183,.95)"; g.fillRect(a - 1, 0, 2, h); g.fillRect(b - 1, 0, 2, h);
+      g.fillRect(a - 4, mid - 9, 8, 18); g.fillRect(b - 4, mid - 9, 8, 18);
+    });
+    for (var x = 0; x < PK.peaks.length; x += 2) {
+      var y = Math.max(1, PK.peaks[x] * (h / 2 - 4));
+      g.fillStyle = inR(x) ? "#6ee7b7" : "rgba(255,255,255,.38)";
+      g.fillRect(x, mid - y, 1.4, y * 2);
+    }
+  }
+  function pickUi() {
+    var a = PK.audio, playing = a && !a.paused;
+    $("asPick").classList.toggle("is-playing", !!playing);
+    $("asPickPlay").setAttribute("aria-label", playing ? "Pause" : "Play the song");
+    $("asPickT").textContent = fmt(a ? a.currentTime : 0) + " / " + fmt(PK.dur);
+    $("asPickLine").style.left = (a && PK.dur ? a.currentTime / PK.dur * 100 : 0) + "%";
+    var tot = pickTotal();
+    $("asPickSum").textContent = PK.ranges.length ? tot.toFixed(1) + " s picked" + (tot < 8 ? " \u2014 pick at least 8 s" : tot > 25 ? " \u2014 the best 25 s will be used" : " \u2014 good") : "Nothing picked yet";
+    $("asPickSum").className = PK.ranges.length && tot < 8 ? "is-warn" : "";
+    $("asPickHear").disabled = !PK.ranges.length; $("asPickClear").disabled = !PK.ranges.length;
+    $("asPickParts").innerHTML = PK.ranges.map(function (r, i) {
+      return '<span class="as-pick-part"><button type="button" data-pkplay="' + i + '" aria-label="Play part ' + (i + 1) + '">' + fmt(r[0]) + "\u2013" + fmt(r[1]) + " \u00b7 " + (r[1] - r[0]).toFixed(1) + ' s</button><button type="button" data-pkdel="' + i + '" aria-label="Remove part ' + (i + 1) + '">\u00d7</button></span>';
+    }).join("");
+    if (playing && !PK.raf) PK.raf = requestAnimationFrame(function loop() {
+      PK.raf = 0; if (!PK.audio || PK.audio.paused) return;
+      if (PK.hear) {   // playing the picked parts back to back
+        var r = PK.ranges[PK.hear.i];
+        if (!r) { PK.audio.pause(); PK.hear = null; }
+        else if (PK.audio.currentTime >= r[1] && PK.hear.one) { PK.audio.pause(); PK.hear = null; }
+        else if (PK.audio.currentTime >= r[1]) { PK.hear.i++; var nx = PK.ranges[PK.hear.i]; if (nx) PK.audio.currentTime = nx[0]; else { PK.audio.pause(); PK.hear = null; } }
+      }
+      pickUi();
+    });
+  }
+  function pickPlayFrom(t, hear) {
+    if (!PK.audio) return; PK.hear = hear || null;
+    PK.audio.currentTime = t; PK.audio.play();
+    Array.prototype.forEach.call(document.querySelectorAll(".as-pl audio"), function (x) { x.pause(); });
+  }
+  $("asPickPlay").addEventListener("click", function () { if (!PK.audio) return; if (PK.audio.paused) { PK.hear = null; PK.audio.play(); } else PK.audio.pause(); });
+  $("asPickHear").addEventListener("click", function () { if (PK.ranges.length) pickPlayFrom(PK.ranges[0][0], { i: 0 }); });
+  $("asPickClear").addEventListener("click", function () { PK.ranges = []; pickDraw(); pickUi(); });
+  $("asPickParts").addEventListener("click", function (e) {
+    var p = e.target.closest("[data-pkplay]"), d = e.target.closest("[data-pkdel]");
+    if (p) { var i = +p.getAttribute("data-pkplay"); pickPlayFrom(PK.ranges[i][0], { i: i, one: true }); }
+    if (d) { PK.ranges.splice(+d.getAttribute("data-pkdel"), 1); pickDraw(); pickUi(); }
+  });
+  var cvEl = $("asPickCv");
+  cvEl.addEventListener("pointerdown", function (e) {
+    if (!PK.buf) return;
+    var w = cvEl.clientWidth, t = pickT(e.clientX), px = PK.dur / w * 7, hit = null;
+    PK.ranges.forEach(function (r, i) { if (Math.abs(t - r[0]) < px) hit = { i: i, edge: 0 }; else if (Math.abs(t - r[1]) < px) hit = { i: i, edge: 1 }; });
+    if (!hit) PK.ranges.forEach(function (r, i) { if (t > r[0] && t < r[1]) hit = { i: i, move: true, off: t - r[0], len: r[1] - r[0] }; });
+    if (!hit) {
+      if (PK.ranges.length >= 4) { PK.drag = { seekOnly: true, t0: t, x0: e.clientX }; }
+      else { PK.ranges.push([t, t]); hit = { i: PK.ranges.length - 1, edge: 1, fresh: true }; }
+    }
+    if (hit) PK.drag = Object.assign(hit, { t0: t, x0: e.clientX });
+    cvEl.setPointerCapture(e.pointerId);
+  });
+  cvEl.addEventListener("pointermove", function (e) {
+    var D = PK.drag; if (!PK.buf) return;
+    var w = cvEl.clientWidth, t = pickT(e.clientX), px = PK.dur / w * 7;
+    if (!D) { var near = PK.ranges.some(function (r) { return Math.abs(t - r[0]) < px || Math.abs(t - r[1]) < px; }); cvEl.style.cursor = near ? "ew-resize" : PK.ranges.some(function (r) { return t > r[0] && t < r[1]; }) ? "grab" : "crosshair"; return; }
+    if (D.seekOnly) return;
+    var r = PK.ranges[D.i];
+    if (D.move) { var a = Math.max(0, Math.min(PK.dur - D.len, t - D.off)); r[0] = a; r[1] = a + D.len; }
+    else { r[D.edge] = t; if (r[0] > r[1]) { r.reverse(); D.edge = 1 - D.edge; } }
+    pickDraw(); pickUi();
+  });
+  cvEl.addEventListener("pointerup", function (e) {
+    var D = PK.drag; PK.drag = null; if (!D) return;
+    var moved = Math.abs(e.clientX - D.x0) > 3;
+    if (!moved) {   // a click: drop a part that was only just started, then jump there
+      if (D.fresh) PK.ranges.splice(D.i, 1);
+      pickPlayFrom(D.t0);
+    } else if (!D.seekOnly) {
+      var r = PK.ranges[D.i]; if (r && r[1] - r[0] < 1) PK.ranges.splice(D.i, 1);
+      // merge parts that now overlap
+      PK.ranges.sort(function (a, b) { return a[0] - b[0]; });
+      for (var i = PK.ranges.length - 1; i > 0; i--) if (PK.ranges[i][0] <= PK.ranges[i - 1][1]) { PK.ranges[i - 1][1] = Math.max(PK.ranges[i - 1][1], PK.ranges[i][1]); PK.ranges.splice(i, 1); }
+    }
+    pickDraw(); pickUi();
+  });
+  window.addEventListener("resize", function () { if (PK.buf && !$("asPick").hidden) { PK.peaks = null; pickDraw(); } });
+
   async function saveArtistFrom(row, art) {
     var stEl = art.querySelector(".as-art-st"), say = function (t, k) { stEl.textContent = t || ""; stEl.className = "as-mk-st as-art-st" + (k ? " is-" + k : ""); };
     var n = window.prompt("Name this artist. You'll pick them by this name under \u201cSung by\u201d.", "");
@@ -1315,7 +1481,7 @@
     var art = e.target.closest(".as-item"); if (!art) return;
     var row = (this._rows || []).filter(function (x) { return x.id === art.getAttribute("data-id"); })[0]; if (!row) return;
     if (e.target.closest("[data-ren]")) { startRename(row, art); return; }
-    if (e.target.closest("[data-art]")) { saveArtistFrom(row, art); return; }
+    if (e.target.closest("[data-art]")) { openArtForm({ song: row }); return; }
     var mk = e.target.closest("[data-mk]"); if (mk) { makeVideo(row, mk.getAttribute("data-mk"), art); return; }
     if (e.target.closest("[data-reuse]")) {
       st.tool = row.mode.replace("audio_", ""); if (row.meta && row.meta.model && CAT[st.tool][row.meta.model]) { st.model[st.tool] = row.meta.model; if (st.tool === "music") setMusic([row.meta.model]); }
