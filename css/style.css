@@ -2592,3 +2592,96 @@ html[data-nav-theme] .site-header .nav-brand .logo-mark {
   -webkit-clip-path: polygon(58% 0, 12% 58%, 44% 58%, 32% 100%, 88% 38%, 56% 38%, 76% 0);
   clip-path: polygon(58% 0, 12% 58%, 44% 58%, 32% 100%, 88% 38%, 56% 38%, 76% 0);
 }
+
+
+/* ===========================
+   Glass menu bar (default menu theme, dark mode): translucent bubble bar, micro-bolt texture,
+   slanted dividers between sections, glowing bolt logo
+   =========================== */
+html[data-theme="dark"]:not([data-nav-theme]) .site-header {
+  border-bottom: 0;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cg fill='%23fff' fill-opacity='.05'%3E%3Cpath transform='translate%282 2%29' d='M1.6 0 L0 2.5 H1.2 L.8 4.3 L2.7 1.7 H1.5 Z'/%3E%3Cpath transform='translate%289 8.5%29' d='M1.6 0 L0 2.5 H1.2 L.8 4.3 L2.7 1.7 H1.5 Z'/%3E%3C/g%3E%3C/svg%3E"),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.014) 0 1px, transparent 1px 3px),
+    radial-gradient(40% 160% at 12% 0%, color-mix(in srgb, var(--color-accent) 16%, transparent), transparent 70%),
+    radial-gradient(30% 140% at 90% 0%, rgba(56,189,248,.07), transparent 70%),
+    linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.015) 55%, rgba(0,0,0,.12)),
+    rgba(9,9,14,.62);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.1), inset 0 -1px 0 rgba(255,255,255,.05), 0 12px 32px -18px rgba(0,0,0,.9);
+}
+/* a thin light line along the bottom edge */
+html[data-theme="dark"]:not([data-nav-theme]) .site-header::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-accent) 70%, transparent) 18%, rgba(255,255,255,.35) 50%, rgba(56,189,248,.45) 80%, transparent);
+  opacity: .7;
+}
+
+/* logo: the bolt sits on a small glass bubble and glows */
+html[data-theme="dark"]:not([data-nav-theme]) .nav-brand { position: relative; padding-left: 6px; gap: 14px; letter-spacing: -0.01em;
+  background: linear-gradient(180deg, #fff 30%, color-mix(in srgb, var(--color-accent) 35%, #fff)); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--color-accent) 30%, transparent)); }
+html[data-theme="dark"]:not([data-nav-theme]) .nav-brand::before {
+  content: ""; position: absolute; left: -4px; top: 50%; width: 38px; height: 38px; margin-top: -19px; border-radius: 50%; z-index: -1;
+  background: radial-gradient(circle at 32% 24%, rgba(255,255,255,.45), rgba(255,255,255,0) 32%),
+              radial-gradient(circle at 50% 62%, color-mix(in srgb, var(--color-accent) 40%, rgba(20,20,28,.9)), rgba(8,8,12,.95) 80%);
+  box-shadow: inset 0 -5px 10px rgba(0,0,0,.45), inset 0 1px 2px rgba(255,255,255,.35), 0 0 0 1px color-mix(in srgb, var(--color-accent) 45%, rgba(255,255,255,.15)),
+              0 0 22px -4px color-mix(in srgb, var(--color-accent) 75%, transparent);
+}
+html[data-theme="dark"]:not([data-nav-theme]) .site-header .nav-brand .logo-mark {
+  width: 22px; height: 30px; margin-left: 4px;
+  background: linear-gradient(170deg, #fff 8%, color-mix(in srgb, var(--color-accent) 40%, #fff) 38%, var(--color-accent) 62%, color-mix(in srgb, var(--color-accent) 60%, #0b3d1f));
+  background-size: 100% 220%; animation: airh-bolt 5s ease-in-out infinite;
+}
+@keyframes airh-bolt { 0%, 100% { background-position: 0 0; } 50% { background-position: 0 100%; } }
+html[data-theme="dark"]:not([data-nav-theme]) .nav-brand:hover { filter: drop-shadow(0 0 14px color-mix(in srgb, var(--color-accent) 55%, transparent)); }
+
+@media (min-width: 861px) {
+  /* slanted dividers: after the logo and after every section */
+  html[data-theme="dark"]:not([data-nav-theme]) .nav-brand { margin-right: 18px; }
+  html[data-theme="dark"]:not([data-nav-theme]) .nav-brand::after,
+  html[data-theme="dark"]:not([data-nav-theme]) .nav-links > li.nav-sec::after {
+    content: ""; position: absolute; top: 50%; width: 1.5px; height: 24px; margin-top: -12px; pointer-events: none;
+    background: linear-gradient(180deg, transparent, rgba(255,255,255,.32) 30%, color-mix(in srgb, var(--color-accent) 60%, rgba(255,255,255,.3)) 70%, transparent);
+    transform: skewX(-20deg); box-shadow: 0 0 6px color-mix(in srgb, var(--color-accent) 35%, transparent);
+  }
+  html[data-theme="dark"]:not([data-nav-theme]) .nav-brand::after { right: -18px; }
+  html[data-theme="dark"]:not([data-nav-theme]) .nav-links > li.nav-sec { margin-right: 6px; padding-right: 4px; }
+  html[data-theme="dark"]:not([data-nav-theme]) .nav-links > li.nav-sec::after { right: -3px; }
+
+  /* hover / current page: a slanted glass plate that matches the dividers */
+  html[data-theme="dark"]:not([data-nav-theme]) .nav-links a.nav-sec-link,
+  html[data-theme="dark"]:not([data-nav-theme]) .nav-links a.nav-plain-link { isolation: isolate; background: none !important; border-radius: 0; }
+  html[data-theme="dark"]:not([data-nav-theme]) .nav-links a.nav-sec-link::before,
+  html[data-theme="dark"]:not([data-nav-theme]) .nav-links a.nav-plain-link::before {
+    content: ""; position: absolute; inset: 2px 0; z-index: -1; transform: skewX(-20deg); border-radius: 6px; opacity: 0;
+    background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.04));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 0 0 1px rgba(255,255,255,.08);
+    transition: opacity .2s, box-shadow .2s;
+  }
+  html[data-theme="dark"]:not([data-nav-theme]) .nav-links .nav-sec:hover > a.nav-sec-link::before,
+  html[data-theme="dark"]:not([data-nav-theme]) .nav-links .nav-sec:focus-within > a.nav-sec-link::before,
+  html[data-theme="dark"]:not([data-nav-theme]) .nav-links a.nav-plain-link:hover::before { opacity: 1; }
+  html[data-theme="dark"]:not([data-nav-theme]) .nav-links .nav-sec.is-current > a.nav-sec-link::before {
+    opacity: 1; background: linear-gradient(180deg, color-mix(in srgb, var(--color-accent) 30%, rgba(255,255,255,.08)), color-mix(in srgb, var(--color-accent) 10%, transparent));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 0 0 1px color-mix(in srgb, var(--color-accent) 50%, transparent), 0 0 16px -4px color-mix(in srgb, var(--color-accent) 70%, transparent);
+  }
+  html[data-theme="dark"]:not([data-nav-theme]) .nav-links .nav-sec:hover > a.nav-sec-link,
+  html[data-theme="dark"]:not([data-nav-theme]) .nav-links .nav-sec:focus-within > a.nav-sec-link { color: #fff; text-shadow: 0 0 12px rgba(255,255,255,.35); }
+}
+
+/* right side: glass pills, glossy Start creating */
+html[data-theme="dark"]:not([data-nav-theme]) .site-header .theme-toggle,
+html[data-theme="dark"]:not([data-nav-theme]) .site-header .nav-auth-signout {
+  background: linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.03)); border-color: rgba(255,255,255,.14);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18);
+}
+html[data-theme="dark"]:not([data-nav-theme]) .site-header .nav-links a.nav-cta {
+  background: radial-gradient(120% 120% at 30% 0%, rgba(255,255,255,.45), transparent 45%), linear-gradient(180deg, color-mix(in srgb, var(--color-accent) 90%, #fff), var(--color-accent) 60%, color-mix(in srgb, var(--color-accent) 75%, #000));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -4px 10px -4px rgba(0,0,0,.35), 0 8px 22px -8px color-mix(in srgb, var(--color-accent) 85%, transparent);
+  transition: transform .2s, box-shadow .2s;
+}
+html[data-theme="dark"]:not([data-nav-theme]) .site-header .nav-links a.nav-cta:hover {
+  transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 0 26px -4px color-mix(in srgb, var(--color-accent) 90%, transparent);
+}
+@media (prefers-reduced-motion: reduce) { html[data-theme="dark"]:not([data-nav-theme]) .site-header .nav-brand .logo-mark { animation: none; } }
