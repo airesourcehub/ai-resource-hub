@@ -2699,3 +2699,40 @@ html[data-theme="dark"]:not([data-nav-theme]) .site-header .nav-brand .logo-mark
 html[data-theme="dark"]:not([data-nav-theme]) .nav-brand:hover .logo-mark { transform: translateY(-1px) rotate(-4deg); transition: transform .25s; }
 @media (min-width: 861px) and (max-width: 1240px) { html[data-theme="dark"]:not([data-nav-theme]) .nav-brand { font-size: 1.12rem; letter-spacing: .03em; } }
 @media (prefers-reduced-motion: reduce) { html[data-theme="dark"]:not([data-nav-theme]) .site-header .nav-brand .logo-mark { animation: none; } }
+
+
+/* Logo: every few seconds the bolt crackles — two sets of sparks on different clocks (7s and 9.5s) so the timing feels random */
+html[data-theme="dark"]:not([data-nav-theme]) .site-header .nav-brand .logo-mark { position: relative; overflow: visible; }
+html[data-theme="dark"]:not([data-nav-theme]) .site-header .nav-brand .logo-mark::before,
+html[data-theme="dark"]:not([data-nav-theme]) .site-header .nav-brand .logo-mark::after {
+  content: ""; position: absolute; inset: -9px -11px -7px -11px; pointer-events: none; opacity: 0;
+  background: center / 100% 100% no-repeat;
+}
+html[data-theme="dark"]:not([data-nav-theme]) .site-header .nav-brand .logo-mark::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 72'%3E%3Cdefs%3E%3Cfilter id='g' x='-50%25' y='-50%25' width='200%25' height='200%25'%3E%3CfeGaussianBlur stdDeviation='1.1' result='b'/%3E%3CfeMerge%3E%3CfeMergeNode in='b'/%3E%3CfeMergeNode in='SourceGraphic'/%3E%3C/feMerge%3E%3C/filter%3E%3C/defs%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round' filter='url%28%23g%29'%3E %3Cpath d='M30 6 L36 10 L33 14 L41 17 L38 21 L47 24' stroke='%23e0f2fe' stroke-width='1.3'/%3E %3Cpath d='M14 40 L8 43 L11 47 L4 50 L7 54 L1 57' stroke='%23bbf7d0' stroke-width='1.1'/%3E %3Cpath d='M26 62 L29 66 L25 68 L30 71' stroke='%23fff' stroke-width='1'/%3E %3Cpath d='M44 30 L50 29 L49 34 L56 33' stroke='%23a7f3d0' stroke-width='1'/%3E%3C/g%3E%3C/svg%3E"), radial-gradient(closest-side, rgba(220,252,231,.55), rgba(74,222,128,.18) 55%, transparent);
+  animation: airh-zap-a 7s linear infinite;
+}
+html[data-theme="dark"]:not([data-nav-theme]) .site-header .nav-brand .logo-mark::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 72'%3E%3Cdefs%3E%3Cfilter id='g' x='-50%25' y='-50%25' width='200%25' height='200%25'%3E%3CfeGaussianBlur stdDeviation='1.1' result='b'/%3E%3CfeMerge%3E%3CfeMergeNode in='b'/%3E%3CfeMergeNode in='SourceGraphic'/%3E%3C/feMerge%3E%3C/filter%3E%3C/defs%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round' filter='url%28%23g%29'%3E %3Cpath d='M22 4 L17 8 L21 11 L13 14 L17 18 L9 20' stroke='%23fff' stroke-width='1.2'/%3E %3Cpath d='M46 22 L52 25 L48 28 L55 31 L51 35 L58 37' stroke='%23e0f2fe' stroke-width='1.2'/%3E %3Cpath d='M19 50 L13 55 L18 57 L12 62' stroke='%23bbf7d0' stroke-width='1'/%3E %3Cpath d='M36 44 L41 49 L37 51 L42 56' stroke='%23a7f3d0' stroke-width='.9'/%3E%3C/g%3E%3C/svg%3E");
+  animation: airh-zap-b 9.5s linear 2.3s infinite;
+}
+@keyframes airh-zap-a {
+  0%, 88%, 100% { opacity: 0; transform: none; }
+  89% { opacity: 1; transform: translate(-1px, 1px) scale(1.04); }
+  90% { opacity: .15; }
+  91% { opacity: .95; transform: translate(1px, -1px) scaleX(-1); }
+  92.5% { opacity: .3; transform: scaleX(-1); }
+  93.5% { opacity: .85; transform: translate(0, 1px); }
+  95% { opacity: 0; }
+}
+@keyframes airh-zap-b {
+  0%, 90%, 100% { opacity: 0; transform: none; }
+  91% { opacity: .9; transform: scale(1.06) rotate(4deg); }
+  92% { opacity: .1; }
+  93% { opacity: 1; transform: scaleY(-1) rotate(-3deg); }
+  94.5% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="dark"]:not([data-nav-theme]) .site-header .nav-brand .logo-mark::before,
+  html[data-theme="dark"]:not([data-nav-theme]) .site-header .nav-brand .logo-mark::after { animation: none; }
+}
