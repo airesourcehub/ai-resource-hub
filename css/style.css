@@ -2751,3 +2751,17 @@ html[data-theme="dark"]:not([data-nav-theme]) .site-header .nav-brand .logo-mark
 
 /* Room between System Status (and its hover plate) and the profile picture */
 @media (min-width: 861px) { .nav-links > li.nav-plain { margin-right: 18px; } }
+
+
+/* The Audio Studio backdrop, now on every page: a soft aurora of the model colours over a faint grid */
+html[data-theme="dark"] body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(38vw 30vw at 12% 18%, rgba(245,158,11,.16), transparent 70%),
+    radial-gradient(42vw 34vw at 88% 30%, rgba(56,189,248,.15), transparent 70%),
+    radial-gradient(46vw 36vw at 55% 100%, rgba(217,70,239,.16), transparent 70%),
+    linear-gradient(rgba(255,255,255,.022) 1px, transparent 1px) 0 0 / 34px 34px,
+    linear-gradient(90deg, rgba(255,255,255,.022) 1px, transparent 1px) 0 0 / 34px 34px,
+    #07070a;
+}
+

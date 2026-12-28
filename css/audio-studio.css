@@ -346,18 +346,6 @@
 .as-item[style]:hover, .as-item[style].is-playing { background-position: 6px -4px, 0 0, 0 0, 0 0; }
 .as-item[style] { transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s, border-color .35s, background-position 1.2s ease-out; }
 
-/* a soft aurora behind everything, so the glass has something to show through */
-[data-theme="dark"] main.as::before {
-  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background:
-    radial-gradient(38vw 30vw at 12% 18%, rgba(245,158,11,.16), transparent 70%),
-    radial-gradient(42vw 34vw at 88% 30%, rgba(56,189,248,.15), transparent 70%),
-    radial-gradient(46vw 36vw at 55% 100%, rgba(217,70,239,.16), transparent 70%),
-    linear-gradient(rgba(255,255,255,.022) 1px, transparent 1px) 0 0 / 34px 34px,
-    linear-gradient(90deg, rgba(255,255,255,.022) 1px, transparent 1px) 0 0 / 34px 34px,
-    #07070a;
-}
-
 /* side panel: same frosted glass as the cards */
 [data-theme="dark"] .as .vs-panel {
   background: linear-gradient(165deg, rgba(255,255,255,.07), rgba(255,255,255,.015) 40%, rgba(10,10,16,.35));
