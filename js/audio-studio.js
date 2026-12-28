@@ -28,7 +28,7 @@
   var VLANGS = ["ar","da","de","el","en","es","fi","fr","he","hi","it","ja","ko","ms","nl","no","pl","pt","ru","sv","sw","tr","zh"];
   var LANG_NAMES = { ar: "Arabic", da: "Danish", de: "German", el: "Greek", en: "English", es: "Spanish", fi: "Finnish", fr: "French", he: "Hebrew", hi: "Hindi", it: "Italian", ja: "Japanese", ko: "Korean", ms: "Malay", nl: "Dutch", no: "Norwegian", pl: "Polish", pt: "Portuguese", ru: "Russian", sv: "Swedish", sw: "Swahili", tr: "Turkish", zh: "Chinese", yue: "Cantonese" };
   var COPY = {
-    music: { h: "AI Music", lead: "Full songs from a style and your lyrics, made on the hub's GPU. Pick a model, describe the sound, paste your lyrics.", label: "Style",
+    music: { h: "Generate More Ways Than One", lead: "Full songs from a style and your lyrics, made on the hub's GPU. Pick a model, describe the sound, paste your lyrics.", label: "Style",
              ph: { ace15: "Late-night trap, 95 BPM, heavy 808 bass, dark synths, male rap vocals, atmospheric club vibe", minimax3: "Dancehall. Bouncy and sunny, island drums, deep bass, confident male vocals with a catchy hook", aceflash: "Sarcastic contemporary R&B with a slow-burning pocket, dry close-miked male vocal, warm keys and sub bass" },
              hint: { ace15: "Genre, mood, instruments and vocal type. BPM and key go below.", minimax3: "Genre, mood, instruments and vocals. BPM, key and time go below; don't put the length here.", aceflash: "Genre, mood, instruments and vocals. BPM, key and time go below; the length is the slider." } },
     sfx: { h: "Sound Effects", lead: "Foley, ambience, risers, hits and loops from a description. Up to 47 seconds.", label: "Describe the sound",
