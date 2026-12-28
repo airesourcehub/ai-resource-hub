@@ -589,3 +589,13 @@
   .as-orb:hover .as-orb-ball::after, .as-shelf.is-open .as-orb-ball::after, .as-pronbar:hover::after { animation: none; }
   .as-pron-body { animation: none; }
 }
+
+/* closed shelves sit side by side; an open shelf takes the whole row and its tray slides out */
+.as-people { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; }
+.as-shelf { min-height: 0; grid-template-columns: 130px; }
+.as-shelf .as-tray { display: none; }
+.as-shelf.is-open { flex: 1 1 100%; grid-template-columns: 130px minmax(0, 1fr); }
+.as-shelf.is-open .as-tray { display: grid; animation: as-slide .6s cubic-bezier(.2,.8,.2,1); }
+.as-people > .as-art-new { flex: 1 1 100%; }
+@keyframes as-slide { from { clip-path: inset(-30px 100% -30px 0 round 18px); opacity: 0; transform: translateX(-30px); } to { clip-path: inset(-30px -30px -30px -30px round 18px); opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .as-shelf.is-open .as-tray { animation: none; } }
