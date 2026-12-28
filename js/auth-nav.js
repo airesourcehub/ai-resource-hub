@@ -31,8 +31,8 @@ document.addEventListener("DOMContentLoaded", function () {
   var AV_CACHE = "airh-nav-avatar";
   function avHtml(user, url, name) {
     var label = (name || user.email || "You").trim(), init = label.charAt(0).toUpperCase() || "?";
-    return '<a href="profile.html" class="nav-auth-av" title="' + escapeHtml(user.email || "Your profile") + ' \u2014 view your profile" aria-label="Your profile">' +
-      (url ? '<img src="' + escapeHtml(url) + '" alt="" referrerpolicy="no-referrer">' : '<span>' + escapeHtml(init) + '</span>') + '</a>';
+    return '<a href="profile.html" class="nav-auth-av" style="width:36px;height:36px;flex:none;border-radius:50%;overflow:hidden" title="' + escapeHtml(user.email || "Your profile") + ' \u2014 view your profile" aria-label="Your profile">' +
+      (url ? '<img src="' + escapeHtml(url) + '" alt="" width="36" height="36" style="width:36px;height:36px;border-radius:50%;object-fit:cover;display:block" referrerpolicy="no-referrer">' : '<span>' + escapeHtml(init) + '</span>') + '</a>';
   }
   function render(session) {
     if (session && session.user) {
