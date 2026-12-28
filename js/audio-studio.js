@@ -579,7 +579,7 @@
     $("asArtName").hidden = !!ART.redo; $("asArtName").value = "";
     var mode = $("asArtMode");
     if (ART.redo) { mode.hidden = false; mode.textContent = "Redo " + ART.redo.name + "\u2019s voice: add the song again and pick the part where they sing or rap alone. Their name, picture and style stay."; }
-    else if (o.song) { mode.hidden = false; mode.textContent = "Saving a voice from \u201c" + (o.song.title || "this song") + "\u201d. Pick the part where the singer you want sings alone."; }
+    else if (o.song) { mode.hidden = false; mode.textContent = "Saving a voice from \u201c" + (((o.song.meta || {}).title || o.song.prompt || "this song").slice(0, 70)) + "\u201d. Pick the part where the singer you want sings alone."; }
     else mode.hidden = true;
     $("asArtSave").textContent = ART.redo ? "Update voice" : "Save artist";
     $("asArtSt").textContent = "";
