@@ -332,10 +332,10 @@
 
 /* ================= Round 2: signature micro-patterns, a backdrop for the glass, glass side panel ================= */
 /* Each model has its own tiny mark: ACE Flash = little bolts, ACE-Step = little steps, MiniMax = min dot + max ring */
-[data-mp] { --mp: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Ccircle cx='4' cy='4' r='.9' fill='%23fff' fill-opacity='.10'/%3E%3C/svg%3E"); }
-[data-mp="aceflash"] { --mp: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26'%3E%3Cg fill='%23fcd34d' fill-opacity='.20'%3E%3Cpath transform='translate%284 3%29' d='M3 0 L0 4.6 H2.3 L1.6 8 L5.2 3.1 H2.8 Z'/%3E%3Cpath transform='translate%2817 16%29' d='M3 0 L0 4.6 H2.3 L1.6 8 L5.2 3.1 H2.8 Z'/%3E%3C/g%3E%3C/svg%3E"); }
-[data-mp="ace15"] { --mp: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26'%3E%3Cg fill='none' stroke='%237dd3fc' stroke-opacity='.22' stroke-width='1.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10h2.6V7.4h2.6V4.8h2.6'/%3E%3Cpath d='M16 23h2.6v-2.6h2.6v-2.6h2.6'/%3E%3C/g%3E%3C/svg%3E"); }
-[data-mp="minimax3"] { --mp: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Ccircle cx='5' cy='5' r='1' fill='%23f0abfc' fill-opacity='.28'/%3E%3Ccircle cx='16' cy='16' r='2.4' fill='none' stroke='%23f0abfc' stroke-opacity='.22' stroke-width='.9'/%3E%3C/svg%3E"); }
+[data-mp] { --mp: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Ccircle cx='4' cy='4' r='.9' fill='%23fff' fill-opacity='.05'/%3E%3C/svg%3E"); }
+[data-mp="aceflash"] { --mp: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26'%3E%3Cg fill='%23fcd34d' fill-opacity='.09'%3E%3Cpath transform='translate%284 3%29' d='M3 0 L0 4.6 H2.3 L1.6 8 L5.2 3.1 H2.8 Z'/%3E%3Cpath transform='translate%2817 16%29' d='M3 0 L0 4.6 H2.3 L1.6 8 L5.2 3.1 H2.8 Z'/%3E%3C/g%3E%3C/svg%3E"); }
+[data-mp="ace15"] { --mp: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26'%3E%3Cg fill='none' stroke='%237dd3fc' stroke-opacity='.09' stroke-width='1.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10h2.6V7.4h2.6V4.8h2.6'/%3E%3Cpath d='M16 23h2.6v-2.6h2.6v-2.6h2.6'/%3E%3C/g%3E%3C/svg%3E"); }
+[data-mp="minimax3"] { --mp: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Ccircle cx='5' cy='5' r='1' fill='%23f0abfc' fill-opacity='.12'/%3E%3Ccircle cx='16' cy='16' r='2.4' fill='none' stroke='%23f0abfc' stroke-opacity='.09' stroke-width='.9'/%3E%3C/svg%3E"); }
 .as-item[style] {
   background:
     var(--mp),
@@ -405,3 +405,26 @@
   box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -6px 14px -6px rgba(0,0,0,.35), 0 10px 26px -10px rgba(34,197,94,.75);
 }
 @media (prefers-reduced-motion: reduce) { .as-model[style] { transition: none; } .as-model[style]:hover { transform: none; } }
+
+/* ================= Round 3: patterns only in the empty glass; big cover on the left ================= */
+/* everything sitting on the card gets its own solid backing, so the pattern never runs under it */
+.as-item[style] .as-pl { background: color-mix(in srgb, var(--mc) 10%, #0b0b11); border-color: color-mix(in srgb, var(--mc) 22%, rgba(255,255,255,.08)); }
+.as-item[style] .btn-secondary, .as-item[style] .as-mk .btn:not(.btn-primary) {
+  background: color-mix(in srgb, var(--mc) 16%, #15151c) !important; border: 1px solid color-mix(in srgb, var(--mc) 28%, rgba(255,255,255,.1)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.as-item[style] .btn-secondary:hover, .as-item[style] .as-mk .btn:not(.btn-primary):hover { background: color-mix(in srgb, var(--mc) 34%, #15151c) !important; }
+.as-item[style] .as-tag { background: color-mix(in srgb, var(--mc) 45%, #15151c); backdrop-filter: none; }
+/* text: a soft halo in the card's own colour clears the pattern behind the letters */
+.as-item[style] .as-item-head, .as-item[style] .as-desc, .as-item[style] details > summary, .as-item[style] .as-mk-lbl, .as-item[style] .as-mk-st,
+.as-model[style] strong, .as-model[style] span {
+  text-shadow: 0 0 4px color-mix(in srgb, var(--mc) 12%, #0b0b11), 0 0 10px color-mix(in srgb, var(--mc) 12%, #0b0b11), 0 0 18px color-mix(in srgb, var(--mc) 10%, #0b0b11);
+}
+.as-model[style] .as-check { background: #0d0d13; }
+
+/* cover art fills the left side of the track */
+@media (min-width: 701px) {
+  .as-item.has-cov { position: relative; grid-template-columns: minmax(0, 1fr); padding-left: 236px; min-height: 236px; }
+  .as-item.has-cov > * { grid-column: 1; }
+  .as-item.has-cov > .as-cov { position: absolute; left: 12px; top: 12px; bottom: 12px; width: 210px; height: auto; grid-row: auto;
+    border-radius: 12px; object-fit: cover; z-index: 1; }
+  .as-item.has-cov > .as-cov-plain svg, .as-item.has-cov > .as-cov-live svg { width: 54px; height: 54px; }
+}
