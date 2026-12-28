@@ -325,3 +325,7 @@
   .as-item[style]:hover, .as-item[style].is-playing { transform: none; }
   .as-item[style]:hover::after, .as-item[style].is-playing::after, .as-pl.is-playing .as-pl-btn { animation: none; }
 }
+
+/* the open download menu sits above the rest of its card */
+.as-item[style] > *:has(.as-dlm[open]) { z-index: 8; }
+.as-dlm-menu { z-index: 30; background: rgba(16,16,24,.97); }
