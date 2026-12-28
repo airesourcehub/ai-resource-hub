@@ -714,6 +714,20 @@
   });
 
   var PLAY_IC = '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>';
+  // Download menu: the full song (MP3 + WAV masters), and once it's split, the acapella and instrumental too
+  function dlMenu(m, url) {
+    var a = function (href, name, note) { return '<a href="' + esc(absUrl(href)) + '" download>' + name + (note ? "<small>" + note + "</small>" : "") + "</a>"; };
+    var full = a(url, "MP3", "full song") + (m.wav_cd ? a(m.wav, "WAV 24-bit", "48 kHz master") + a(m.wav_cd, "WAV 16-bit", "44.1 kHz, CD") : m.wav ? a(m.wav, "WAV", "mastered") : "");
+    var sp = m.split, splitPart = "";
+    if (sp) splitPart = "<hr><p>Split</p>" + a(sp.vocals, "Acapella", "MP3") + a(sp.instrumental, "Instrumental", "MP3") +
+      (sp.job ? a("/files/" + sp.job + "/stems.zip", "Acapella + instrumental", "WAV zip") : "");
+    return '<details class="as-dlm"><summary class="btn btn-primary btn-sm">Download <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>' +
+      '<div class="as-dlm-menu"><p>Full song</p>' + full + splitPart + "</div></details>";
+  }
+  document.addEventListener("click", function (e) {   // one menu open at a time; a click elsewhere closes it
+    Array.prototype.forEach.call(document.querySelectorAll(".as-dlm[open]"), function (d) { if (!d.contains(e.target) || e.target.closest(".as-dlm-menu a")) d.open = false; });
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") Array.prototype.forEach.call(document.querySelectorAll(".as-dlm[open]"), function (d) { d.open = false; d.querySelector("summary").focus(); }); });
   var SPLIT_IC = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 8h4l3-3M3 16h4l3 3"/><path d="M14 5v3M17 3v7M20 6v1M14 16v3M17 14v7M20 17v1"/></svg>';
   var SHARE_IC = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg>';
   // Plays: one count each time a song starts from the beginning (pausing and resuming doesn't count again).
@@ -794,6 +808,7 @@
       var sr = await client.from("render_jobs").select("meta").eq("id", jid).maybeSingle();
       await client.from("render_jobs").update({ meta: Object.assign({}, (sr.data || {}).meta || {}, { split_of: id }) }).eq("id", jid);
       stt.textContent = ""; b.lastChild.textContent = "Hide split";
+      var old = art.querySelector(".as-dlm"); if (old) { var t = document.createElement("div"); t.innerHTML = dlMenu(meta, absUrl(row.result_url)); old.replaceWith(t.firstChild); }
       openSplit(art, row);
     } catch (er) { stt.textContent = "Couldn't split it: " + (er.message || er); }
     b.disabled = false;
@@ -814,7 +829,7 @@
     var sp = row.meta.split, box = document.createElement("div");
     box.className = "as-split";
     box.innerHTML = '<div class="as-split-bar"><button type="button" class="btn btn-primary btn-sm as-sp-play" data-sp="play" disabled>Loading…</button>' +
-      '<span class="as-sp-time">0:00 / 0:00</span><span class="as-sp-dl"><a href="' + esc(absUrl(sp.vocals)) + '" download>Acapella MP3</a> · <a href="' + esc(absUrl(sp.instrumental)) + '" download>Instrumental MP3</a></span></div>' +
+      '<span class="as-sp-time">0:00 / 0:00</span><span class="as-sp-dl">Downloads are in the Download menu</span></div>' +
       '<div class="as-lanes">' + lane("vocals", "Acapella") + lane("instrumental", "Instrumental") + '<div class="as-headwrap" aria-hidden="true"><div class="as-head"></div></div></div>';
     var acts = art.querySelector(".as-acts"); acts.parentNode.insertBefore(box, acts.nextSibling);
     var S = { art: art, box: box, bufs: {}, gains: {}, srcs: [], mute: { vocals: false, instrumental: false }, solo: null, pos: 0, playing: false, t0: 0, dur: 0 };
@@ -918,8 +933,7 @@
         (stems ? '<div class="as-stems">' + stems + "</div>" : '<audio controls preload="none" src="' + esc(url) + '"></audio>') +
         (m.optimized_prompt ? '<details class="as-opt-used"><summary>Optimized prompt</summary><p>' + esc(m.optimized_prompt).replace(/\n/g, "<br>") + "</p></details>"
           : (m.params && m.params.optimize && m.optimized_prompt === null ? '<p class="as-opt-used as-hint">Optimize was on, but the rewrite failed, so your Style text was used as written.</p>' : "")) +
-        '<div class="as-acts">' + (m.wav_cd ? '<a class="btn btn-secondary btn-sm" href="' + esc(absUrl(m.wav)) + '" download title="Lossless master: 24-bit, 48 kHz">WAV 24-bit · 48 kHz</a><a class="btn btn-secondary btn-sm" href="' + esc(absUrl(m.wav_cd)) + '" download title="CD standard: 16-bit, 44.1 kHz">WAV 16-bit · 44.1 kHz</a>'
-        : m.wav ? '<a class="btn btn-secondary btn-sm" href="' + esc(absUrl(m.wav)) + '" download>Mastered WAV</a>' : "") + (m.zip ? '<a class="btn btn-primary btn-sm" href="' + esc(absUrl(m.zip)) + '" download>All stems (WAV zip)</a>' : '<a class="btn btn-primary btn-sm" href="' + esc(url) + '" download>Download MP3</a>') +
+        '<div class="as-acts">' + (m.zip ? '<a class="btn btn-primary btn-sm" href="' + esc(absUrl(m.zip)) + '" download>All stems (WAV zip)</a>' : dlMenu(m, url)) +
         (x.mode === "audio_music" || x.mode === "audio_sfx" ? '<button type="button" class="btn btn-secondary btn-sm as-share" data-share="1">' + SHARE_IC + "Share</button>" : "") +
         (x.mode === "audio_music" ? '<button type="button" class="btn btn-secondary btn-sm as-splitbtn" data-split="1" title="Split the track into acapella and instrumental">' + SPLIT_IC + (m.split ? "Show split" : "Split track") + "</button>" : "") +
         (x.prompt && x.mode !== "audio_stems" && x.mode !== "audio_voiceover" && x.mode !== "audio_artist" ? '<button type="button" class="btn btn-secondary btn-sm" data-reuse="1">Use again</button>' : "") +
