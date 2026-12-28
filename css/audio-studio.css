@@ -329,3 +329,79 @@
 /* the open download menu sits above the rest of its card */
 .as-item[style] > *:has(.as-dlm[open]) { z-index: 8; }
 .as-dlm-menu { z-index: 30; background: rgba(16,16,24,.97); }
+
+/* ================= Round 2: signature micro-patterns, a backdrop for the glass, glass side panel ================= */
+/* Each model has its own tiny mark: ACE Flash = little bolts, ACE-Step = little steps, MiniMax = min dot + max ring */
+[data-mp] { --mp: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Ccircle cx='4' cy='4' r='.9' fill='%23fff' fill-opacity='.10'/%3E%3C/svg%3E"); }
+[data-mp="aceflash"] { --mp: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26'%3E%3Cg fill='%23fcd34d' fill-opacity='.20'%3E%3Cpath transform='translate%284 3%29' d='M3 0 L0 4.6 H2.3 L1.6 8 L5.2 3.1 H2.8 Z'/%3E%3Cpath transform='translate%2817 16%29' d='M3 0 L0 4.6 H2.3 L1.6 8 L5.2 3.1 H2.8 Z'/%3E%3C/g%3E%3C/svg%3E"); }
+[data-mp="ace15"] { --mp: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26'%3E%3Cg fill='none' stroke='%237dd3fc' stroke-opacity='.22' stroke-width='1.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10h2.6V7.4h2.6V4.8h2.6'/%3E%3Cpath d='M16 23h2.6v-2.6h2.6v-2.6h2.6'/%3E%3C/g%3E%3C/svg%3E"); }
+[data-mp="minimax3"] { --mp: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Ccircle cx='5' cy='5' r='1' fill='%23f0abfc' fill-opacity='.28'/%3E%3Ccircle cx='16' cy='16' r='2.4' fill='none' stroke='%23f0abfc' stroke-opacity='.22' stroke-width='.9'/%3E%3C/svg%3E"); }
+.as-item[style] {
+  background:
+    var(--mp),
+    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--mc) 42%, transparent), transparent 60%),
+    radial-gradient(90% 120% at 100% 100%, color-mix(in srgb, var(--mc) 22%, transparent), transparent 65%),
+    linear-gradient(160deg, color-mix(in srgb, var(--mc) 20%, rgba(22,22,30,.42)), rgba(10,10,16,.58));
+}
+.as-item[style]:hover, .as-item[style].is-playing { background-position: 6px -4px, 0 0, 0 0, 0 0; }
+.as-item[style] { transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s, border-color .35s, background-position 1.2s ease-out; }
+
+/* a soft aurora behind everything, so the glass has something to show through */
+[data-theme="dark"] main.as::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(38vw 30vw at 12% 18%, rgba(245,158,11,.16), transparent 70%),
+    radial-gradient(42vw 34vw at 88% 30%, rgba(56,189,248,.15), transparent 70%),
+    radial-gradient(46vw 36vw at 55% 100%, rgba(217,70,239,.16), transparent 70%),
+    linear-gradient(rgba(255,255,255,.022) 1px, transparent 1px) 0 0 / 34px 34px,
+    linear-gradient(90deg, rgba(255,255,255,.022) 1px, transparent 1px) 0 0 / 34px 34px,
+    #07070a;
+}
+
+/* side panel: same frosted glass as the cards */
+[data-theme="dark"] .as .vs-panel {
+  background: linear-gradient(165deg, rgba(255,255,255,.07), rgba(255,255,255,.015) 40%, rgba(10,10,16,.35));
+  -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5);
+  border-color: rgba(255,255,255,.12);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 0 1px rgba(255,255,255,.03), 0 24px 60px -30px rgba(0,0,0,.8);
+}
+[data-theme="dark"] .as .vs-tabs { border-bottom-color: rgba(255,255,255,.08); }
+[data-theme="dark"] .as .vs-tabs button.is-on { background: rgba(255,255,255,.1); box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 4px 14px -6px rgba(0,0,0,.6); border-radius: 10px; }
+[data-theme="dark"] .as .vs-panel textarea, [data-theme="dark"] .as .vs-panel input[type="url"], [data-theme="dark"] .as .vs-panel input[type="text"],
+[data-theme="dark"] .as .vs-panel input[type="number"], [data-theme="dark"] .as .vs-panel select {
+  background: rgba(0,0,0,.32); border-color: rgba(255,255,255,.1); box-shadow: inset 0 1px 3px rgba(0,0,0,.45);
+}
+[data-theme="dark"] .as .vs-panel .as-suno-listen, [data-theme="dark"] .as .vs-panel .as-suno-drop {
+  background: rgba(255,255,255,.035); border-color: rgba(255,255,255,.1);
+}
+
+/* model cards in the panel: little glass bubbles with the same pattern */
+.as-model[style] {
+  position: relative; isolation: isolate; overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--mc) 35%, rgba(255,255,255,.1));
+  background:
+    var(--mp),
+    radial-gradient(120% 100% at 0% 0%, color-mix(in srgb, var(--mc) 26%, transparent), transparent 62%),
+    linear-gradient(160deg, color-mix(in srgb, var(--mc) 12%, rgba(22,22,30,.4)), rgba(10,10,16,.5));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.16), inset 0 -14px 26px -16px rgba(0,0,0,.5), 0 8px 20px -14px color-mix(in srgb, var(--mc) 60%, transparent);
+  transition: transform .3s cubic-bezier(.2,.8,.2,1), box-shadow .3s, border-color .3s;
+}
+.as-model[style]::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
+  background: linear-gradient(180deg, rgba(255,255,255,.12), transparent 45%); }
+.as-model[style]:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--mc) 65%, #fff);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 0 26px -6px color-mix(in srgb, var(--mc) 55%, transparent); }
+.as-model[style].is-on {
+  border-color: color-mix(in srgb, var(--mc) 85%, #fff);
+  background:
+    var(--mp),
+    radial-gradient(120% 100% at 0% 0%, color-mix(in srgb, var(--mc) 48%, transparent), transparent 62%),
+    linear-gradient(160deg, color-mix(in srgb, var(--mc) 26%, rgba(22,22,30,.4)), rgba(10,10,16,.5));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 0 0 1px color-mix(in srgb, var(--mc) 40%, transparent), 0 10px 30px -10px color-mix(in srgb, var(--mc) 75%, transparent);
+}
+.as-model[style] span { color: rgba(255,255,255,.72); }
+
+/* the Generate button gets the glass shine too */
+[data-theme="dark"] .as #asGo, [data-theme="dark"] .as .vs-go {
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -6px 14px -6px rgba(0,0,0,.35), 0 10px 26px -10px rgba(34,197,94,.75);
+}
+@media (prefers-reduced-motion: reduce) { .as-model[style] { transition: none; } .as-model[style]:hover { transform: none; } }

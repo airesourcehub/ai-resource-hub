@@ -63,7 +63,7 @@
     chatterbox_turbo: "#fb7185", chatterbox: "#ef4444", chatterbox_mtl: "#f97316", kokoro: "#a78bfa", voice_pipeline: "#14b8a6",
     vocals: "#94a3b8", "4stem": "#64748b", "6stem": "#78716c", seedvc: "#2dd4bf" };
   function mc(k) { return MODEL_COLORS[k] || ""; }
-  function mcStyle(k) { return mc(k) ? ' style="--mc:' + mc(k) + '"' : ""; }
+  function mcStyle(k) { return mc(k) ? ' style="--mc:' + mc(k) + '" data-mp="' + esc(k) + '"' : ""; }
 
   // Music: pick one or more models; each picked model makes its own version of the song.
   function musicPicked() { var all = Object.keys(CAT.music || {}); var p = all.filter(function (k) { return st.multi.indexOf(k) >= 0; }); return p.length ? p : [all[0]]; }
