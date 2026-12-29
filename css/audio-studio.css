@@ -778,3 +778,26 @@
 .as-fit.is-warn { color: #fde68a; border-color: rgba(245,158,11,.45); background: rgba(245,158,11,.1); }
 .as-fit.is-ok { color: #bbf7d0; border-color: rgba(34,197,94,.35); background: rgba(34,197,94,.08); }
 .as-fit strong { color: #fff; }
+
+/* ================= Stems cards: same player and glass as songs ================= */
+[data-mp="vocals"], [data-mp="4stem"], [data-mp="6stem"] { --mp: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='20'%3E%3Cpath d='M0 10 Q5 3 10 10 T20 10 T30 10 T40 10' fill='none' stroke='%23c7d2fe' stroke-opacity='.1' stroke-width='1.2'/%3E%3C/svg%3E"); }
+.as-stems { display: grid; gap: 10px; }
+.as-stem { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.as-stem-n { font-size: .88rem; font-weight: 700; color: #fff; text-transform: none; }
+.as-stem-dl { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 999px; font-size: .78rem; font-weight: 700; color: #fff; text-decoration: none;
+  border: 1px solid color-mix(in srgb, var(--mc, #fff) 35%, rgba(255,255,255,.12)); background: linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.02));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 6px 14px -8px rgba(0,0,0,.8); transition: border-color .2s, box-shadow .2s; }
+.as-stem-dl:hover { border-color: color-mix(in srgb, var(--mc, #fff) 70%, transparent); box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 0 16px -4px var(--mc, #fff); }
+.as-stem-dl:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.as-cov-stem { display: grid; place-items: center; color: #fff;
+  background: radial-gradient(120% 90% at 30% 20%, color-mix(in srgb, var(--mc, #6366f1) 55%, #fff 8%), color-mix(in srgb, var(--mc, #6366f1) 35%, #05060c) 55%, #05060c 100%); }
+.as-cov-stem svg { width: 46%; height: auto; filter: drop-shadow(0 0 10px color-mix(in srgb, var(--mc, #6366f1) 80%, transparent)); }
+@media (max-width: 600px) {
+  .as-stem { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; }
+  .as-stem-n { grid-column: 1 / -1; }
+  .as-stem-dl span { display: none; }
+  .as-stem-dl { width: 40px; padding: 0; justify-content: center; }
+}
+.as-stem .as-pl span, .as-stem .as-stem-dl span { grid-column: auto; text-transform: none; }
+.as-stem .as-pl-t { font-size: .82rem; font-weight: 400; }
+.as-stem .as-stem-dl span { font-size: .78rem; font-weight: 700; }
