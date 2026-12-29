@@ -2640,14 +2640,14 @@ html[data-theme="dark"]:not([data-nav-theme]) .nav-brand:hover { filter: drop-sh
   /* slanted dividers: after the logo and after every section */
   html[data-theme="dark"]:not([data-nav-theme]) .nav-brand { margin-right: 18px; }
   html[data-theme="dark"]:not([data-nav-theme]) .nav-brand::after,
-  html[data-theme="dark"]:not([data-nav-theme]) .nav-links > li.nav-sec::after {
+  html[data-theme="dark"]:not([data-nav-theme]) .nav-links > li.nav-sec > a.nav-sec-link::after {
     content: ""; position: absolute; top: 50%; width: 1.5px; height: 24px; margin-top: -12px; pointer-events: none;
     background: linear-gradient(180deg, transparent, rgba(255,255,255,.32) 30%, color-mix(in srgb, var(--color-accent) 60%, rgba(255,255,255,.3)) 70%, transparent);
     transform: skewX(-20deg); box-shadow: 0 0 6px color-mix(in srgb, var(--color-accent) 35%, transparent);
   }
   html[data-theme="dark"]:not([data-nav-theme]) .nav-brand::after { right: -18px; }
   html[data-theme="dark"]:not([data-nav-theme]) .nav-links > li.nav-sec { margin-right: 6px; padding-right: 4px; }
-  html[data-theme="dark"]:not([data-nav-theme]) .nav-links > li.nav-sec::after { right: -3px; }
+  html[data-theme="dark"]:not([data-nav-theme]) .nav-links > li.nav-sec > a.nav-sec-link::after { right: var(--nav-slash, -8px); }
 
   /* hover / current page: a slanted glass plate that matches the dividers */
   html[data-theme="dark"]:not([data-nav-theme]) .nav-links a.nav-sec-link,
@@ -2825,13 +2825,11 @@ html[data-theme="dark"] body::before {
   .site-header .nav-plain-link { gap: 6px; }
   .nav-links > li.nav-plain { margin-right: 8px; }
   .nav-links a.nav-cta { padding: 8px 13px; font-size: .82rem; margin-left: 2px; }
-  .nav-auth-signout { padding: 5px 10px; font-size: .78rem; }
 }
 @media (min-width: 861px) and (max-width: 1080px) {
   html[data-theme="dark"]:not([data-nav-theme]) .nav-brand { font-size: 0; gap: 0; margin-right: 14px; }   /* bolt only */
   html[data-theme="dark"]:not([data-nav-theme]) .nav-brand::after { right: -12px; }
   .nav-links a.nav-sec-link, .nav-links a.nav-plain-link { padding-left: 7px; padding-right: 7px; font-size: .82rem; }
-  .nav-auth-signout { padding: 4px 8px; font-size: .74rem; }
 }
 
 .nav-auth-signout { white-space: nowrap; }
@@ -2845,3 +2843,6 @@ html[data-theme="dark"] body::before {
 @media (max-width: 360px) {
   html[data-theme="dark"]:not([data-nav-theme]) .nav-brand { font-size: .88rem; }
 }
+
+@media (min-width: 861px) and (max-width: 1280px) { .site-header .nav { --nav-slash: -4px; } }
+@media (min-width: 861px) and (max-width: 1080px) { .nav-links a.nav-sec-link { padding-left: 6px; padding-right: 6px; font-size: .8rem; } }
