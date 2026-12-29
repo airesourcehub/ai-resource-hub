@@ -1022,15 +1022,22 @@
   function savePend() { try { localStorage.setItem("as.pend", JSON.stringify(st.pend)); } catch (e) {} }
   try { st.pend = JSON.parse(localStorage.getItem("as.pend") || "{}") || {}; } catch (e) { st.pend = {}; }
   Object.keys(st.pend).forEach(function (id) { if (Date.now() - (st.pend[id].t || 0) > 6 * 3600e3) delete st.pend[id]; });
-  var BARS = '<span class="as-viz" aria-hidden="true">' + Array(9).join("<i></i>") + "</span>";
+  // Generating cover: a slow aurora, different on every card (seeded from the job id so updates don't restart it).
+  function aurora(id) {
+    var h = 0; for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+    function r(n) { h = (h * 1103515245 + 12345) >>> 0; return (h % 1000) / 1000 * n; }
+    var hues = [150 + r(30), 175 + r(40), 265 + r(50)], s = "";
+    for (var k = 0; k < 3; k++) s += '<i style="--h:' + Math.round(hues[k]) + ";--d:" + (-r(18)).toFixed(1) + "s;--t:" + (14 + r(10)).toFixed(1) + "s;--y:" + Math.round(8 + r(34)) + '%"></i>';
+    return '<span class="as-aur" aria-hidden="true">' + s + '<b></b></span>';
+  }
   function pendCard(id) {
     var x = st.pend[id], err = x.status === "error";
     return '<article class="as-item has-cov as-pending' + (err ? " is-failed" : "") + '"' + mcStyle(x.model) + ' data-pid="' + esc(id) + '">' +
-      '<div class="as-cov as-cov-live">' + (err ? '<span class="as-cov-x" aria-hidden="true">!</span>' : BARS) + "</div>" +
+      '<div class="as-cov as-cov-live">' + (err ? '<span class="as-cov-x" aria-hidden="true">!</span>' : aurora(String(id))) + "</div>" +
       '<div class="as-item-head"><span class="as-tag">Song</span><span class="as-tl"><strong class="as-title">' + esc(x.title) + "</strong></span><small>" +
       '<i class="as-dot" aria-hidden="true"></i><span class="as-mname">' + esc(MODEL_NAMES[x.model] || (CAT.music[x.model] || {}).label || x.model) + "</span> · " +
       (err ? "Failed: " + esc(x.error || "unknown error") : esc(x.stage || "Working…") + (x.progress ? " · " + Math.round(x.progress) + "%" : "")) + "</small></div>" +
-      (err ? "" : '<div class="as-pbar"><span style="width:' + Math.max(3, Math.min(100, x.progress || 0)) + '%"></span></div>') +
+      (err ? "" : '<div class="as-pbar' + (x.progress ? "" : " is-wait") + '"><span style="width:' + Math.max(3, Math.min(100, x.progress || 0)) + '%"></span></div>') +
       '<div class="as-acts"><button type="button" class="btn btn-secondary btn-sm" data-pcancel="1">' + (err ? "Dismiss" : "Cancel") + "</button></div></article>";
   }
   function paintPend() {
@@ -1044,7 +1051,7 @@
         var tmp = document.createElement("div"); tmp.innerHTML = html; var nu = tmp.firstChild;
         el.className = nu.className; el.querySelector(".as-item-head small").innerHTML = nu.querySelector(".as-item-head small").innerHTML;
         var pb = el.querySelector(".as-pbar span"), npb = nu.querySelector(".as-pbar span");
-        if (pb && npb) pb.style.width = npb.style.width; else if (!npb && pb) { el.innerHTML = nu.innerHTML; }
+        if (pb && npb) { pb.style.width = npb.style.width; pb.parentNode.className = npb.parentNode.className; } else if (!npb && pb) { el.innerHTML = nu.innerHTML; }
       } else list.insertAdjacentHTML("afterbegin", html);
     });
   }
