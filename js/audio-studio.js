@@ -125,7 +125,40 @@
   });
   $("asSeconds").addEventListener("change", function () { if (st.tool === "music") paint(); });
   $("asSeconds").addEventListener("input", function () { $("asSecondsOut").textContent = fmt(+this.value); lenPaint(); });
+  // How long the lyrics will take to perform, so short lyrics on a long song get a warning
+  // (the model fills leftover time with humming, noise or a stretched-out sung part).
+  function syllables(txt) {
+    var n = 0;
+    String(txt || "").split("\n").forEach(function (l) {
+      if (/^\s*\[/.test(l)) return;
+      (l.match(/[A-Za-z']+/g) || []).forEach(function (w) { w = w.toLowerCase(); var v = (w.match(/[aeiouy]+/g) || []).length; if (v > 1 && /e$/.test(w) && w.length > 3) v--; n += Math.max(1, v); });
+    });
+    return n;
+  }
+  function fitPaint() {
+    var el = $("asFitHint"); if (!el) return;
+    var txt = $("asLyrics").value || "", syl = syllables(txt), target = +$("asSeconds").value;
+    if (st.tool !== "music" || syl < 20) { el.hidden = true; return; }
+    var art = (st.artists || []).filter(function (x) { return x.id === $("asArtist").value; })[0];
+    var dl = DL.v || (art && art.delivery) || "", rate = dl === "rap" ? 4.5 : dl === "mix" ? 3.5 : 2.6;
+    var need = Math.round(syl / rate + 15), lines = txt.split("\n").filter(function (l) { return l.trim() && !/^\s*\[/.test(l); }).length || 1;
+    var perLine = syl / lines, how = dl === "rap" ? "rapped" : dl === "mix" ? "performed" : "sung";
+    el.className = "as-hint as-fit";
+    if (need < target * 0.75) {
+      var more = Math.ceil((target - need) * rate / perLine);
+      el.innerHTML = "Your lyrics fill about <strong>" + fmt(need) + "</strong> " + how + ", but the song is <strong>" + fmt(target) + "</strong>. Add about " + more + " more lines or pick a shorter length, or the model fills the rest with humming and odd sounds.";
+      el.classList.add("is-warn");
+    } else if (need > target * 1.35) {
+      el.innerHTML = "Your lyrics need about <strong>" + fmt(need) + "</strong> " + how + ". At <strong>" + fmt(target) + "</strong> some lines get rushed or cut. Pick a longer length or trim the lyrics.";
+      el.classList.add("is-warn");
+    } else {
+      el.innerHTML = "Lyrics fit: about " + fmt(need) + " " + how + " for a " + fmt(target) + " song.";
+      el.classList.add("is-ok");
+    }
+    el.hidden = false;
+  }
   function lenPaint() {
+    setTimeout(fitPaint, 0);
     var s = $("asSeconds"), box = $("asLenPresets"); box.hidden = st.tool !== "music";
     Array.prototype.forEach.call(box.querySelectorAll("[data-len]"), function (b) {
       var v = +b.getAttribute("data-len"), on = +s.value === v;
@@ -617,7 +650,7 @@
   function setDl(v, quiet) {
     DL.v = v || "";
     Array.prototype.forEach.call(document.querySelectorAll(".as-dlsw [data-dl]"), function (b) { var on = b.getAttribute("data-dl") === DL.v; b.classList.toggle("is-on", on); b.setAttribute("aria-checked", on); });
-    $("asDlHint").textContent = DL_HINT[DL.v];
+    $("asDlHint").textContent = DL_HINT[DL.v]; fitPaint();
     try { localStorage.setItem("as.dl", DL.v); } catch (er) {}
   }
   document.querySelector(".as-dlsw").addEventListener("click", function (e) { var b = e.target.closest("[data-dl]"); if (b) setDl(b.getAttribute("data-dl")); });
@@ -693,7 +726,7 @@
   var FOLD = {};
   try { FOLD = JSON.parse(localStorage.getItem("as.fold") || "{}"); } catch (er) {}
   function foldPaint() {
-    var music = st.tool === "music";
+    var music = st.tool === "music"; setTimeout(fitPaint, 0);
     Array.prototype.forEach.call(document.querySelectorAll("[data-fold]"), function (btn) {
       var id = btn.getAttribute("data-fold"), f = btn.closest(".field"), ta = $(id), open = FOLD[id] === true;
       f.classList.toggle("is-foldable", music); f.classList.toggle("is-folded", music && !open);
@@ -709,7 +742,8 @@
     try { localStorage.setItem("as.fold", JSON.stringify(FOLD)); } catch (er) {}
     foldPaint(); if (FOLD[id]) $(id).focus();
   });
-  ["asPrompt", "asLyrics"].forEach(function (id) { $(id).addEventListener("input", function () { clearTimeout(FOLD._t); FOLD._t = setTimeout(foldPaint, 300); }); });
+  ["asPrompt", "asLyrics"].forEach(function (id) { $(id).addEventListener("input", function () { clearTimeout(FOLD._t); FOLD._t = setTimeout(function () { foldPaint(); fitPaint(); }, 300); }); });
+  $("asArtist").addEventListener("change", function () { setTimeout(fitPaint, 0); });
   foldPaint();
 
   // ---------- New artist / Redo voice form, and the part picker
