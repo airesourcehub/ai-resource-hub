@@ -21,7 +21,7 @@
 <meta name="description" content="Make songs, sound effects, voiceovers and stems on your GPU: ACE-Step, MiniMax Music 3, Stable Audio, Chatterbox, Kokoro and RoFormer stem splitting." />
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/video.css" />
-<link rel="stylesheet" href="css/audio-studio.css?v=20261228n" />
+<link rel="stylesheet" href="css/audio-studio.css?v=20261228p" />
 <link rel="stylesheet" href="css/voice.css?v=20261206b" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
@@ -61,7 +61,8 @@
       <div id="asForm" style="display:none;">
         <div class="field" id="asModelField"><span class="vs-label">Model</span><div class="as-models" id="asModels" role="group" aria-label="Model"></div><small class="as-hint" id="asModelsHint">Pick one or more. Each one makes its own version of the song, one after another.</small></div>
 
-        <div data-for="music" class="field as-suno"><label for="asSunoUrl">Copy a Suno song's settings <small>(optional)</small></label>
+        <details data-for="music" class="field as-suno as-suno-box" id="asSunoBox"><summary class="as-suno-sum"><span class="as-suno-ic" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></span><span>Import Suno settings</span><small>optional</small><svg class="as-suno-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+          <label for="asSunoUrl" class="as-suno-lbl">Paste a Suno song link</label>
           <div class="as-suno-row"><input type="url" id="asSunoUrl" inputmode="url" placeholder="https://suno.com/song/…" /><button type="button" class="btn btn-secondary btn-sm" id="asSunoGo">Import</button></div>
           <div class="as-suno-listen">
             <p class="as-suno-listen-t"><strong>BPM and key:</strong> let the hub listen to the song</p>
@@ -69,7 +70,7 @@
             <div class="as-meter" id="asSunoMeter" hidden><i id="asSunoLvl"></i></div>
           </div>
           <label class="as-suno-drop" id="asSunoDrop"><input type="file" id="asSunoFile" accept="audio/*,.mp3,.wav,.m4a,.flac" /><span><strong>Or</strong> drop the song's MP3 or WAV here, or click to pick it</span></label>
-          <small class="as-hint as-suno-st" id="asSunoSt" aria-live="polite">The link fills in the style, lyrics, length and name (the song has to be public). For the BPM and key, open the song, press play on Suno, then press Listen and pick the Suno tab with &ldquo;Also share tab audio&rdquo; on.</small></div>
+          <small class="as-hint as-suno-st" id="asSunoSt" aria-live="polite">The link fills in the style, lyrics, length and name (the song has to be public). For the BPM and key, open the song, press play on Suno, then press Listen and pick the Suno tab with &ldquo;Also share tab audio&rdquo; on.</small></details>
 
         <div data-for="music" class="as-musical as-opt">
           <label class="as-switch"><input type="checkbox" id="asOptOn" role="switch" /> <span class="as-switch-ui" aria-hidden="true"></span> <span><strong>Optimize prompt</strong><small class="as-hint" id="asOptHint">Off: your Style text goes to each model exactly as written.</small></span></label>

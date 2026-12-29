@@ -2765,3 +2765,71 @@ html[data-theme="dark"] body::before {
     #07070a;
 }
 
+
+/* ===========================
+   Render progress lives in the System Status button (and a small chip on phones / small tablets)
+   =========================== */
+.nav-plain-link[href*="gpu-status"] { position: relative; white-space: nowrap; }
+.nav-st-txt { font-variant-numeric: tabular-nums; }
+.nav-st-bar { position: absolute; left: 12px; right: 12px; bottom: 3px; height: 3px; border-radius: 999px; overflow: hidden; pointer-events: none;
+  background: rgba(255,255,255,.1); opacity: 0; transition: opacity .3s; }
+.nav-st-bar i { display: block; height: 100%; width: 0; border-radius: inherit; transition: width .6s ease;
+  background: linear-gradient(90deg, var(--color-accent), #6ee7b7, var(--color-accent)); background-size: 200% 100%;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--color-accent) 80%, transparent); animation: nav-st-flow 1.6s linear infinite; }
+.nav-st-bar.is-unknown i { width: 35% !important; animation: nav-st-sweep 1.4s ease-in-out infinite; }
+@keyframes nav-st-flow { to { background-position: -200% 0; } }
+@keyframes nav-st-sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(290%); } }
+.is-running .nav-st-bar, .is-done .nav-st-bar, .is-error .nav-st-bar { opacity: 1; }
+.is-done .nav-st-bar i { background: var(--color-success, #22c55e); animation: none; }
+.is-error .nav-st-bar i { background: var(--color-red, #ef4444); animation: none; }
+/* the card's light: amber and quick while rendering, green when done, red if it stopped */
+.is-running .nav-status-dot::after { background: #fbbf24 !important; box-shadow: 0 0 0 2px rgba(9,9,14,.9), 0 0 9px 1px rgba(251,191,36,.9) !important; animation: nav-st-led .7s ease-in-out infinite !important; }
+.is-done .nav-status-dot::after { background: var(--color-success, #22c55e) !important; }
+.is-error .nav-status-dot::after { background: var(--color-red, #ef4444) !important; box-shadow: 0 0 0 2px rgba(9,9,14,.9), 0 0 8px rgba(239,68,68,.8) !important; animation: none !important; }
+@keyframes nav-st-led { 50% { opacity: .35; } }
+.nav-plain-link.is-running .nav-st-txt { color: #fde68a; }
+.nav-plain-link.is-done .nav-st-txt { color: #86efac; }
+.nav-plain-link.is-error .nav-st-txt { color: #fca5a5; }
+
+/* the chip in the bar itself, only when the menu is folded away */
+.nav-st-mini { display: none; position: relative; align-items: center; gap: 7px; height: 38px; padding: 0 12px 0 10px; margin-left: auto; margin-right: 8px;
+  border-radius: 999px; color: var(--color-text); text-decoration: none; font-size: .8rem; font-weight: 700; font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.03)); border: 1px solid rgba(255,255,255,.14); box-shadow: inset 0 1px 0 rgba(255,255,255,.16); }
+.nav-st-mini .nav-st-bar { left: 10px; right: 10px; bottom: 4px; height: 2.5px; }
+.nav-st-mini b:empty { display: none; }
+.nav-st-mini:not(.is-running):not(.is-done):not(.is-error) { padding: 0 9px; }
+.nav-st-mini.is-running b { color: #fde68a; } .nav-st-mini.is-done b { color: #86efac; } .nav-st-mini.is-error b { color: #fca5a5; }
+@media (max-width: 860px) {
+  .nav-st-mini { display: inline-flex; }
+  .nav-links .nav-plain-link[href*="gpu-status"] { padding-bottom: 14px; }
+  .nav-links .nav-plain-link[href*="gpu-status"] .nav-st-bar { left: 12px; right: 12px; bottom: 6px; }
+}
+
+/* the old floating pill is only for pages without the menu bar */
+.site-header ~ .render-pill { display: none !important; }
+
+/* ===========================
+   iPad and small-laptop widths (861–1280px): keep the whole bar on one line
+   =========================== */
+@media (min-width: 861px) and (max-width: 1280px) {
+  .site-header .nav { gap: 10px; }
+  html[data-theme="dark"]:not([data-nav-theme]) .nav-brand { font-size: 1rem; letter-spacing: .02em; margin-right: 10px; gap: 8px; }
+  html[data-theme="dark"]:not([data-nav-theme]) .site-header .nav-brand .logo-mark { width: 24px; height: 33px; }
+  html[data-theme="dark"]:not([data-nav-theme]) .nav-brand::after { right: -11px; }
+  .nav-links { gap: 2px; }
+  .nav-links a.nav-sec-link, .nav-links a.nav-plain-link { padding-left: 8px; padding-right: 8px; font-size: .86rem; }
+  html[data-theme="dark"]:not([data-nav-theme]) .nav-links > li.nav-sec { margin-right: 2px; padding-right: 2px; }
+  .nav-links .nav-sec-caret { display: none; }
+  /* System Status shrinks to the card icon; while rendering it shows the percent */
+  .nav-plain-link[href*="gpu-status"]:not(.is-running):not(.is-done):not(.is-error) .nav-st-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .nav-plain-link[href*="gpu-status"] { gap: 6px; }
+  .nav-links > li.nav-plain { margin-right: 8px; }
+  .nav-links a.nav-cta { padding: 8px 13px; font-size: .82rem; margin-left: 2px; }
+  .nav-auth-signout { padding: 5px 10px; font-size: .78rem; }
+}
+@media (min-width: 861px) and (max-width: 1080px) {
+  html[data-theme="dark"]:not([data-nav-theme]) .nav-brand { font-size: 0; gap: 0; margin-right: 14px; }   /* bolt only */
+  html[data-theme="dark"]:not([data-nav-theme]) .nav-brand::after { right: -12px; }
+  .nav-links a.nav-sec-link, .nav-links a.nav-plain-link { padding-left: 7px; padding-right: 7px; font-size: .82rem; }
+  .nav-auth-signout { padding: 4px 8px; font-size: .74rem; }
+}

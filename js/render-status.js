@@ -1,5 +1,5 @@
-// AI Resource Hub — global render-status pill.
-// Shows a small floating indicator in the top-right of EVERY page whenever the
+// AI Resource Hub — render status in the menu bar's System Status button (a floating pill on pages
+// without the menu bar). Shows whenever the
 // signed-in user has a render in progress on the desktop GPU, with a live ETA.
 // Click it to open the Render Status page (GPU + cancel). Reconnects to a
 // running job on load, so leaving the tool page never loses the status.
@@ -109,8 +109,40 @@
 
   function stopAll() { clearTimeout(pollTimer); clearTimeout(rescanTimer); activeJobId = null; }
 
+  // ---- Where the status shows: inside the menu bar's System Status button (and a small chip on phones),
+  //      or, on a page without the menu bar, the old floating pill.
+  var cur = { state: "idle", pct: null, text: "", eta: null }, idleTimer = null;
+  function toolOf() {
+    var t = TOOLS[activeType];
+    if (t) return t;
+    var nice = String(activeType || "render").replace(/_/g, " ");
+    return { archive: STATUS_PAGE, label: nice.charAt(0).toUpperCase() + nice.slice(1) };
+  }
   function build() {
-    if (el.pill) return;
+    if (el.mode) return;
+    var link = document.querySelector('.site-header a[href*="gpu-status"]');
+    if (link) {
+      el.mode = "nav"; el.link = link;
+      if (!link.querySelector(".nav-st-txt")) {
+        Array.prototype.slice.call(link.childNodes).forEach(function (n) { if (n.nodeType === 3 && n.textContent.trim()) n.remove(); });
+        link.insertAdjacentHTML("beforeend", '<span class="nav-st-txt">System Status</span><span class="nav-st-bar" aria-hidden="true"><i></i></span>');
+      }
+      el.txt = link.querySelector(".nav-st-txt"); el.bar = link.querySelector(".nav-st-bar i");
+      // phones and small tablets: the menu folds away, so a compact chip sits in the bar itself
+      var nav = link.closest(".nav"), tog = nav && nav.querySelector(".nav-toggle");
+      if (nav && !nav.querySelector(".nav-st-mini")) {
+        var m = document.createElement("a");
+        m.className = "nav-st-mini"; m.href = STATUS_PAGE; m.setAttribute("aria-label", "System status");
+        m.innerHTML = '<span class="nav-status-dot" aria-hidden="true"></span><b class="nav-st-mtxt"></b><span class="nav-st-bar" aria-hidden="true"><i></i></span>';
+        if (tog) nav.insertBefore(m, tog); else nav.appendChild(m);
+      }
+      el.mini = nav && nav.querySelector(".nav-st-mini");
+      el.mtxt = el.mini && el.mini.querySelector(".nav-st-mtxt"); el.mbar = el.mini && el.mini.querySelector(".nav-st-bar i");
+      [link, el.mini].forEach(function (a) { if (a) a.addEventListener("click", onClick); });
+      paint();
+      return;
+    }
+    el.mode = "pill";
     var pill = document.createElement("div");
     pill.className = "render-pill";
     pill.setAttribute("role", "status");
@@ -133,42 +165,66 @@
   }
 
   function render(state, pct, text, eta) {
-    build();
-    var t = TOOLS[activeType] || TOOLS.ai_transition;
+    cur = { state: state, pct: pct, text: text, eta: eta };
+    clearTimeout(idleTimer);
+    if (state === "done" || state === "error") idleTimer = setTimeout(hide, state === "done" ? 20000 : 30000);
+    build(); paint();
+  }
+
+  function words() {
+    var t = toolOf(), s = cur.state, pct = cur.pct;
+    var etaStr = (s === "running" && etaLeft != null && etaLeft > 0) ? "~" + fmtDur(etaLeft) + " left" : "";
+    if (s === "running") return { short: pct != null ? Math.round(pct) + "%" : "…", main: pct != null ? "Rendering " + Math.round(pct) + "%" : (cur.text || "Rendering…"),
+                                  full: (pct != null ? "Rendering " + Math.round(pct) + "%" : (cur.text || "Rendering…")) + (etaStr ? " \u00b7 " + etaStr : "") + " \u2014 " + t.label };
+    if (s === "done") return { short: "Done", main: "Done \u2713", full: "Render complete \u2014 " + t.label + ". Click to see it." };
+    if (s === "error") return { short: "Stopped", main: cur.text === "Render cancelled" ? "Cancelled" : "Failed", full: (cur.text || "Render failed") + " \u2014 " + t.label };
+    return { short: "", main: "System Status", full: "System status: the GPU, what it\u2019s rendering and the queue" };
+  }
+
+  function paint() {
+    var w = words(), s = cur.state;
+    if (el.mode === "nav") {
+      [el.link, el.mini].forEach(function (a) {
+        if (!a) return;
+        a.classList.remove("is-running", "is-done", "is-error");
+        if (s !== "idle") a.classList.add("is-" + s);
+        a.title = w.full;
+        a.href = s === "done" ? toolOf().archive : STATUS_PAGE;
+      });
+      el.txt.textContent = w.main;
+      if (el.mtxt) el.mtxt.textContent = w.short;
+      var pctW = s === "running" ? (cur.pct == null ? 100 : Math.max(2, Math.min(100, cur.pct))) : s === "idle" ? 0 : 100;
+      [el.bar, el.mbar].forEach(function (b) { if (b) { b.style.width = pctW + "%"; b.parentNode.classList.toggle("is-unknown", s === "running" && cur.pct == null); } });
+      el.link.setAttribute("aria-label", w.full);
+      return;
+    }
+    if (s === "idle") { if (el.pill) el.pill.style.display = "none"; return; }
+    var t = toolOf();
     el.pill.classList.remove("is-running", "is-done", "is-error");
-    el.pill.classList.add(state === "done" ? "is-done" : state === "error" ? "is-error" : "is-running");
-    var prefix = state === "done" ? "✓ " : state === "error" ? "✕ " : "";
-    var main = text || t.label;
-    if (state === "running" && pct != null) main = "Rendering " + Math.round(pct) + "%";
-    var etaStr = (state === "running" && eta != null && eta > 0) ? " • ~" + fmtDur(eta) + " left" : "";
-    el.text.textContent = prefix + main + etaStr + " — " + t.label;
-    if (pct == null) { el.track.style.display = "none"; }
-    else { el.track.style.display = ""; el.fill.style.width = Math.max(2, Math.min(100, pct)) + "%"; }
+    el.pill.classList.add("is-" + s);
+    el.text.textContent = (s === "done" ? "\u2713 " : s === "error" ? "\u2715 " : "") + w.full.replace(". Click to see it.", "");
+    if (cur.pct == null) { el.track.style.display = "none"; }
+    else { el.track.style.display = ""; el.fill.style.width = Math.max(2, Math.min(100, cur.pct)) + "%"; }
     el.pill.style.display = "";
-    el.pill.dataset.state = state;
+    el.pill.dataset.state = s;
   }
 
   function tickEta() {
-    if (!el.pill || etaLeft == null || etaLeft <= 0) return;
-    if (el.pill.dataset.state !== "running") return;
+    if (cur.state !== "running" || etaLeft == null || etaLeft <= 0) return;
     etaLeft = Math.max(0, etaLeft - 1);
-    var cur = el.text.textContent;
-    var base = cur.split(" • ")[0];
-    var t = TOOLS[activeType] || TOOLS.ai_transition;
-    var etaStr = etaLeft > 0 ? " • ~" + fmtDur(etaLeft) + " left" : " • almost done";
-    el.text.textContent = base + etaStr + (base.indexOf(" — ") === -1 ? " — " + t.label : "");
+    if (el.mode) paint();
   }
 
-  function onClick() {
-    var t = TOOLS[activeType] || TOOLS.ai_transition;
-    var state = el.pill.dataset.state;
-    var dest = (state === "done") ? t.archive : STATUS_PAGE;
-    var here = (location.pathname.split("/").pop() || "index.html").toLowerCase();
-    if (here === dest.toLowerCase()) { hide(); return; }
+  function onClick(e) {
+    var dest = (cur.state === "done") ? toolOf().archive : STATUS_PAGE;
+    var here = (location.pathname.split("/").pop() || "index.html").toLowerCase().replace(/\.html$/, "");
+    if (cur.state === "done" || cur.state === "error") { clearTimeout(idleTimer); setTimeout(hide, 0); }
+    if (el.mode === "nav") { if (here === dest.toLowerCase().replace(/\.html$/, "")) { e && e.preventDefault(); hide(); } return; }
+    if (here === dest.toLowerCase().replace(/\.html$/, "")) { hide(); return; }
     location.href = dest;
   }
 
-  function hide() { if (el.pill) el.pill.style.display = "none"; }
+  function hide() { cur = { state: "idle", pct: null, text: "", eta: null }; if (el.mode) paint(); }
 
   function fmtDur(s) {
     s = Math.max(0, Math.round(s));
