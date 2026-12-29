@@ -106,19 +106,22 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]; }); }
 
   function paintNav() {
-    var a = document.querySelector(".nav-plain-link");
+    var a = document.querySelector(".site-header .nav-plain-link") || document.querySelector(".nav-plain-link");
     if (!a) return;
-    if (!a.getAttribute("data-default-html")) a.setAttribute("data-default-html", a.innerHTML);
-    if (!st.uid || st.isAdmin) {            // visitors and the admin keep "System Status"
-      a.innerHTML = a.getAttribute("data-default-html");
-      a.setAttribute("href", "gpu-status.html");
-      return;
+    var label = "System Status", href = "gpu-status.html", dot = "";
+    if (st.uid && !st.isAdmin) {            // members see their own GPU; visitors and the admin keep "System Status"
+      var cur = current();
+      dot = cur.kind === "none" ? "is-off" : "is-on";
+      label = cur.kind === "pc" ? "My GPU: " + cur.name : cur.kind === "host" ? "GPU: " + cur.name : (cur.offlinePc ? "My PC is offline" : "Connect your GPU");
+      if (label.length > 28) label = label.slice(0, 27) + "…";
+      href = "gpu.html";
     }
-    var cur = current();
-    var dot = cur.kind === "none" ? "is-off" : "is-on";
-    var label = cur.kind === "pc" ? "My GPU: " + cur.name : cur.kind === "host" ? "GPU: " + cur.name : (cur.offlinePc ? "My PC is offline" : "Connect your GPU");
-    a.innerHTML = '<span class="nav-status-dot ' + dot + '" aria-hidden="true"></span>' + esc(label.length > 28 ? label.slice(0, 27) + "…" : label);
-    a.setAttribute("href", "gpu.html");
+    // the button is shared with js/render-status.js (which shows render progress in it), so only the parts change
+    if (!a.querySelector(".nav-st-txt")) a.innerHTML = '<span class="nav-status-dot" aria-hidden="true"></span><span class="nav-st-txt"></span><span class="nav-st-bar" aria-hidden="true"><i></i></span>';
+    var d = a.querySelector(".nav-status-dot"); d.classList.remove("is-on", "is-off"); if (dot) d.classList.add(dot);
+    a.setAttribute("data-idle-label", label); a.setAttribute("data-idle-href", href);
+    if (!/\bis-(running|done|error)\b/.test(a.className)) { a.querySelector(".nav-st-txt").textContent = label; a.setAttribute("href", href); }
+    try { document.dispatchEvent(new CustomEvent("airh-nav-status")); } catch (e) {}
   }
 
   function paintBanner() {

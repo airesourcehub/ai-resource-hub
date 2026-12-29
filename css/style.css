@@ -2769,7 +2769,7 @@ html[data-theme="dark"] body::before {
 /* ===========================
    Render progress lives in the System Status button (and a small chip on phones / small tablets)
    =========================== */
-.nav-plain-link[href*="gpu-status"] { position: relative; white-space: nowrap; }
+.site-header .nav-plain-link { position: relative; white-space: nowrap; }
 .nav-st-txt { font-variant-numeric: tabular-nums; }
 .nav-st-bar { position: absolute; left: 12px; right: 12px; bottom: 3px; height: 3px; border-radius: 999px; overflow: hidden; pointer-events: none;
   background: rgba(255,255,255,.1); opacity: 0; transition: opacity .3s; }
@@ -2801,8 +2801,8 @@ html[data-theme="dark"] body::before {
 .nav-st-mini.is-running b { color: #fde68a; } .nav-st-mini.is-done b { color: #86efac; } .nav-st-mini.is-error b { color: #fca5a5; }
 @media (max-width: 860px) {
   .nav-st-mini { display: inline-flex; }
-  .nav-links .nav-plain-link[href*="gpu-status"] { padding-bottom: 14px; }
-  .nav-links .nav-plain-link[href*="gpu-status"] .nav-st-bar { left: 12px; right: 12px; bottom: 6px; }
+  .nav-links .site-header .nav-plain-link { padding-bottom: 14px; }
+  .nav-links .site-header .nav-plain-link .nav-st-bar { left: 12px; right: 12px; bottom: 6px; }
 }
 
 /* the old floating pill is only for pages without the menu bar */
@@ -2821,8 +2821,8 @@ html[data-theme="dark"] body::before {
   html[data-theme="dark"]:not([data-nav-theme]) .nav-links > li.nav-sec { margin-right: 2px; padding-right: 2px; }
   .nav-links .nav-sec-caret { display: none; }
   /* System Status shrinks to the card icon; while rendering it shows the percent */
-  .nav-plain-link[href*="gpu-status"]:not(.is-running):not(.is-done):not(.is-error) .nav-st-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .nav-plain-link[href*="gpu-status"] { gap: 6px; }
+  .site-header .nav-plain-link:not(.is-running):not(.is-done):not(.is-error) .nav-st-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .site-header .nav-plain-link { gap: 6px; }
   .nav-links > li.nav-plain { margin-right: 8px; }
   .nav-links a.nav-cta { padding: 8px 13px; font-size: .82rem; margin-left: 2px; }
   .nav-auth-signout { padding: 5px 10px; font-size: .78rem; }
@@ -2835,3 +2835,13 @@ html[data-theme="dark"] body::before {
 }
 
 .nav-auth-signout { white-space: nowrap; }
+
+/* phones: a smaller title so the logo, the status chip and the menu button fit on one line */
+@media (max-width: 480px) {
+  html[data-theme="dark"]:not([data-nav-theme]) .nav-brand { font-size: 1rem; letter-spacing: .02em; gap: 7px; }
+  html[data-theme="dark"]:not([data-nav-theme]) .site-header .nav-brand .logo-mark { width: 24px; height: 33px; }
+  .nav-st-mini { margin-right: 6px; padding: 0 10px 0 8px; height: 36px; }
+}
+@media (max-width: 360px) {
+  html[data-theme="dark"]:not([data-nav-theme]) .nav-brand { font-size: .88rem; }
+}

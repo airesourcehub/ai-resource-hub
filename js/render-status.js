@@ -121,14 +121,14 @@
   }
   function build() {
     if (el.mode) return;
-    var link = document.querySelector('.site-header a[href*="gpu-status"]');
+    var link = document.querySelector(".site-header .nav-plain-link");
     if (link) {
       el.mode = "nav"; el.link = link;
       if (!link.querySelector(".nav-st-txt")) {
         Array.prototype.slice.call(link.childNodes).forEach(function (n) { if (n.nodeType === 3 && n.textContent.trim()) n.remove(); });
         link.insertAdjacentHTML("beforeend", '<span class="nav-st-txt">System Status</span><span class="nav-st-bar" aria-hidden="true"><i></i></span>');
       }
-      el.txt = link.querySelector(".nav-st-txt"); el.bar = link.querySelector(".nav-st-bar i");
+      document.addEventListener("airh-nav-status", function () { if (cur.state !== "idle") paint(); else syncMiniIdle(); });
       // phones and small tablets: the menu folds away, so a compact chip sits in the bar itself
       var nav = link.closest(".nav"), tog = nav && nav.querySelector(".nav-toggle");
       if (nav && !nav.querySelector(".nav-st-mini")) {
@@ -179,20 +179,30 @@
                                   full: (pct != null ? "Rendering " + Math.round(pct) + "%" : (cur.text || "Rendering…")) + (etaStr ? " \u00b7 " + etaStr : "") + " \u2014 " + t.label };
     if (s === "done") return { short: "Done", main: "Done \u2713", full: "Render complete \u2014 " + t.label + ". Click to see it." };
     if (s === "error") return { short: "Stopped", main: cur.text === "Render cancelled" ? "Cancelled" : "Failed", full: (cur.text || "Render failed") + " \u2014 " + t.label };
-    return { short: "", main: "System Status", full: "System status: the GPU, what it\u2019s rendering and the queue" };
+    var idle = (el.link && el.link.getAttribute("data-idle-label")) || "System Status";
+    return { short: "", main: idle, full: idle === "System Status" ? "System status: the GPU, what it\u2019s rendering and the queue" : idle };
   }
 
+  function idleHref() { return (el.link && el.link.getAttribute("data-idle-href")) || STATUS_PAGE; }
+  function syncMiniIdle() {   // copy the GPU light and link from the menu button to the phone chip
+    if (!el.mini || !el.link) return;
+    var src = el.link.querySelector(".nav-status-dot"), dst = el.mini.querySelector(".nav-status-dot");
+    if (src && dst) dst.className = src.className;
+    el.mini.href = idleHref(); el.mini.title = words().full;
+  }
   function paint() {
     var w = words(), s = cur.state;
     if (el.mode === "nav") {
+      el.txt = el.link.querySelector(".nav-st-txt"); el.bar = el.link.querySelector(".nav-st-bar i");
       [el.link, el.mini].forEach(function (a) {
         if (!a) return;
         a.classList.remove("is-running", "is-done", "is-error");
         if (s !== "idle") a.classList.add("is-" + s);
         a.title = w.full;
-        a.href = s === "done" ? toolOf().archive : STATUS_PAGE;
+        a.href = s === "done" ? toolOf().archive : s === "idle" ? idleHref() : STATUS_PAGE;
       });
-      el.txt.textContent = w.main;
+      syncMiniIdle(); if (el.mini) el.mini.href = s === "done" ? toolOf().archive : s === "idle" ? idleHref() : STATUS_PAGE;
+      if (el.txt) el.txt.textContent = w.main;
       if (el.mtxt) el.mtxt.textContent = w.short;
       var pctW = s === "running" ? (cur.pct == null ? 100 : Math.max(2, Math.min(100, cur.pct))) : s === "idle" ? 0 : 100;
       [el.bar, el.mbar].forEach(function (b) { if (b) { b.style.width = pctW + "%"; b.parentNode.classList.toggle("is-unknown", s === "running" && cur.pct == null); } });
