@@ -732,9 +732,24 @@
   }
   async function aiwCall(p, field, text, ctx) {
     var fd = new FormData(); fd.append("provider", p); fd.append("field", field); fd.append("text", text || ""); fd.append("context", JSON.stringify(ctx));
-    var r = await fetch(RENDER() + "/ai/write", { method: "POST", headers: { Authorization: "Bearer " + (await token()) }, body: fd });
+    fd.append("async", "1");          // start it, then check back: a big local writer can take minutes to load
+    var tok = await token();
+    var r = await fetch(RENDER() + "/ai/write", { method: "POST", headers: { Authorization: "Bearer " + tok }, body: fd });
     var d = await r.json().catch(function () { return {}; });
     if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
+    if (d.job) {
+      var t0 = Date.now();
+      for (;;) {
+        await new Promise(function (res) { setTimeout(res, 2000); });
+        if (Date.now() - t0 > 600000) throw new Error("The writer took too long. Try again.");
+        var q = await fetch(RENDER() + "/ai/write/" + d.job, { headers: { Authorization: "Bearer " + tok } }).catch(function () { return null; });
+        if (!q) continue;
+        var j2 = await q.json().catch(function () { return {}; });
+        if (!q.ok) throw new Error(j2.detail || ("HTTP " + q.status));
+        if (j2.status === "error") throw new Error(j2.error || "The writer stopped.");
+        if (j2.status === "done") { d = j2; break; }
+      }
+    }
     if (field === "lyrics") d.text = String(d.text).replace(/\[\s*([^\]\n]*?)\s*\]/g, "[$1]").replace(/[ \t]+$/gm, "");
     return d;
   }
