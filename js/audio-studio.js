@@ -653,7 +653,7 @@
       var r = await fetch(RENDER() + "/ai/write", { method: "POST", headers: { Authorization: "Bearer " + (await token()) }, body: fd });
       var d = await r.json().catch(function () { return {}; });
       if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
-      AIW.undo[field] = ta.value; ta.value = d.text; ta.dispatchEvent(new Event("input", { bubbles: true }));
+      AIW.undo[field] = ta.value; ta.value = field === "lyrics" ? String(d.text).replace(/\[\s*([^\]\n]*?)\s*\]/g, "[$1]").replace(/[ \t]+$/gm, "") : d.text; ta.dispatchEvent(new Event("input", { bubbles: true }));
       row.querySelector("[data-aiwundo]").hidden = false;
       say.textContent = "Written by " + d.model + " in " + d.seconds + " s.";
     } catch (er) { say.className = "as-aiw-st is-error"; say.textContent = er.message || "The writer didn\u2019t answer."; }

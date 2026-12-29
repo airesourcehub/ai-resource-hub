@@ -56,7 +56,7 @@
         (x.connected ? sw(p, x.on, NAMES[p]) : "") + "</div>" +
         (x.connected
           ? '<div class="ai-row-more"><label>Model <select data-model="' + p + '"><option>' + esc(x.model || "") + '</option></select></label><button type="button" class="btn btn-secondary btn-sm" data-del="' + p + '">Remove key</button></div>'
-          : '<div class="ai-row-more"><input type="password" autocomplete="off" spellcheck="false" data-key="' + p + '" placeholder="Paste your ' + (p === "openai" ? "OpenAI" : "Anthropic") + ' API key" aria-label="' + NAMES[p] + ' API key"><button type="button" class="btn btn-primary btn-sm" data-connect="' + p + '">Connect</button></div><p class="ai-row-help">' + HELP[p] + " Your key is stored encrypted and is never shown again.</p>") +
+          : '<div class="ai-row-more"><input type="password" autocomplete="new-password" name="airh-api-key-' + p + '" data-lpignore="true" data-1p-ignore="true" readonly onfocus="this.removeAttribute(\'readonly\')" spellcheck="false" data-key="' + p + '" placeholder="Paste your ' + (p === "openai" ? "OpenAI" : "Anthropic") + ' API key" aria-label="' + NAMES[p] + ' API key"><button type="button" class="btn btn-primary btn-sm" data-connect="' + p + '">Connect</button></div><p class="ai-row-help">' + HELP[p] + " Your key is stored encrypted and is never shown again.</p>") +
         '<p class="ai-row-st" data-st="' + p + '" aria-live="polite"></p></div>';
     });
     var list = document.getElementById("profAiList"); list.innerHTML = h;
