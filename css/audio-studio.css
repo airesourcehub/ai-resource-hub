@@ -812,3 +812,5 @@
 .as-lenauto { margin: 4px 0 10px; }
 .as-lenauto[hidden], #asLenCustom[hidden] { display: none !important; }
 #asLenCustom { padding-top: 2px; }
+.field label.as-switch { display: flex; font-weight: 400; }
+.field .as-switch .as-switch-ui { display: block; }
