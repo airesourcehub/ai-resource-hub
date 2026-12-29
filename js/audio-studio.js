@@ -653,15 +653,18 @@
     var p = b.getAttribute("data-aiw"), art = (st.artists || []).filter(function (x) { return x.id === $("asArtist").value; })[0];
     var ctx = { model: musicPicked()[0], delivery: DL.v || (art && art.delivery) || "", seconds: +$("asSeconds").value,
                 style: sty.value, lyrics: "", artist: art ? art.name : "", artist_style: art ? art.style || "" : "" };
-    var t0 = Date.now(), before = { style: sty.value, lyrics: lyr.value };
+    var t0 = Date.now(), before = { style: sty.value, lyrics: lyr.value }, last = AIW.last || {};
+    var ownStyle = sty.value.trim() && sty.value !== last.style ? sty.value.trim() : "";
+    var ownLyrics = lyr.value.trim() && lyr.value !== last.lyrics ? lyr.value.trim() : "";
+    if (idea) ctx.style = ownStyle;
     Array.prototype.forEach.call(row.querySelectorAll("button"), function (x) { x.disabled = true; });
     b.classList.add("is-busy"); say.className = "as-aiw-st"; say.textContent = "Writing the style\u2026";
     try {
-      var s = await aiwCall(p, "style", idea ? idea + (sty.value.trim() ? "\nTheir current style notes: " + sty.value.trim() : "") : sty.value, ctx);
+      var s = await aiwCall(p, "style", idea ? idea + (ownStyle ? "\nTheir own style notes: " + ownStyle : "") : sty.value, ctx);
       sty.value = s.text; ctx.style = s.text; foldPaint();
       say.textContent = "Writing the lyrics for about " + ctx.seconds + " seconds\u2026";
-      var l = await aiwCall(p, "lyrics", idea ? "Song idea: " + idea + (lyr.value.trim() ? "\nLines they already wrote (keep them):\n" + lyr.value.trim() : "") : lyr.value, ctx);
-      lyr.value = l.text; foldPaint();
+      var l = await aiwCall(p, "lyrics", idea ? "Song idea: " + idea + (ownLyrics ? "\nLines they already wrote (keep them):\n" + ownLyrics : "") : lyr.value, ctx);
+      lyr.value = l.text; foldPaint(); AIW.last = { style: sty.value, lyrics: lyr.value };
       [sty, lyr].forEach(function (t) { t.dispatchEvent(new Event("input", { bubbles: true })); });
       AIW.undo = before; row.querySelector("[data-aiwundo]").hidden = false;
       say.textContent = "Style and Lyrics written by " + l.model + " in " + Math.round((Date.now() - t0) / 1000) + " s.";
