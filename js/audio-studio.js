@@ -1230,8 +1230,14 @@
   var PLAY_IC = '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>';
   // Download menu: the full song (MP3 + WAV masters), and once it's split, the acapella and instrumental too
   var DL_Q = { wav: [["48", "24-bit · 48 kHz"], ["44", "16-bit · 44.1 kHz"]], mp3: [["320", "320 kbps"], ["192", "192 kbps"]] };
-  function dlRows(id, fmt, split) {
-    var parts = [["full", "Full song"]].concat(split ? [["vocals", "Acapella"], ["instrumental", "Instrumental"]] : []);
+  var STEM_NAMES = { vocals: "Acapella", instrumental: "Instrumental", no_vocals: "Instrumental", drums: "Drums", bass: "Bass", other: "Other", guitar: "Guitar", piano: "Piano" };
+  function stemParts(m) {
+    var ks = Object.keys(m.stems || {}), order = ["vocals", "instrumental", "no_vocals", "drums", "bass", "guitar", "piano", "other"];
+    ks.sort(function (a, b) { return (order.indexOf(a) + 99) % 108 - (order.indexOf(b) + 99) % 108; });
+    return ks.map(function (k) { return [k, STEM_NAMES[k] || k.replace(/_/g, " ")]; });
+  }
+  function dlRows(id, fmt, split, parts) {
+    parts = parts || [["full", "Full song"]].concat(split ? [["vocals", "Acapella"], ["instrumental", "Instrumental"]] : []);
     return parts.map(function (p) {
       return '<div class="as-dlm-row"><span>' + p[1] + "</span>" + DL_Q[fmt].map(function (q) {
         return '<a class="as-dlm-q" href="' + esc(RENDER() + "/download/" + id + "/" + p[0] + "?fmt=" + fmt + "&q=" + q[0]) + '" download>' + q[1] + "</a>";
@@ -1239,10 +1245,12 @@
     }).join("");
   }
   function dlMenu(m, url, id) {
-    var split = !!m.split;
+    var split = !!m.split, sp = m.stems && !m.split ? [["full", "Full mix"]].concat(stemParts(m)) : null;
+    if (sp) split = true;
     return '<details class="as-dlm"><summary class="btn btn-primary btn-sm">Download <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>' +
       '<div class="as-dlm-menu" data-dlid="' + esc(id) + '"><div class="as-dlm-tabs" role="tablist"><button type="button" role="tab" class="is-on" aria-selected="true" data-dlfmt="wav">WAV</button><button type="button" role="tab" aria-selected="false" data-dlfmt="mp3">MP3</button></div>' +
-      '<div class="as-dlm-body" data-dlsplit="' + (split ? 1 : 0) + '">' + dlRows(id, "wav", split) + "</div>" +
+      '<div class="as-dlm-body" data-dlsplit="' + (split ? 1 : 0) + '"' + (sp ? " data-dlparts='" + esc(JSON.stringify(sp)) + "'" : "") + ">" + dlRows(id, "wav", split, sp) + "</div>" +
+      (sp && m.zip ? '<a class="as-dlm-zip" href="' + esc(absUrl(m.zip)) + '" download>All stems in one zip (WAV)</a>' : "") +
       (split ? "" : '<p class="as-dlm-note">Split the track to download the acapella and instrumental too.</p>') + "</div></details>";
   }
   document.addEventListener("click", function (e) {
@@ -1250,7 +1258,8 @@
     e.preventDefault();
     var menu = t.closest(".as-dlm-menu"), fmt = t.getAttribute("data-dlfmt"), body = menu.querySelector(".as-dlm-body");
     Array.prototype.forEach.call(menu.querySelectorAll("[data-dlfmt]"), function (x) { x.classList.toggle("is-on", x === t); x.setAttribute("aria-selected", x === t); });
-    body.innerHTML = dlRows(menu.getAttribute("data-dlid"), fmt, body.getAttribute("data-dlsplit") === "1");
+    var pj = body.getAttribute("data-dlparts");
+    body.innerHTML = dlRows(menu.getAttribute("data-dlid"), fmt, body.getAttribute("data-dlsplit") === "1", pj ? JSON.parse(pj) : null);
   });
   document.addEventListener("click", function (e) {   // one menu open at a time; a click elsewhere closes it
     Array.prototype.forEach.call(document.querySelectorAll(".as-dlm[open]"), function (d) { if (!d.contains(e.target) || e.target.closest(".as-dlm-menu a")) d.open = false; });
@@ -1363,7 +1372,7 @@
     if (!row) return;
     var box = art.querySelector(".as-split");
     if (box) { stopSplit(); box.remove(); b.lastChild.textContent = "Show split"; return; }
-    if ((row.meta || {}).split) { openSplit(art, row); b.lastChild.textContent = "Hide split"; return; }
+    if ((row.meta || {}).split || (row.mode === "audio_stems" && (row.meta || {}).stems)) { openSplit(art, row); b.lastChild.textContent = "Hide split"; return; }
     var stt = art.querySelector(".as-art-st"); b.disabled = true;
     try {
       stt.textContent = "Sending the song to the splitter…";
@@ -1406,21 +1415,25 @@
   }
   async function openSplit(art, row) {
     stopSplit();
-    var sp = row.meta.split, box = document.createElement("div");
+    var m0 = row.meta || {}, parts = m0.split ? [["vocals", "Acapella", m0.split.vocals], ["instrumental", "Instrumental", m0.split.instrumental]]
+      : stemParts(m0).map(function (p) { return [p[0], p[1], m0.stems[p[0]]]; });
+    var keys = parts.map(function (p) { return p[0]; }), box = document.createElement("div");
     box.className = "as-split";
     box.innerHTML = '<div class="as-split-bar"><button type="button" class="btn btn-primary btn-sm as-sp-play" data-sp="play" disabled>Loading…</button>' +
       '<span class="as-sp-time">0:00 / 0:00</span><span class="as-sp-dl">Downloads are in the Download menu</span></div>' +
-      '<div class="as-lanes">' + lane("vocals", "Acapella") + lane("instrumental", "Instrumental") + '<div class="as-headwrap" aria-hidden="true"><div class="as-head"></div></div></div>';
+      '<div class="as-lanes">' + parts.map(function (p) { return lane(p[0], p[1]); }).join("") + '<div class="as-headwrap" aria-hidden="true"><div class="as-head"></div></div></div>';
     var acts = art.querySelector(".as-acts"); acts.parentNode.insertBefore(box, acts.nextSibling);
-    var S = { art: art, box: box, bufs: {}, gains: {}, srcs: [], mute: { vocals: false, instrumental: false }, solo: null, pos: 0, playing: false, t0: 0, dur: 0 };
+    var S = { art: art, box: box, keys: keys, bufs: {}, gains: {}, srcs: [], mute: {}, solo: null, pos: 0, playing: false, t0: 0, dur: 0 };
+    keys.forEach(function (k) { S.mute[k] = false; });
     try {
       if (!SPLIT.ctx) SPLIT.ctx = new (window.AudioContext || window.webkitAudioContext)();
       var ctx = SPLIT.ctx;
-      var arr = await Promise.all(["vocals", "instrumental"].map(function (k) {
-        return fetch(absUrl(sp[k])).then(function (r) { if (!r.ok) throw new Error("couldn't load the " + k); return r.arrayBuffer(); }).then(function (ab) { return ctx.decodeAudioData(ab); });
+      var arr = await Promise.all(parts.map(function (p) {
+        var k = p[1].toLowerCase();
+        return fetch(absUrl(p[2])).then(function (r) { if (!r.ok) throw new Error("couldn't load the " + k); return r.arrayBuffer(); }).then(function (ab) { return ctx.decodeAudioData(ab); });
       }));
-      S.bufs.vocals = arr[0]; S.bufs.instrumental = arr[1]; S.dur = Math.max(arr[0].duration, arr[1].duration);
-      ["vocals", "instrumental"].forEach(function (k) { var g = ctx.createGain(); g.connect(ctx.destination); S.gains[k] = g; drawWave(S, k); });
+      keys.forEach(function (k, i) { S.bufs[k] = arr[i]; S.dur = Math.max(S.dur, arr[i].duration); });
+      keys.forEach(function (k) { var g = ctx.createGain(); g.connect(ctx.destination); S.gains[k] = g; drawWave(S, k); });
       box._S = S; applyMix(S); tickSplit(S);
       var pb = box.querySelector("[data-sp=play]"); pb.disabled = false; pb.textContent = "Play";
     } catch (er) { box.querySelector(".as-sp-time").textContent = "Couldn't load the split: " + (er.message || er); }
@@ -1429,7 +1442,7 @@
     var cv = S.box.querySelector('[data-lane="' + k + '"] canvas'), w = cv.clientWidth || 600, dpr = window.devicePixelRatio || 1;
     cv.width = Math.round(w * dpr); cv.height = Math.round(56 * dpr);
     var g = cv.getContext("2d"), buf = S.bufs[k], ch = buf.getChannelData(0), n = cv.width, step = Math.max(1, Math.floor(ch.length / n));
-    var col = k === "vocals" ? (getComputedStyle(S.art).getPropertyValue("--mc").trim() || "#22c55e") : "#94a3b8";
+    var col = k === "vocals" ? (getComputedStyle(S.art).getPropertyValue("--mc").trim() || "#22c55e") : ({ drums: "#fb923c", bass: "#a3e635", guitar: "#f472b6", piano: "#67e8f9" })[k] || "#94a3b8";
     var muted = S.solo ? S.solo !== k : S.mute[k];
     g.clearRect(0, 0, cv.width, cv.height); g.fillStyle = col; g.globalAlpha = muted ? 0.25 : 0.9;
     var mid = cv.height / 2, frac = buf.duration / S.dur;
@@ -1440,7 +1453,7 @@
     }
   }
   function applyMix(S) {
-    ["vocals", "instrumental"].forEach(function (k) {
+    S.keys.forEach(function (k) {
       var on = S.solo ? S.solo === k : !S.mute[k];
       S.gains[k].gain.setTargetAtTime(on ? 1 : 0, SPLIT.ctx.currentTime, 0.015);
       var ln = S.box.querySelector('[data-lane="' + k + '"]');
@@ -1456,7 +1469,7 @@
     if (SPLIT.active && SPLIT.active !== S) pauseSplit(SPLIT.active);
     Array.prototype.forEach.call(document.querySelectorAll(".as-pl audio"), function (x) { x.pause(); });
     if (S.pos >= S.dur - 0.05) S.pos = 0;
-    S.srcs = ["vocals", "instrumental"].map(function (k) {
+    S.srcs = S.keys.map(function (k) {
       var s = ctx.createBufferSource(); s.buffer = S.bufs[k]; s.connect(S.gains[k]); return s;
     });
     var at = ctx.currentTime + 0.05;
@@ -1494,7 +1507,7 @@
       if (was) playSplit(S);
     }
   });
-  window.addEventListener("resize", function () { var a = SPLIT.active || (document.querySelector(".as-split") || {})._S; if (a) { drawWave(a, "vocals"); drawWave(a, "instrumental"); } });
+  window.addEventListener("resize", function () { var a = SPLIT.active || (document.querySelector(".as-split") || {})._S; if (a) a.keys.forEach(function (k) { drawWave(a, k); }); });
 
   async function loadLibrary(highlight) {
     if (!st.user) return;
@@ -1506,20 +1519,19 @@
     list.innerHTML = rows.map(function (x) {
       var m = x.meta || {}, url = absUrl(x.result_url), title = m.title || (x.prompt || "").slice(0, 70) || LABEL[x.mode];
       var cov = !m.cover && x.mode === "audio_stems" ? '<div class="as-cov as-cov-stem" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 22h4M14 16v12M20 12v20M26 18v8M32 10v24M38 15v14M44 19v6M50 13v18M56 21v2"/><path d="M6 46h4M14 42v8M20 38v16M26 43v6M32 36v20M38 41v10M44 44v4M50 39v14M56 45v2" opacity=".55"/></svg></div>' : m.cover ? '<img class="as-cov" src="' + esc(absUrl(m.cover)) + '" alt="" loading="lazy" width="84" height="84">' : '<div class="as-cov as-cov-plain" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>';
-      var STEM_NAMES = { vocals: "Acapella", instrumental: "Instrumental", no_vocals: "Instrumental", other: "Other" };
-      var stems = m.stems ? Object.keys(m.stems).map(function (k) { var u = absUrl(m.stems[k]), nm = STEM_NAMES[k] || k.replace(/_/g, " ");
-        return '<div class="as-stem"><span class="as-stem-n">' + esc(nm) + "</span>" + player(u, m.seconds) +
-          '<a class="as-stem-dl" href="' + esc(u) + '" download title="Download ' + esc(nm) + ' (MP3)" aria-label="Download ' + esc(nm) + ' as MP3"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg><span>MP3</span></a></div>'; }).join("") : "";
+      var isStems = x.mode === "audio_stems" && m.stems;
+      if (isStems) url = RENDER() + "/download/" + x.id + "/full?fmt=mp3&q=320";
       return '<article class="as-item has-cov' + (x.id === highlight ? " is-new" : "") + '"' + mcStyle(m.model) + ' data-id="' + esc(x.id) + '">' + cov + '<div class="as-item-head"><span class="as-tag">' + esc(LABEL[x.mode] || "Audio") + "</span><span class=\"as-tl\"><strong class=\"as-title\">" + esc(title) + '</strong><button type="button" class="as-ren" data-ren="1" title="Rename" aria-label="Rename"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></span><small>' + (mc(m.model) ? '<i class="as-dot" aria-hidden="true"></i>' : "") + '<span class="as-mname">' + esc(MODEL_NAMES[m.model] || m.model || "") + "</span>" + (m.style ? " · " + esc(m.style) + " v" + esc(m.style_version) : "") + (m.seconds ? " · " + fmt(m.seconds) : "") + " · " + new Date(x.created_at).toLocaleDateString() +
         ' · <span class="as-plays" title="Plays">' + PLAY_IC + '<span data-plays>' + (x.plays || 0) + "</span></span>" + (m.shared ? ' · <span class="as-shared">Shared</span>' : "") + "</small>" +
         ((x.mode === "audio_music" || x.mode === "audio_sfx") && x.prompt ? '<button type="button" class="as-desc" data-desc="1" aria-expanded="false" title="Show the whole style">' + esc(x.prompt) + "</button>" : "") + "</div>" +
         (m.artist && x.mode === "audio_music" ? '<p class="as-sung">Sung by <strong>' + esc(m.artist) + "</strong>" + (m.original ? ' \u00b7 <a href="' + esc(absUrl(m.original)) + '" target="_blank" rel="noopener">original singer</a>' : "") + (m.artist_vocal ? ' \u00b7 <a href="' + esc(absUrl(m.artist_vocal)) + '" target="_blank" rel="noopener">vocal only</a>' : "") + "</p>" : "") +
-        (stems ? '<div class="as-stems">' + stems + "</div>" : player(url, m.seconds)) +
+        player(url, m.seconds) +
         (m.optimized_prompt ? '<details class="as-opt-used"><summary>Optimized prompt</summary><p>' + esc(m.optimized_prompt).replace(/\n/g, "<br>") + "</p></details>"
           : (m.params && m.params.optimize && m.optimized_prompt === null ? '<p class="as-opt-used as-hint">Optimize was on, but the rewrite failed, so your Style text was used as written.</p>' : "")) +
-        '<div class="as-acts">' + (m.zip ? '<a class="btn btn-primary btn-sm" href="' + esc(absUrl(m.zip)) + '" download>All stems (WAV zip)</a>' : dlMenu(m, url, x.id)) +
+        '<div class="as-acts">' + dlMenu(m, url, x.id) +
         (x.mode === "audio_music" || x.mode === "audio_sfx" ? '<button type="button" class="btn btn-secondary btn-sm as-share" data-share="1">' + SHARE_IC + "Share</button>" : "") +
         (x.mode === "audio_music" ? '<button type="button" class="btn btn-secondary btn-sm as-splitbtn" data-split="1" title="Split the track into acapella and instrumental">' + SPLIT_IC + (m.split ? "Show split" : "Split track") + "</button>" : "") +
+        (isStems ? '<button type="button" class="btn btn-secondary btn-sm as-splitbtn" data-split="1" title="Show each stem on its own lane">' + SPLIT_IC + "Show split</button>" : "") +
         (x.prompt && x.mode !== "audio_stems" && x.mode !== "audio_voiceover" && x.mode !== "audio_artist" ? '<button type="button" class="btn btn-secondary btn-sm" data-reuse="1">Use again</button>' : "") +
         (canArtist(x) ? '<button type="button" class="btn btn-secondary btn-sm" data-art="1" title="Keep this singer: use the voice again in new songs">Save voice as artist</button>' : "") +
         '<button type="button" class="btn btn-secondary btn-sm as-del" data-del="1">Delete</button><span class="as-mk-st as-art-st" aria-live="polite"></span></div>' + (x.mode === "audio_artist" ? "" : videoBtns(x)) + "</article>";

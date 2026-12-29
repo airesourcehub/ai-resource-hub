@@ -801,3 +801,9 @@
 .as-stem .as-pl span, .as-stem .as-stem-dl span { grid-column: auto; text-transform: none; }
 .as-stem .as-pl-t { font-size: .82rem; font-weight: 400; }
 .as-stem .as-stem-dl span { font-size: .78rem; font-weight: 700; }
+
+/* Stems items: zip link inside the Download menu */
+.as-dlm-zip { display: block; margin: 8px 4px 2px; padding: 9px 12px; border-radius: 10px; text-align: center; font-size: .82rem; font-weight: 700; color: #fff; text-decoration: none;
+  border: 1px solid rgba(255,255,255,.14); background: linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.03)); }
+.as-dlm-zip:hover { border-color: rgba(255,255,255,.3); }
+.as-dlm-zip:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
