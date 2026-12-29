@@ -73,7 +73,7 @@
   // Every visit starts with ACE Music V1 Flash alone; ticking more models lasts only until you leave the page.
   try { localStorage.removeItem("as.models"); } catch (e) {}
   function paint() {
-    if (typeof AIW !== "undefined" && AIW && AIW.s) setTimeout(aiwPaint, 0);
+    setTimeout(function () { if (typeof foldPaint === "function") foldPaint(); if (typeof AIW !== "undefined" && AIW && AIW.s) aiwPaint(); }, 0);
     if (st.tool === "music") st.model.music = musicPicked()[0];
     var t = st.tool, m = st.model[t], models = CAT[t] || {}, picked = t === "music" ? musicPicked() : [m];
     Array.prototype.forEach.call(document.querySelectorAll(".as-tabs [data-tool]"), function (b) { var on = b.getAttribute("data-tool") === t; b.classList.toggle("is-on", on); b.setAttribute("aria-selected", on ? "true" : "false"); });
@@ -136,7 +136,7 @@
       var d = await r.json().catch(function () { return {}; });
       if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
       if (d.style) $("asPrompt").value = d.style;
-      $("asLyrics").value = d.lyrics || "";
+      $("asLyrics").value = d.lyrics || ""; foldPaint();
       if (d.title) $("asTitle").value = d.title.slice(0, 80);
       var note = [];
       if (d.seconds) {
@@ -624,42 +624,77 @@
   async function aiwLoad() {
     try {
       var r = await fetch(RENDER() + "/ai/settings", { headers: { Authorization: "Bearer " + (await token()) } });
-      if (!r.ok) return; AIW.s = await r.json(); aiwPaint();
+      if (!r.ok) { AIW.s = {}; aiwPaint(); return; } AIW.s = await r.json(); aiwPaint();
     } catch (er) {}
   }
   function aiwOn() { var s = AIW.s || {}; return ["local", "anthropic", "openai"].filter(function (p) { return s[p] && s[p].on; }); }
   function aiwPaint() {
-    [["asPrompt", "style"], ["asLyrics", "lyrics"]].forEach(function (pair) {
-      var ta = $(pair[0]), box = ta.closest(".as-ta"), row = box.parentNode.querySelector('.as-aiw[data-f="' + pair[1] + '"]');
-      if (!row) { row = document.createElement("div"); row.className = "as-aiw"; row.setAttribute("data-f", pair[1]); box.insertAdjacentElement("afterend", row); }
-      var on = aiwOn();
-      row.innerHTML = on.map(function (p) { return '<button type="button" class="as-aiw-b is-' + p + '" data-aiw="' + p + '" title="' + (pair[1] === "style" ? "Write or improve the style" : "Write or finish the lyrics") + " with " + (p === "local" ? AIW.s.local.model + " on the hub\u2019s GPU" : p === "openai" ? "ChatGPT" : "Claude") + '">' + AIW_IC[p] + "<span>" + AIW_LBL[p] + "</span></button>"; }).join("") +
-        '<button type="button" class="as-aiw-undo" data-aiwundo="1" hidden>Undo</button><span class="as-aiw-st" aria-live="polite"></span>';
-      row.hidden = !on.length || st.tool !== "music";
-    });
+    var row = document.querySelector('.as-aiw[data-f="idea"]'), on = aiwOn();
+    if (row.querySelector(".is-busy")) return;
+    row.innerHTML = on.map(function (p) { return '<button type="button" class="as-aiw-b is-' + p + '" data-aiw="' + p + '" title="Write the Style and Lyrics with ' + (p === "local" ? AIW.s.local.model + " on the hub\u2019s GPU" : p === "openai" ? "ChatGPT" : "Claude") + '">' + AIW_IC[p] + "<span>" + AIW_LBL[p] + "</span></button>"; }).join("") +
+      (on.length ? "" : '<a class="as-aiw-off" href="profile.html#prompt-helpers">Switch on a prompt helper in your profile</a>') +
+      '<button type="button" class="as-aiw-undo" data-aiwundo="1" hidden>Undo</button><span class="as-aiw-st" aria-live="polite"></span>';
+  }
+  async function aiwCall(p, field, text, ctx) {
+    var fd = new FormData(); fd.append("provider", p); fd.append("field", field); fd.append("text", text || ""); fd.append("context", JSON.stringify(ctx));
+    var r = await fetch(RENDER() + "/ai/write", { method: "POST", headers: { Authorization: "Bearer " + (await token()) }, body: fd });
+    var d = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
+    if (field === "lyrics") d.text = String(d.text).replace(/\[\s*([^\]\n]*?)\s*\]/g, "[$1]").replace(/[ \t]+$/gm, "");
+    return d;
   }
   document.addEventListener("click", async function (e) {
     var b = e.target.closest("[data-aiw]"), u = e.target.closest("[data-aiwundo]");
     var row = (b || u) && (b || u).closest(".as-aiw"); if (!row) return;
-    var field = row.getAttribute("data-f"), ta = $(field === "style" ? "asPrompt" : "asLyrics"), say = row.querySelector(".as-aiw-st");
-    if (u) { if (AIW.undo[field] != null) { ta.value = AIW.undo[field]; AIW.undo[field] = null; } u.hidden = true; say.textContent = ""; return; }
+    var say = row.querySelector(".as-aiw-st"), sty = $("asPrompt"), lyr = $("asLyrics");
+    if (u) { if (AIW.undo) { sty.value = AIW.undo.style; lyr.value = AIW.undo.lyrics; AIW.undo = null; foldPaint(); } u.hidden = true; say.textContent = "Put back your Style and Lyrics."; return; }
+    var idea = ($("asIdea").value || "").trim();
+    if (!idea && !sty.value.trim() && !lyr.value.trim()) { say.className = "as-aiw-st is-error"; say.textContent = "Type your idea first."; $("asIdea").focus(); return; }
     var p = b.getAttribute("data-aiw"), art = (st.artists || []).filter(function (x) { return x.id === $("asArtist").value; })[0];
     var ctx = { model: musicPicked()[0], delivery: DL.v || (art && art.delivery) || "", seconds: +$("asSeconds").value,
-                style: $("asPrompt").value, lyrics: $("asLyrics").value, artist: art ? art.name : "", artist_style: art ? art.style || "" : "" };
-    var fd = new FormData(); fd.append("provider", p); fd.append("field", field); fd.append("text", ta.value || ""); fd.append("context", JSON.stringify(ctx));
+                style: sty.value, lyrics: "", artist: art ? art.name : "", artist_style: art ? art.style || "" : "" };
+    var t0 = Date.now(), before = { style: sty.value, lyrics: lyr.value };
     Array.prototype.forEach.call(row.querySelectorAll("button"), function (x) { x.disabled = true; });
-    b.classList.add("is-busy"); say.className = "as-aiw-st"; say.textContent = "Writing…";
+    b.classList.add("is-busy"); say.className = "as-aiw-st"; say.textContent = "Writing the style\u2026";
     try {
-      var r = await fetch(RENDER() + "/ai/write", { method: "POST", headers: { Authorization: "Bearer " + (await token()) }, body: fd });
-      var d = await r.json().catch(function () { return {}; });
-      if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
-      AIW.undo[field] = ta.value; ta.value = field === "lyrics" ? String(d.text).replace(/\[\s*([^\]\n]*?)\s*\]/g, "[$1]").replace(/[ \t]+$/gm, "") : d.text; ta.dispatchEvent(new Event("input", { bubbles: true }));
-      row.querySelector("[data-aiwundo]").hidden = false;
-      say.textContent = "Written by " + d.model + " in " + d.seconds + " s.";
-    } catch (er) { say.className = "as-aiw-st is-error"; say.textContent = er.message || "The writer didn\u2019t answer."; }
+      var s = await aiwCall(p, "style", idea ? idea + (sty.value.trim() ? "\nTheir current style notes: " + sty.value.trim() : "") : sty.value, ctx);
+      sty.value = s.text; ctx.style = s.text; foldPaint();
+      say.textContent = "Writing the lyrics for about " + ctx.seconds + " seconds\u2026";
+      var l = await aiwCall(p, "lyrics", idea ? "Song idea: " + idea + (lyr.value.trim() ? "\nLines they already wrote (keep them):\n" + lyr.value.trim() : "") : lyr.value, ctx);
+      lyr.value = l.text; foldPaint();
+      [sty, lyr].forEach(function (t) { t.dispatchEvent(new Event("input", { bubbles: true })); });
+      AIW.undo = before; row.querySelector("[data-aiwundo]").hidden = false;
+      say.textContent = "Style and Lyrics written by " + l.model + " in " + Math.round((Date.now() - t0) / 1000) + " s.";
+    } catch (er) {
+      say.className = "as-aiw-st is-error"; say.textContent = er.message || "The writer didn\u2019t answer.";
+      if (sty.value !== before.style) { AIW.undo = before; row.querySelector("[data-aiwundo]").hidden = false; }
+    }
     b.classList.remove("is-busy");
     Array.prototype.forEach.call(row.querySelectorAll("button"), function (x) { x.disabled = false; });
   });
+
+  // ---------- Style and Lyrics fold into buttons on the Music tool
+  var FOLD = {};
+  try { FOLD = JSON.parse(localStorage.getItem("as.fold") || "{}"); } catch (er) {}
+  function foldPaint() {
+    var music = st.tool === "music";
+    Array.prototype.forEach.call(document.querySelectorAll("[data-fold]"), function (btn) {
+      var id = btn.getAttribute("data-fold"), f = btn.closest(".field"), ta = $(id), open = FOLD[id] === true;
+      f.classList.toggle("is-foldable", music); f.classList.toggle("is-folded", music && !open);
+      btn.setAttribute("aria-expanded", open);
+      var v = (ta.value || "").replace(/\s+/g, " ").trim();
+      btn.querySelector(".as-fold-pv").textContent = v ? v : (id === "asLyrics" ? "Empty: instrumental" : "Empty");
+      btn.classList.toggle("is-empty", !v);
+    });
+  }
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-fold]"); if (!btn) return;
+    var id = btn.getAttribute("data-fold"); FOLD[id] = !(FOLD[id] === true);
+    try { localStorage.setItem("as.fold", JSON.stringify(FOLD)); } catch (er) {}
+    foldPaint(); if (FOLD[id]) $(id).focus();
+  });
+  ["asPrompt", "asLyrics"].forEach(function (id) { $(id).addEventListener("input", function () { clearTimeout(FOLD._t); FOLD._t = setTimeout(foldPaint, 300); }); });
+  foldPaint();
 
   // ---------- New artist / Redo voice form, and the part picker
   var ART = { redo: null, srcJob: null };

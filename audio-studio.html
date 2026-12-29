@@ -21,7 +21,7 @@
 <meta name="description" content="Make songs, sound effects, voiceovers and stems on your GPU: ACE-Step, MiniMax Music 3, Stable Audio, Chatterbox, Kokoro and RoFormer stem splitting." />
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/video.css" />
-<link rel="stylesheet" href="css/audio-studio.css?v=20261228q" />
+<link rel="stylesheet" href="css/audio-studio.css?v=20261228s" />
 <link rel="stylesheet" href="css/voice.css?v=20261206b" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
@@ -61,6 +61,11 @@
       <div id="asForm" style="display:none;">
         <div class="field" id="asModelField"><span class="vs-label">Model</span><div class="as-models" id="asModels" role="group" aria-label="Model"></div><small class="as-hint" id="asModelsHint">Pick one or more. Each one makes its own version of the song, one after another.</small></div>
 
+        <div data-for="music" class="field as-idea" id="asIdeaField"><label for="asIdea">Your song idea</label>
+          <div class="as-ta"><textarea id="asIdea" rows="2" maxlength="1500" placeholder="A hip-hop song about stacking money in Miami"></textarea></div>
+          <div class="as-aiw" data-f="idea"></div>
+          <small class="as-hint" id="asIdeaHint">Writes the Style and Lyrics for you, sized to the Length slider and your Vocals choice.</small></div>
+
         <details data-for="music" class="field as-suno as-suno-box" id="asSunoBox"><summary class="as-suno-sum"><span class="as-suno-ic" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></span><span>Import Suno settings</span><small>optional</small><svg class="as-suno-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
           <label for="asSunoUrl" class="as-suno-lbl">Paste a Suno song link</label>
           <div class="as-suno-row"><input type="url" id="asSunoUrl" inputmode="url" placeholder="https://suno.com/song/…" /><button type="button" class="btn btn-secondary btn-sm" id="asSunoGo">Import</button></div>
@@ -75,13 +80,13 @@
         <div data-for="music" class="as-musical as-opt">
           <label class="as-switch"><input type="checkbox" id="asOptOn" role="switch" /> <span class="as-switch-ui" aria-hidden="true"></span> <span><strong>Optimize prompt</strong><small class="as-hint" id="asOptHint">Off: your Style text goes to each model exactly as written.</small></span></label>
         </div>
-        <div data-for="music sfx voice" class="field"><label for="asPrompt" id="asPromptLabel">Style</label>
+        <div data-for="music sfx voice" class="field"><label for="asPrompt" id="asPromptLabel">Style</label><button type="button" class="as-fold" data-fold="asPrompt" aria-expanded="false" aria-controls="asPrompt"><svg class="as-fold-ch" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><strong>Style</strong><span class="as-fold-pv"></span></button>
           <div class="as-ta"><textarea id="asPrompt" rows="3"></textarea><button type="button" class="as-copy" data-copy="asPrompt" title="Copy the style to the clipboard" aria-label="Copy style"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span>Copy</span></button></div><small class="as-hint" id="asPromptHint"></small></div>
 
         <div data-for="music" class="field as-dl"><span class="vs-label" id="asDlLbl">Vocals</span>
           <div class="as-dlsw" role="radiogroup" aria-labelledby="asDlLbl"><button type="button" role="radio" data-dl="" aria-checked="true" class="is-on">Auto</button><button type="button" role="radio" data-dl="sing" aria-checked="false">Sing</button><button type="button" role="radio" data-dl="rap" aria-checked="false">Rap</button><button type="button" role="radio" data-dl="mix" aria-checked="false">Rap + sung hook</button></div>
           <small class="as-hint" id="asDlHint" aria-live="polite"></small></div>
-        <div data-for="music" class="field"><label for="asLyrics">Lyrics <small>(leave empty for an instrumental)</small></label>
+        <div data-for="music" class="field"><label for="asLyrics">Lyrics <small>(leave empty for an instrumental)</small></label><button type="button" class="as-fold" data-fold="asLyrics" aria-expanded="false" aria-controls="asLyrics"><svg class="as-fold-ch" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><strong>Lyrics</strong><span class="as-fold-pv"></span></button>
           <div class="as-ta"><textarea id="asLyrics" rows="7" placeholder="[Verse]&#10;Your lines here&#10;&#10;[Chorus]&#10;Your hook here"></textarea><button type="button" class="as-copy" data-copy="asLyrics" title="Copy the lyrics to the clipboard" aria-label="Copy lyrics"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span>Copy</span></button></div>
           <small class="as-hint">Mark sections with [Intro], [Verse], [Chorus], [Bridge], [Outro].</small></div>
 
@@ -236,7 +241,7 @@
 <script src="js/render-status.js"></script>
 <script src="js/cloudinary-config.js"></script>
 <script src="js/voices.js?v=20261228c"></script>
-<script src="js/audio-studio.js?v=20261228r"></script>
+<script src="js/audio-studio.js?v=20261228s"></script>
 <script src="js/file-thumb.js"></script>
 <script src="js/voice-type.js?v=20261215a" defer></script>
 <script src="js/page-jump.js?v=20261218c" defer></script>
