@@ -2833,3 +2833,5 @@ html[data-theme="dark"] body::before {
   .nav-links a.nav-sec-link, .nav-links a.nav-plain-link { padding-left: 7px; padding-right: 7px; font-size: .82rem; }
   .nav-auth-signout { padding: 4px 8px; font-size: .74rem; }
 }
+
+.nav-auth-signout { white-space: nowrap; }

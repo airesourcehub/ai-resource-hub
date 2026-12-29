@@ -29,6 +29,7 @@
   init();
 
   async function init() {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", build); else build();
     var s = await client.auth.getSession();
     user = s.data.session ? s.data.session.user : null;
     client.auth.onAuthStateChange(function (_e, session) {
