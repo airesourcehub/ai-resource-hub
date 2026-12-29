@@ -97,9 +97,9 @@
     }
     var sec = $("asSeconds"), max = t === "sfx" ? 47 : Math.max.apply(null, picked.map(function (x) { return (models[x] || {}).max_seconds || 240; }));
     sec.max = max; sec.min = t === "sfx" ? 1 : 10;
-    if (+sec.value > max) sec.value = t === "sfx" ? 8 : 60;
+    if (+sec.value > max) sec.value = t === "sfx" ? 8 : Math.min(210, max);
     if (t === "sfx" && +sec.value > 47) sec.value = 8;
-    $("asSecondsOut").textContent = fmt(+sec.value);
+    $("asSecondsOut").textContent = fmt(+sec.value); lenPaint();
     $("asModelsHint").hidden = t !== "music";
     $("asLenHint").textContent = t !== "music" ? "" : picked.length > 1 ? "Each model gets this length" + (picked.some(function (x) { return (models[x] || {}).max_seconds < +sec.value; }) ? " (up to its own limit: " + picked.filter(function (x) { return (models[x] || {}).max_seconds < +sec.value; }).map(function (x) { return models[x].label + " " + fmt(models[x].max_seconds); }).join(", ") + ")" : "") + ". MiniMax may end sooner; ACE Music can end a little early."
       : m === "minimax3" ? "MiniMax decides where the song ends: this is the longest it can be, so it often comes out shorter."
@@ -111,7 +111,7 @@
   document.querySelector(".as-tabs").addEventListener("click", function (e) {
     var b = e.target.closest("[data-tool]"); if (!b) return;
     var prev = st.tool; st.tool = b.getAttribute("data-tool");
-    if (prev === "sfx" || st.tool === "sfx") $("asSeconds").value = st.tool === "sfx" ? 8 : 60;
+    if (prev === "sfx" || st.tool === "sfx") $("asSeconds").value = st.tool === "sfx" ? 8 : 210;
     paint();
   });
   $("asModels").addEventListener("click", function (e) {
@@ -124,7 +124,20 @@
     paint();
   });
   $("asSeconds").addEventListener("change", function () { if (st.tool === "music") paint(); });
-  $("asSeconds").addEventListener("input", function () { $("asSecondsOut").textContent = fmt(+this.value); });
+  $("asSeconds").addEventListener("input", function () { $("asSecondsOut").textContent = fmt(+this.value); lenPaint(); });
+  function lenPaint() {
+    var s = $("asSeconds"), box = $("asLenPresets"); box.hidden = st.tool !== "music";
+    Array.prototype.forEach.call(box.querySelectorAll("[data-len]"), function (b) {
+      var v = +b.getAttribute("data-len"), on = +s.value === v;
+      b.classList.toggle("is-on", on); b.setAttribute("aria-pressed", on); b.disabled = v > +s.max;
+      b.title = b.disabled ? "Longer than the picked model allows" : "Set the length to " + b.textContent;
+    });
+  }
+  $("asLenPresets").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-len]"); if (!b || b.disabled) return;
+    var s = $("asSeconds"); s.value = b.getAttribute("data-len");
+    s.dispatchEvent(new Event("input", { bubbles: true })); s.dispatchEvent(new Event("change", { bubbles: true }));
+  });
 
   // ---------- copy a Suno song's settings: style, lyrics, length, title (from Suno); BPM and key (from Suno's style text, or detected from the audio)
   async function sunoImport() {
@@ -142,7 +155,7 @@
       if (d.seconds) {
         var s = $("asSeconds"), max = +s.max;
         if (d.seconds > max && musicPicked().indexOf("aceflash") < 0 && d.seconds <= 600) { setMusic(musicPicked().concat(["aceflash"])); paint(); max = +$("asSeconds").max; note.push("switched to ACE Music V1 Flash for the full " + fmt(d.seconds)); }
-        s.value = Math.max(+s.min, Math.min(max, d.seconds)); $("asSecondsOut").textContent = fmt(+s.value);
+        s.value = Math.max(+s.min, Math.min(max, d.seconds)); $("asSecondsOut").textContent = fmt(+s.value); lenPaint();
       }
       if (d.bpm || d.key) { musical(true); note.push("tempo/key switch turned on"); }
       if (d.bpm) $("asBpm").value = d.bpm;

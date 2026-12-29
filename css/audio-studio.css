@@ -697,3 +697,13 @@
 .field.is-foldable:not(.is-folded) > .as-fold { margin-bottom: 8px; }
 .field.is-folded > :not(.as-fold) { display: none !important; }
 @media (prefers-reduced-motion: reduce) { .as-fold-ch { transition: none; } }
+
+/* Length presets */
+.as-lenp { display: flex; gap: 6px; margin: 10px 0 4px; }
+.as-lenp[hidden] { display: none; }
+.as-lenp button { flex: 1; padding: 8px 0; border-radius: 12px; font: inherit; font-size: .88rem; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; width: auto;
+  color: rgba(255,255,255,.75); border: 1px solid rgba(255,255,255,.12); background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.02)) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
+.as-lenp button:hover:not(:disabled) { color: #fff; border-color: rgba(255,255,255,.28); }
+.as-lenp button.is-on { color: #fff; border-color: rgba(34,197,94,.7); background: linear-gradient(180deg, rgba(34,197,94,.4), rgba(34,197,94,.12)) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 0 14px -6px rgba(34,197,94,.9); }
+.as-lenp button:disabled { opacity: .35; cursor: not-allowed; }
+.as-lenp button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
