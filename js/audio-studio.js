@@ -135,8 +135,37 @@
     });
     return n;
   }
+  // Length: Auto (from the lyrics) by default; a switch opens the slider and presets for a custom length.
+  var LEN = { auto: true, open: false };
+  try { LEN.auto = localStorage.getItem("as.lenAuto") !== "0"; LEN.open = localStorage.getItem("as.lenOpen") === "1"; } catch (er) {}
+  function autoSeconds() {
+    var syl = syllables($("asLyrics").value || ""), s = $("asSeconds"), max = +s.max || 240;
+    if (syl < 20) return Math.min(210, max);                       // instrumental or a few words: a full 3:30
+    var art = (st.artists || []).filter(function (x) { return x.id === $("asArtist").value; })[0];
+    var dl = (typeof DL !== "undefined" && DL.v) || (art && art.delivery) || "", rate = dl === "rap" ? 4.5 : dl === "mix" ? 3.5 : 2.6;
+    return Math.max(30, Math.min(max, Math.round((syl / rate + 15) / 5) * 5));
+  }
+  function lenFoldPaint() {
+    var f = $("asLenField"), music = st.tool === "music", s = $("asSeconds");
+    if (music && LEN.auto) { var v = autoSeconds(); if (+s.value !== v) { s.value = v; $("asSecondsOut").textContent = fmt(v); } }
+    f.classList.toggle("is-foldable", music); f.classList.toggle("is-folded", music && !LEN.open);
+    $("asLenFold").setAttribute("aria-expanded", music && LEN.open);
+    $("asLenAuto").checked = LEN.auto;
+    $("asLenAutoRow").hidden = !music;
+    $("asLenCustom").hidden = music && LEN.auto;
+    var syl = syllables($("asLyrics").value || "");
+    $("asLenPv").textContent = !music ? "" : LEN.auto ? "Auto \u00b7 " + fmt(+s.value) + (syl < 20 ? " (no lyrics: full length)" : " (fits your lyrics)") : "Custom \u00b7 " + fmt(+s.value);
+    Array.prototype.forEach.call(document.querySelectorAll("#asLenPresets [data-len]"), function (b) { var on = +s.value === +b.getAttribute("data-len"); b.classList.toggle("is-on", on); b.setAttribute("aria-pressed", on); });
+  }
+  $("asLenFold").addEventListener("click", function () { LEN.open = !LEN.open; try { localStorage.setItem("as.lenOpen", LEN.open ? "1" : "0"); } catch (er) {} lenFoldPaint(); });
+  $("asLenAuto").addEventListener("change", function () {
+    LEN.auto = this.checked; try { localStorage.setItem("as.lenAuto", LEN.auto ? "1" : "0"); } catch (er) {}
+    lenFoldPaint(); fitPaint(); if (!LEN.auto) $("asSeconds").focus();
+  });
   function fitPaint() {
     var el = $("asFitHint"); if (!el) return;
+    lenFoldPaint();
+    if (LEN.auto && st.tool === "music") { el.hidden = true; return; }
     var txt = $("asLyrics").value || "", syl = syllables(txt), target = +$("asSeconds").value;
     if (st.tool !== "music" || syl < 20) { el.hidden = true; return; }
     var art = (st.artists || []).filter(function (x) { return x.id === $("asArtist").value; })[0];
@@ -188,6 +217,7 @@
       if (d.seconds) {
         var s = $("asSeconds"), max = +s.max;
         if (d.seconds > max && musicPicked().indexOf("aceflash") < 0 && d.seconds <= 600) { setMusic(musicPicked().concat(["aceflash"])); paint(); max = +$("asSeconds").max; note.push("switched to ACE Music V1 Flash for the full " + fmt(d.seconds)); }
+        LEN.auto = false; try { localStorage.setItem("as.lenAuto", "0"); } catch (er) {}
         s.value = Math.max(+s.min, Math.min(max, d.seconds)); $("asSecondsOut").textContent = fmt(+s.value); lenPaint();
       }
       if (d.bpm || d.key) { musical(true); note.push("tempo/key switch turned on"); }
@@ -1641,6 +1671,7 @@
       return;
     }
     if (t === "music" || t === "sfx") {
+      if (pr.seconds && st.tool === "music") { LEN.auto = false; try { localStorage.setItem("as.lenAuto", "0"); } catch (er) {} }
       if (pr.seconds) { var s = $("asSeconds"); if (+s.max < pr.seconds) s.max = pr.seconds; set("asSeconds", Math.round(pr.seconds)); }
       if (t === "music") { musical(pr.musical === false ? false : !!(pr.bpm || pr.keyscale)); $("asOptOn").checked = !!pr.optimize; optHint(); } set("asBpm", pr.bpm); set("asKey", pr.keyscale); set("asTime", pr.timesig); set("asLang", pr.language); set("asNegative", pr.negative);
       if (t === "music" && $("asStyle")) {

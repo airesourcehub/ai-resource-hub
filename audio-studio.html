@@ -21,7 +21,7 @@
 <meta name="description" content="Make songs, sound effects, voiceovers and stems on your GPU: ACE-Step, MiniMax Music 3, Stable Audio, Chatterbox, Kokoro and RoFormer stem splitting." />
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/video.css" />
-<link rel="stylesheet" href="css/audio-studio.css?v=20261229a" />
+<link rel="stylesheet" href="css/audio-studio.css?v=20261229b" />
 <link rel="stylesheet" href="css/voice.css?v=20261206b" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
@@ -90,10 +90,15 @@
           <div class="as-ta"><textarea id="asLyrics" rows="7" placeholder="[Verse]&#10;Your lines here&#10;&#10;[Chorus]&#10;Your hook here"></textarea><button type="button" class="as-copy" data-copy="asLyrics" title="Copy the lyrics to the clipboard" aria-label="Copy lyrics"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span>Copy</span></button></div>
           <small class="as-hint">Mark sections with [Intro], [Verse], [Chorus], [Bridge], [Outro].</small></div>
 
-        <div data-for="music sfx" class="field"><label for="asSeconds">Length <output id="asSecondsOut"></output></label>
-          <input type="range" id="asSeconds" min="10" max="240" step="1" value="210" />
+        <div data-for="music sfx" class="field as-lenf" id="asLenField"><label for="asSeconds">Length <output id="asSecondsOut"></output></label>
+          <button type="button" class="as-fold as-lenfold" id="asLenFold" aria-expanded="false" aria-controls="asLenBody"><svg class="as-fold-ch" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><strong>Length</strong><span class="as-fold-pv" id="asLenPv"></span></button>
+          <div id="asLenBody">
+          <label class="as-switch as-lenauto" id="asLenAutoRow"><input type="checkbox" id="asLenAuto" role="switch" checked /> <span class="as-switch-ui" aria-hidden="true"></span> <span><strong>Auto length</strong><small class="as-hint" id="asLenAutoHint">On: the length is set from your lyrics and Vocals choice (3:30 for an instrumental). Turn it off to pick your own.</small></span></label>
+          <div id="asLenCustom">
+          <input type="range" id="asSeconds" min="10" max="240" step="1" value="210" aria-label="Song length" />
           <div class="as-lenp" id="asLenPresets" role="group" aria-label="Quick lengths"><button type="button" data-len="90">1:30</button><button type="button" data-len="150">2:30</button><button type="button" data-len="210">3:30</button></div>
-          <small class="as-hint as-fit" id="asFitHint" aria-live="polite" hidden></small><small class="as-hint" id="asLenHint"></small></div>
+          <small class="as-hint as-fit" id="asFitHint" aria-live="polite" hidden></small></div>
+          <small class="as-hint" id="asLenHint"></small></div></div>
 
         <div data-for="music" data-model="ace15 minimax3 aceflash" class="as-musical">
           <label class="as-switch"><input type="checkbox" id="asMusicalOn" role="switch" /> <span class="as-switch-ui" aria-hidden="true"></span> <span><strong>Set the tempo, key and time</strong><small class="as-hint" id="asMusicalHint">Off: nothing is sent, so the model picks them from your style and lyrics.</small></span></label>
@@ -243,7 +248,7 @@
 <script src="js/render-status.js"></script>
 <script src="js/cloudinary-config.js"></script>
 <script src="js/voices.js?v=20261228c"></script>
-<script src="js/audio-studio.js?v=20261229a"></script>
+<script src="js/audio-studio.js?v=20261229b"></script>
 <script src="js/file-thumb.js"></script>
 <script src="js/voice-type.js?v=20261215a" defer></script>
 <script src="js/page-jump.js?v=20261218c" defer></script>
