@@ -21,7 +21,7 @@
 <meta name="description" content="Make songs, sound effects, voiceovers and stems on your GPU: ACE-Step, MiniMax Music 3, Stable Audio, Chatterbox, Kokoro and RoFormer stem splitting." />
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/video.css" />
-<link rel="stylesheet" href="css/audio-studio.css?v=20261228p" />
+<link rel="stylesheet" href="css/audio-studio.css?v=20261228q" />
 <link rel="stylesheet" href="css/voice.css?v=20261206b" />
 <script src="js/site-settings.js"></script>
 <script src="js/gpu.js"></script>
@@ -78,6 +78,9 @@
         <div data-for="music sfx voice" class="field"><label for="asPrompt" id="asPromptLabel">Style</label>
           <div class="as-ta"><textarea id="asPrompt" rows="3"></textarea><button type="button" class="as-copy" data-copy="asPrompt" title="Copy the style to the clipboard" aria-label="Copy style"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span>Copy</span></button></div><small class="as-hint" id="asPromptHint"></small></div>
 
+        <div data-for="music" class="field as-dl"><span class="vs-label" id="asDlLbl">Vocals</span>
+          <div class="as-dlsw" role="radiogroup" aria-labelledby="asDlLbl"><button type="button" role="radio" data-dl="" aria-checked="true" class="is-on">Auto</button><button type="button" role="radio" data-dl="sing" aria-checked="false">Sing</button><button type="button" role="radio" data-dl="rap" aria-checked="false">Rap</button><button type="button" role="radio" data-dl="mix" aria-checked="false">Rap + sung hook</button></div>
+          <small class="as-hint" id="asDlHint" aria-live="polite"></small></div>
         <div data-for="music" class="field"><label for="asLyrics">Lyrics <small>(leave empty for an instrumental)</small></label>
           <div class="as-ta"><textarea id="asLyrics" rows="7" placeholder="[Verse]&#10;Your lines here&#10;&#10;[Chorus]&#10;Your hook here"></textarea><button type="button" class="as-copy" data-copy="asLyrics" title="Copy the lyrics to the clipboard" aria-label="Copy lyrics"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span>Copy</span></button></div>
           <small class="as-hint">Mark sections with [Intro], [Verse], [Chorus], [Bridge], [Outro].</small></div>
@@ -232,8 +235,8 @@
 <script src="js/auth-nav.js"></script>
 <script src="js/render-status.js"></script>
 <script src="js/cloudinary-config.js"></script>
-<script src="js/voices.js?v=20261228b"></script>
-<script src="js/audio-studio.js?v=20261228n"></script>
+<script src="js/voices.js?v=20261228c"></script>
+<script src="js/audio-studio.js?v=20261228q"></script>
 <script src="js/file-thumb.js"></script>
 <script src="js/voice-type.js?v=20261215a" defer></script>
 <script src="js/page-jump.js?v=20261218c" defer></script>

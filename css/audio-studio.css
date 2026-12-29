@@ -650,3 +650,30 @@
 .as-suno-box[open] > .as-suno-sum { border-color: rgba(244,114,182,.45); }
 .as-suno-box[open] > :not(summary) { animation: as-drop .3s cubic-bezier(.2,.8,.2,1); }
 .as-suno-lbl { display: block; font-size: .85rem; font-weight: 600; }
+
+/* ================= Vocals switch and prompt-helper buttons ================= */
+.as-dlsw { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.1); }
+.as-dlsw button { flex: 1 1 auto; border: 0; padding: 8px 10px; border-radius: 10px; font: inherit; font-size: .85rem; font-weight: 700; color: rgba(255,255,255,.65); background: transparent !important; cursor: pointer; box-shadow: none; width: auto; white-space: nowrap; }
+.as-dlsw button:hover { color: #fff; }
+.as-dlsw button.is-on { color: #fff; background: linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,.06)) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 4px 12px -6px rgba(0,0,0,.8); }
+.as-dlsw button[data-dl="rap"].is-on { background: linear-gradient(180deg, rgba(245,158,11,.45), rgba(245,158,11,.16)) !important; }
+.as-dlsw button[data-dl="sing"].is-on { background: linear-gradient(180deg, rgba(56,189,248,.42), rgba(56,189,248,.14)) !important; }
+.as-dlsw button[data-dl="mix"].is-on { background: linear-gradient(180deg, rgba(217,70,239,.42), rgba(217,70,239,.14)) !important; }
+.as-dlsw button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.as-aiw { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.as-aiw[hidden] { display: none; }
+.as-aiw-b { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font: inherit; font-size: .78rem; font-weight: 700; color: #fff; cursor: pointer; width: auto;
+  border: 1px solid rgba(255,255,255,.16); background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.03)) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.2); transition: border-color .2s, box-shadow .2s; }
+.as-aiw-b.is-local { border-color: rgba(34,197,94,.55); color: #bbf7d0; }
+.as-aiw-b.is-anthropic { border-color: rgba(251,146,60,.6); color: #fed7aa; }
+.as-aiw-b.is-openai { border-color: rgba(148,163,184,.6); color: #e2e8f0; }
+.as-aiw-b:hover:not(:disabled) { box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 0 16px -4px currentColor; }
+.as-aiw-b:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.as-aiw-b:disabled { opacity: .55; cursor: default; }
+.as-aiw-b.is-busy { opacity: 1; animation: as-aiw-pulse 1s ease-in-out infinite; }
+@keyframes as-aiw-pulse { 50% { box-shadow: 0 0 18px -2px currentColor; } }
+.as-aiw-undo { border: 0; background: none !important; color: var(--color-text-muted); font: inherit; font-size: .78rem; text-decoration: underline; cursor: pointer; padding: 4px; width: auto; box-shadow: none; }
+.as-aiw-st { font-size: .76rem; color: var(--color-text-muted); }
+.as-aiw-st.is-error { color: #fca5a5; }
+.as-gsw-dl button.is-on { background: color-mix(in srgb, var(--mc) 45%, rgba(245,158,11,.35)) !important; }
+@media (prefers-reduced-motion: reduce) { .as-aiw-b.is-busy { animation: none; } }

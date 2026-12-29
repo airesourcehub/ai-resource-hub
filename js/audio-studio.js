@@ -73,6 +73,7 @@
   // Every visit starts with ACE Music V1 Flash alone; ticking more models lasts only until you leave the page.
   try { localStorage.removeItem("as.models"); } catch (e) {}
   function paint() {
+    if (typeof AIW !== "undefined" && AIW && AIW.s) setTimeout(aiwPaint, 0);
     if (st.tool === "music") st.model.music = musicPicked()[0];
     var t = st.tool, m = st.model[t], models = CAT[t] || {}, picked = t === "music" ? musicPicked() : [m];
     Array.prototype.forEach.call(document.querySelectorAll(".as-tabs [data-tool]"), function (b) { var on = b.getAttribute("data-tool") === t; b.classList.toggle("is-on", on); b.setAttribute("aria-selected", on ? "true" : "false"); });
@@ -321,7 +322,7 @@
   function gate() {
     var g = $("asGate"), f = $("asForm");
     if (!st.user) { g.innerHTML = 'Audio tools run on the hub’s GPU. <a href="auth.html">Log in</a> to use them.'; g.style.display = ""; f.style.display = "none"; return; }
-    g.style.display = "none"; f.style.display = ""; loadLibrary(); loadVoices(); pollPend();
+    g.style.display = "none"; f.style.display = ""; loadLibrary(); loadVoices(); pollPend(); aiwLoad();
   }
 
   // ---------- saved voices (js/voices.js)
@@ -392,7 +393,9 @@
     return '<div class="as-vcard as-pcard" ' + (kind === "artist" ? "data-aid" : "data-vid") + '="' + esc(v.id) + '" data-kind="' + kind + '" style="--mc:' + avHue(v) + '">' +
       '<div class="as-pcard-top"><button type="button" class="as-av-btn" data-avedit="1" title="Change picture" aria-label="Change ' + esc(v.name) + '\u2019s picture">' + avatar(v, kind) +
       '<span class="as-av-pen" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span></button>' +
-      '<div class="as-pcard-id"><strong>' + esc(v.name) + "</strong>" + (v.handle ? "<small>@" + esc(v.handle) + "</small>" : "") + (gender !== undefined ? '<span class="as-gsw" role="group" aria-label="Voice type">' +
+      '<div class="as-pcard-id"><strong>' + esc(v.name) + "</strong>" + (v.handle ? "<small>@" + esc(v.handle) + "</small>" : "") + (gender !== undefined ? '<span class="as-gsw as-gsw-dl" role="group" aria-label="How they perform">' +
+        [["rap", "Raps"], ["sing", "Sings"], ["mix", "Both"]].map(function (k) { return '<button type="button" data-adl="' + k[0] + '" aria-pressed="' + (v.delivery === k[0]) + '" class="' + (v.delivery === k[0] ? "is-on" : "") + '">' + k[1] + "</button>"; }).join("") + "</span>" : "") +
+      (gender !== undefined ? '<span class="as-gsw" role="group" aria-label="Voice type">' +
         ["male", "female"].map(function (k) { return '<button type="button" data-agender="' + k + '" aria-pressed="' + (gender === k) + '" class="' + (gender === k ? "is-on" : "") + '">' + (k === "male" ? "Male" : "Female") + "</button>"; }).join("") + "</span>" : "") +
       (meta ? '<small class="as-art-meta">' + esc(meta) + "</small>" : "") + "</div></div>" +
       player(v.preview_url || v.vocal_url || v.sample_url, null) +
@@ -523,6 +526,7 @@
     var v = (st.artists || []).filter(function (x) { return x.id === card.getAttribute("data-aid"); })[0]; if (!v) return;
     if (e.target.closest("[data-asing]")) {
       st.tool = "music"; paint(); $("asArtist").value = v.id;
+      if (v.delivery) setDl(v.delivery, true);
       if (v.style && !$("asPrompt").value.trim()) $("asPrompt").value = v.style;
       $("asLyrics").focus(); window.scrollTo({ top: 0, behavior: "smooth" });
       status(v.name + " will sing it. Add a style and lyrics, then hit Generate song.");
@@ -533,6 +537,16 @@
       status("Using " + v.name + "\u2019s voice. Type the script and hit Generate voice.");
     }
     if (e.target.closest("[data-aredo]")) { openArtForm({ redo: v }); return; }
+    var db = e.target.closest("[data-adl]");
+    if (db) {
+      var dv = db.getAttribute("data-adl"), off = v.delivery === dv, nv = off ? null : dv;
+      Array.prototype.forEach.call(db.parentNode.children, function (b) { var on = !off && b === db; b.classList.toggle("is-on", on); b.setAttribute("aria-pressed", on); });
+      var dr = await client.from("voices").update({ delivery: nv, updated_at: new Date().toISOString() }).eq("id", v.id);
+      if (dr.error) { status(dr.error.message, "error"); loadVoices(); return; }
+      v.delivery = nv;
+      status(nv ? v.name + "\u2019s songs now default to " + ({ rap: "rapping only", sing: "singing only", mix: "rap verses with a sung hook" })[nv] + "." : v.name + " has no default; the Vocals switch decides.");
+      return;
+    }
     var gb = e.target.closest("[data-agender]");
     if (gb) {
       var gv = gb.getAttribute("data-agender"); if (genderOf(v) === gv && v.gender) return;
@@ -581,6 +595,72 @@
     } catch (er) { say(er.message || "Something went wrong.", "error"); }
     this.disabled = false;
   });
+  // ---------- Vocals: Auto / Sing / Rap / Rap + sung hook
+  var DL = { v: "" };
+  var DL_HINT = { "": "Auto: the style and lyrics decide (a saved artist\u2019s default is used).",
+    sing: "Sing: melodic, sung vocals only.",
+    rap: "Rap: rapped only, even the hook. Tags every section so the model doesn\u2019t switch to singing.",
+    mix: "Rap verses with a sung, melodic hook." };
+  function setDl(v, quiet) {
+    DL.v = v || "";
+    Array.prototype.forEach.call(document.querySelectorAll(".as-dlsw [data-dl]"), function (b) { var on = b.getAttribute("data-dl") === DL.v; b.classList.toggle("is-on", on); b.setAttribute("aria-checked", on); });
+    $("asDlHint").textContent = DL_HINT[DL.v];
+    try { localStorage.setItem("as.dl", DL.v); } catch (er) {}
+  }
+  document.querySelector(".as-dlsw").addEventListener("click", function (e) { var b = e.target.closest("[data-dl]"); if (b) setDl(b.getAttribute("data-dl")); });
+  document.querySelector(".as-dlsw").addEventListener("keydown", function (e) {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    var bs = Array.prototype.slice.call(this.querySelectorAll("[data-dl]")), i = bs.findIndex(function (b) { return b.classList.contains("is-on"); });
+    var n = bs[(i + (e.key === "ArrowRight" ? 1 : bs.length - 1)) % bs.length]; e.preventDefault(); setDl(n.getAttribute("data-dl")); n.focus();
+  });
+  try { setDl(localStorage.getItem("as.dl") || ""); } catch (er) { setDl(""); }
+
+  // ---------- Prompt helpers: buttons under Style and Lyrics for each writer switched on in the profile
+  var AIW = { s: null, undo: {} };
+  var AIW_LBL = { local: "Local prompting activated", anthropic: "Prompt with Claude", openai: "Prompt with ChatGPT" };
+  var AIW_IC = { local: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="6" width="18" height="11" rx="2"/><circle cx="9" cy="11.5" r="2.4"/><path d="M14 10h4M14 13h3M6 17v2M10 17v2M14 17v2"/></svg>',
+    anthropic: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l1.9 6.2 6.6.1-5.3 3.9 2 6.3-5.2-3.9-5.2 3.9 2-6.3L3.5 8.8l6.6-.1z"/></svg>',
+    openai: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v9M7.5 12h9"/></svg>' };
+  async function aiwLoad() {
+    try {
+      var r = await fetch(RENDER() + "/ai/settings", { headers: { Authorization: "Bearer " + (await token()) } });
+      if (!r.ok) return; AIW.s = await r.json(); aiwPaint();
+    } catch (er) {}
+  }
+  function aiwOn() { var s = AIW.s || {}; return ["local", "anthropic", "openai"].filter(function (p) { return s[p] && s[p].on; }); }
+  function aiwPaint() {
+    [["asPrompt", "style"], ["asLyrics", "lyrics"]].forEach(function (pair) {
+      var ta = $(pair[0]), box = ta.closest(".as-ta"), row = box.parentNode.querySelector('.as-aiw[data-f="' + pair[1] + '"]');
+      if (!row) { row = document.createElement("div"); row.className = "as-aiw"; row.setAttribute("data-f", pair[1]); box.insertAdjacentElement("afterend", row); }
+      var on = aiwOn();
+      row.innerHTML = on.map(function (p) { return '<button type="button" class="as-aiw-b is-' + p + '" data-aiw="' + p + '" title="' + (pair[1] === "style" ? "Write or improve the style" : "Write or finish the lyrics") + " with " + (p === "local" ? AIW.s.local.model + " on the hub\u2019s GPU" : p === "openai" ? "ChatGPT" : "Claude") + '">' + AIW_IC[p] + "<span>" + AIW_LBL[p] + "</span></button>"; }).join("") +
+        '<button type="button" class="as-aiw-undo" data-aiwundo="1" hidden>Undo</button><span class="as-aiw-st" aria-live="polite"></span>';
+      row.hidden = !on.length || st.tool !== "music";
+    });
+  }
+  document.addEventListener("click", async function (e) {
+    var b = e.target.closest("[data-aiw]"), u = e.target.closest("[data-aiwundo]");
+    var row = (b || u) && (b || u).closest(".as-aiw"); if (!row) return;
+    var field = row.getAttribute("data-f"), ta = $(field === "style" ? "asPrompt" : "asLyrics"), say = row.querySelector(".as-aiw-st");
+    if (u) { if (AIW.undo[field] != null) { ta.value = AIW.undo[field]; AIW.undo[field] = null; } u.hidden = true; say.textContent = ""; return; }
+    var p = b.getAttribute("data-aiw"), art = (st.artists || []).filter(function (x) { return x.id === $("asArtist").value; })[0];
+    var ctx = { model: musicPicked()[0], delivery: DL.v || (art && art.delivery) || "", seconds: +$("asSeconds").value,
+                style: $("asPrompt").value, lyrics: $("asLyrics").value, artist: art ? art.name : "", artist_style: art ? art.style || "" : "" };
+    var fd = new FormData(); fd.append("provider", p); fd.append("field", field); fd.append("text", ta.value || ""); fd.append("context", JSON.stringify(ctx));
+    Array.prototype.forEach.call(row.querySelectorAll("button"), function (x) { x.disabled = true; });
+    b.classList.add("is-busy"); say.className = "as-aiw-st"; say.textContent = "Writing…";
+    try {
+      var r = await fetch(RENDER() + "/ai/write", { method: "POST", headers: { Authorization: "Bearer " + (await token()) }, body: fd });
+      var d = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
+      AIW.undo[field] = ta.value; ta.value = d.text; ta.dispatchEvent(new Event("input", { bubbles: true }));
+      row.querySelector("[data-aiwundo]").hidden = false;
+      say.textContent = "Written by " + d.model + " in " + d.seconds + " s.";
+    } catch (er) { say.className = "as-aiw-st is-error"; say.textContent = er.message || "The writer didn\u2019t answer."; }
+    b.classList.remove("is-busy");
+    Array.prototype.forEach.call(row.querySelectorAll("button"), function (x) { x.disabled = false; });
+  });
+
   // ---------- New artist / Redo voice form, and the part picker
   var ART = { redo: null, srcJob: null };
   function openArtForm(o) {
@@ -798,6 +878,7 @@
     var fd = new FormData();
     fd.append("tool", t); fd.append("model", m); fd.append("prompt", p); fd.append("title", ($("asTitle").value || "").trim());
     if (t === "music") { fd.append("lyrics", $("asLyrics").value || ""); fd.append("seconds", $("asSeconds").value); if ($("asMusicalOn").checked) { fd.append("musical", "1"); fd.append("bpm", $("asBpm").value); fd.append("keyscale", $("asKey").value); fd.append("timesig", $("asTime").value); } else fd.append("musical", "0"); fd.append("language", $("asLang").value);
+      if (DL.v) fd.append("delivery", DL.v);
       if (m === "ace15" && $("asStyle").value) { fd.append("style", $("asStyle").value); fd.append("style_scale", $("asStyleStr").value); }
       if ($("asArtist").value) {
         if (!($("asLyrics").value || "").trim()) { status("Add lyrics: an artist can only sing a song that has words.", "error"); $("asLyrics").focus(); return; }
@@ -854,6 +935,7 @@
     if ($("asMusicalOn").checked) { fd.append("musical", "1"); fd.append("bpm", $("asBpm").value); fd.append("keyscale", $("asKey").value); fd.append("timesig", $("asTime").value); } else fd.append("musical", "0");
     fd.append("language", $("asLang").value);
     if ($("asOptOn").checked) fd.append("optimize", "1");
+    if (DL.v) fd.append("delivery", DL.v);
     if (m === "ace15" && $("asStyle").value) { fd.append("style", $("asStyle").value); fd.append("style_scale", $("asStyleStr").value); }
     if ($("asArtist").value) fd.append("artist", $("asArtist").value);
     return fd;
