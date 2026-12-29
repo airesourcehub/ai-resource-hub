@@ -135,6 +135,12 @@
     });
     return n;
   }
+  // How long lyrics take to perform. Calibrated on Suno V6.1 ("Mind Up, Chin Up": 525 syllables -> 3:30,
+  // vocals ~3.6 syllables/s for 70% of the song; the rest is intro, breaks and outro).
+  function needSeconds(syl, dl) {
+    var p = dl === "rap" ? [4.5, 1.3] : dl === "sing" ? [2.8, 1.4] : [3.6, 1.4];
+    return syl / p[0] * p[1] + 5;
+  }
   // Length: Auto (from the lyrics) by default; a switch opens the slider and presets for a custom length.
   var LEN = { auto: true, open: false };
   try { LEN.auto = localStorage.getItem("as.lenAuto") !== "0"; LEN.open = localStorage.getItem("as.lenOpen") === "1"; } catch (er) {}
@@ -156,8 +162,8 @@
     var syl = syllables($("asLyrics").value || ""), s = $("asSeconds"), max = +s.max || 240;
     if (syl < 20) return Math.min(instSeconds(), max);              // instrumental: a length that suits the style
     var art = (st.artists || []).filter(function (x) { return x.id === $("asArtist").value; })[0];
-    var dl = (typeof DL !== "undefined" && DL.v) || (art && art.delivery) || "", rate = dl === "rap" ? 4.5 : dl === "mix" ? 3.5 : 2.6;
-    return Math.max(30, Math.min(max, Math.round((syl / rate + 15) / 5) * 5));
+    var dl = (typeof DL !== "undefined" && DL.v) || (art && art.delivery) || "";
+    return Math.max(30, Math.min(max, Math.round(needSeconds(syl, dl) / 5) * 5));
   }
   function lenFoldPaint() {
     var f = $("asLenField"), music = st.tool === "music", s = $("asSeconds");
@@ -183,8 +189,8 @@
     var txt = $("asLyrics").value || "", syl = syllables(txt), target = +$("asSeconds").value;
     if (st.tool !== "music" || syl < 20) { el.hidden = true; return; }
     var art = (st.artists || []).filter(function (x) { return x.id === $("asArtist").value; })[0];
-    var dl = DL.v || (art && art.delivery) || "", rate = dl === "rap" ? 4.5 : dl === "mix" ? 3.5 : 2.6;
-    var need = Math.round(syl / rate + 15), lines = txt.split("\n").filter(function (l) { return l.trim() && !/^\s*\[/.test(l); }).length || 1;
+    var dl = DL.v || (art && art.delivery) || "", rate = dl === "rap" ? 4.5 / 1.3 : dl === "sing" ? 2.8 / 1.4 : 3.6 / 1.4;
+    var need = Math.round(needSeconds(syl, dl)), lines = txt.split("\n").filter(function (l) { return l.trim() && !/^\s*\[/.test(l); }).length || 1;
     var perLine = syl / lines, how = dl === "rap" ? "rapped" : dl === "mix" ? "performed" : "sung";
     el.className = "as-hint as-fit";
     if (need < target * 0.75) {
@@ -736,11 +742,12 @@
     var b = e.target.closest("[data-aiw]"), u = e.target.closest("[data-aiwundo]");
     var row = (b || u) && (b || u).closest(".as-aiw"); if (!row) return;
     var say = row.querySelector(".as-aiw-st"), sty = $("asPrompt"), lyr = $("asLyrics");
-    if (u) { if (AIW.undo) { sty.value = AIW.undo.style; lyr.value = AIW.undo.lyrics; AIW.undo = null; foldPaint(); } u.hidden = true; say.textContent = "Put back your Style and Lyrics."; return; }
+    if (u) { if (AIW.undo) { sty.value = AIW.undo.style; lyr.value = AIW.undo.lyrics; if (AIW.undo.title != null) { $("asTitle").value = AIW.undo.title; AIW.lastTitle = null; } AIW.undo = null; foldPaint(); } u.hidden = true; say.textContent = "Put back your Style and Lyrics."; return; }
     var idea = ($("asIdea").value || "").trim();
     if (!idea && !sty.value.trim() && !lyr.value.trim()) { say.className = "as-aiw-st is-error"; say.textContent = "Type your idea first."; $("asIdea").focus(); return; }
     var p = b.getAttribute("data-aiw"), art = (st.artists || []).filter(function (x) { return x.id === $("asArtist").value; })[0];
-    var ctx = { model: musicPicked()[0], delivery: DL.v || (art && art.delivery) || "", seconds: +$("asSeconds").value,
+    var ctx = { model: musicPicked()[0], delivery: DL.v || (art && art.delivery) || "",
+                seconds: LEN.auto ? Math.min(210, +$("asSeconds").max || 240) : +$("asSeconds").value,
                 style: sty.value, lyrics: "", artist: art ? art.name : "", artist_style: art ? art.style || "" : "" };
     var t0 = Date.now(), before = { style: sty.value, lyrics: lyr.value }, last = AIW.last || {};
     var ownStyle = sty.value.trim() && sty.value !== last.style ? sty.value.trim() : "";
@@ -754,6 +761,8 @@
       say.textContent = "Writing the lyrics for about " + ctx.seconds + " seconds\u2026";
       var l = await aiwCall(p, "lyrics", idea ? "Song idea: " + idea + (ownLyrics ? "\nLines they already wrote (keep them):\n" + ownLyrics : "") : lyr.value, ctx);
       lyr.value = l.text; foldPaint(); AIW.last = { style: sty.value, lyrics: lyr.value };
+      var tb = $("asTitle");
+      if (l.title && (!tb.value.trim() || tb.value === AIW.lastTitle)) { before.title = tb.value; tb.value = l.title; AIW.lastTitle = l.title; }
       [sty, lyr].forEach(function (t) { t.dispatchEvent(new Event("input", { bubbles: true })); });
       AIW.undo = before; row.querySelector("[data-aiwundo]").hidden = false;
       say.textContent = "Style and Lyrics written by " + l.model + " in " + Math.round((Date.now() - t0) / 1000) + " s.";
