@@ -25,7 +25,7 @@
     '.pj .pj-num input{box-sizing:border-box!important;width:46px!important;min-width:0!important;max-width:46px!important;height:30px!important;min-height:0!important;margin:0!important;border-radius:9px!important;border:1px solid rgba(34,197,94,.5)!important;background:#0b0b0c!important;color:#fff!important;text-align:center!important;font-family:inherit;font-weight:600!important;font-size:14px!important;line-height:1!important;padding:0 2px!important;outline:none;box-shadow:none}' +
     '.pj .pj-num input:focus{border-color:#22c55e!important;box-shadow:0 0 0 2px rgba(34,197,94,.3)}' +
     '.pj-num small{font-size:10px;line-height:1.2;color:rgba(255,255,255,.6);white-space:nowrap}' +
-    '@media (max-width:700px){.pj{right:10px;bottom:84px;gap:3px;padding:4px}.pj button{width:34px;height:34px}.pj .pj-num input{width:40px!important;max-width:40px!important;height:26px!important;font-size:13px!important}}';
+    '@media (max-width:700px){.pj{right:8px;bottom:78px;gap:2px;padding:3px;opacity:.82}.pj:hover,.pj:focus-within{opacity:1}.pj button{width:32px;height:32px}.pj button[data-j=top],.pj button[data-j=bottom],.pj .pj-num{display:none!important}}';
   var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
 
   var P = { top: "M7 11l5-5 5 5M7 18l5-5 5 5", up: "M6 15l6-6 6 6", down: "M6 9l6 6 6-6", bottom: "M7 6l5 5 5-5M7 13l5 5 5-5" };
