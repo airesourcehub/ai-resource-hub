@@ -138,9 +138,23 @@
   // Length: Auto (from the lyrics) by default; a switch opens the slider and presets for a custom length.
   var LEN = { auto: true, open: false };
   try { LEN.auto = localStorage.getItem("as.lenAuto") !== "0"; LEN.open = localStorage.getItem("as.lenOpen") === "1"; } catch (er) {}
+  // Instrumentals have no words to measure, so the style sets a typical length for that kind of track.
+  var INST_LEN = [
+    [/\b(jingle|sting|stinger|ident|logo|bumper|notification|ringtone)\b/, 30],
+    [/\b(intro|outro|interlude|transition|short|loop|snippet)\b/, 60],
+    [/\b(house|techno|trance|edm|club|dnb|drum and bass|drum ?& ?bass|extended|dj|progressive|deep house|afro house|dance)\b/, 240],
+    [/\b(ambient|meditation|sleep|drone|relax|spa|yoga|study|focus|soundscape)\b/, 210],
+    [/\b(lo-?fi|chillhop|boom ?bap|type beat|trap beat|beat|instrumental hip ?hop|hip ?hop|trap|drill)\b/, 150],
+    [/\b(cinematic|trailer|score|orchestral|epic|soundtrack)\b/, 150]
+  ];
+  function instSeconds() {
+    var s = ($("asPrompt").value || "").toLowerCase();
+    for (var i = 0; i < INST_LEN.length; i++) if (INST_LEN[i][0].test(s)) return INST_LEN[i][1];
+    return 150;
+  }
   function autoSeconds() {
     var syl = syllables($("asLyrics").value || ""), s = $("asSeconds"), max = +s.max || 240;
-    if (syl < 20) return Math.min(210, max);                       // instrumental or a few words: a full 3:30
+    if (syl < 20) return Math.min(instSeconds(), max);              // instrumental: a length that suits the style
     var art = (st.artists || []).filter(function (x) { return x.id === $("asArtist").value; })[0];
     var dl = (typeof DL !== "undefined" && DL.v) || (art && art.delivery) || "", rate = dl === "rap" ? 4.5 : dl === "mix" ? 3.5 : 2.6;
     return Math.max(30, Math.min(max, Math.round((syl / rate + 15) / 5) * 5));
@@ -154,7 +168,7 @@
     $("asLenAutoRow").hidden = !music;
     $("asLenCustom").hidden = music && LEN.auto;
     var syl = syllables($("asLyrics").value || "");
-    $("asLenPv").textContent = !music ? "" : LEN.auto ? "Auto \u00b7 " + fmt(+s.value) + (syl < 20 ? " (no lyrics: full length)" : " (fits your lyrics)") : "Custom \u00b7 " + fmt(+s.value);
+    $("asLenPv").textContent = !music ? "" : LEN.auto ? "Auto \u00b7 " + fmt(+s.value) + (syl < 20 ? " (instrumental, from your style)" : " (fits your lyrics)") : "Custom \u00b7 " + fmt(+s.value);
     Array.prototype.forEach.call(document.querySelectorAll("#asLenPresets [data-len]"), function (b) { var on = +s.value === +b.getAttribute("data-len"); b.classList.toggle("is-on", on); b.setAttribute("aria-pressed", on); });
   }
   $("asLenFold").addEventListener("click", function () { LEN.open = !LEN.open; try { localStorage.setItem("as.lenOpen", LEN.open ? "1" : "0"); } catch (er) {} lenFoldPaint(); });
@@ -681,7 +695,6 @@
     DL.v = v || "";
     Array.prototype.forEach.call(document.querySelectorAll(".as-dlsw [data-dl]"), function (b) { var on = b.getAttribute("data-dl") === DL.v; b.classList.toggle("is-on", on); b.setAttribute("aria-checked", on); });
     $("asDlHint").textContent = DL_HINT[DL.v]; fitPaint();
-    try { localStorage.setItem("as.dl", DL.v); } catch (er) {}
   }
   document.querySelector(".as-dlsw").addEventListener("click", function (e) { var b = e.target.closest("[data-dl]"); if (b) setDl(b.getAttribute("data-dl")); });
   document.querySelector(".as-dlsw").addEventListener("keydown", function (e) {
@@ -689,7 +702,7 @@
     var bs = Array.prototype.slice.call(this.querySelectorAll("[data-dl]")), i = bs.findIndex(function (b) { return b.classList.contains("is-on"); });
     var n = bs[(i + (e.key === "ArrowRight" ? 1 : bs.length - 1)) % bs.length]; e.preventDefault(); setDl(n.getAttribute("data-dl")); n.focus();
   });
-  try { setDl(localStorage.getItem("as.dl") || ""); } catch (er) { setDl(""); }
+  setDl("");   // every visit starts on Auto; a saved artist's default still applies when you pick them
 
   // ---------- Prompt helpers: buttons under Style and Lyrics for each writer switched on in the profile
   var AIW = { s: null, undo: {} };
